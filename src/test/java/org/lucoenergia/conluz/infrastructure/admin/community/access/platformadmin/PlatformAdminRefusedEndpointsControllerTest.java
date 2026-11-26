@@ -262,7 +262,7 @@ class PlatformAdminRefusedEndpointsControllerTest extends BaseControllerTest {
                 call(403, HttpMethod.POST, c + "/production/datadis/sync/yearly").body(year),
                 call(403, HttpMethod.POST, c + "/production/huawei/sync/monthly").body(year),
                 call(403, HttpMethod.POST, c + "/production/huawei/sync/yearly").body(year),
-                call(403, HttpMethod.GET, c + "/consumption/datadis/report/hourly/csv").dates(),
+                call(403, HttpMethod.GET, c + "/consumption/datadis/report/hourly/csv").param("month", "2026-09"),
                 call(403, HttpMethod.POST, c + "/consumption/datadis/sync").body(monthsBack),
                 call(403, HttpMethod.POST, c + "/consumption/datadis/sync/monthly").body(year),
                 call(403, HttpMethod.POST, c + "/consumption/datadis/sync/yearly").body(year),

@@ -229,8 +229,7 @@ class CommunityIsolationIntegrationTest extends BaseControllerTest {
         mockMvc.perform(get("/api/v1/communities/" + communityA.getId()
                         + "/consumption/datadis/report/hourly/csv")
                         .header("Authorization", tokenA)
-                        .queryParam("startDate", "2023-04-01T00:00:00Z")
-                        .queryParam("endDate", "2023-04-30T23:59:59Z"))
+                        .queryParam("month", "2023-04"))
                 .andDo(print())
                 .andExpect(status().isForbidden());
     }
