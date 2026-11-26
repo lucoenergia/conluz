@@ -6,14 +6,15 @@
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tags `Supplies`, `Memberships`, `Communities`, `Plants`; operations `getSupplyEnergyMetrics`, `getSupplyDailyConsumption`, `getSupplyMonthlyConsumption`, `getMembershipEnergyMetrics`, `getMembershipMonthlyConsumption`, `getMembershipDailyConsumption`, `getMembershipHourlyProfile`, `getSupplyHourlyConsumption`, `getMembershipHourlyConsumption`, `getCommunityEnergyMetrics`, `getCommunityHourlyEnergySeries`, `getCommunityDailyEnergySeries`, `getCommunityMonthlyEnergySeries`, `getPlantEnergyMetrics`, `getPlantHourlyEnergySeries`, `getPlantDailyEnergySeries`, `getPlantMonthlyEnergySeries` |
 | **Related ADRs** | — |
-| **Last reviewed against code** | #570 |
+| **Last reviewed against code** | #637 |
 
 ## Purpose
 
 The period a request for energy metrics or a consumption series is computed over: how its bounds
 are read, which requested periods are rejected, and how a period reaching into the current hour is
 cut short. It owns these conventions for the operations listed above; the supply yearly series, the
-`…/production/…` endpoints, payback and the CSV report are not covered.
+`…/production/…` endpoints and payback are not covered, nor are the Datadis consumption CSVs, whose month is
+specified in [`datadis-consumption-csv.md`](datadis-consumption-csv.md).
 
 ## Glossary
 
