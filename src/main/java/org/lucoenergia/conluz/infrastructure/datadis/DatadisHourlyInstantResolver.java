@@ -2,6 +2,7 @@ package org.lucoenergia.conluz.infrastructure.datadis;
 
 import org.lucoenergia.conluz.domain.consumption.datadis.DatadisConsumption;
 import org.lucoenergia.conluz.domain.datadis.DatadisHourlyRecord;
+import org.lucoenergia.conluz.domain.shared.time.LocalDayHours;
 import org.lucoenergia.conluz.infrastructure.shared.time.DateConverter;
 import org.lucoenergia.conluz.infrastructure.shared.time.TimeConfiguration;
 import org.springframework.stereotype.Component;
@@ -73,13 +74,13 @@ public class DatadisHourlyInstantResolver {
                 .sorted(Comparator.comparing(LabelledRecord::label))
                 .toList();
 
-        Instant dayStart = date.atStartOfDay(zone).toInstant();
-        int expectedHours = (int) Duration.between(dayStart, date.plusDays(1).atStartOfDay(zone).toInstant()).toHours();
+        Instant dayStart = LocalDayHours.startOf(date, zone);
+        int expectedHours = LocalDayHours.hoursIn(date, zone);
 
         if (ordered.size() == expectedHours) {
-            for (int position = 0; position < ordered.size(); position++) {
-                resolved.add(new DatadisHourlyRecord<>(dayStart.plus(ONE_HOUR.multipliedBy(position)),
-                        ordered.get(position).record()));
+            for (int position = 1; position <= ordered.size(); position++) {
+                resolved.add(new DatadisHourlyRecord<>(LocalDayHours.startOfHour(dayStart, position),
+                        ordered.get(position - 1).record()));
             }
             return;
         }
