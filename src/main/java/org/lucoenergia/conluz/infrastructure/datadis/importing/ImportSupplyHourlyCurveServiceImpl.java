@@ -122,20 +122,24 @@ public class ImportSupplyHourlyCurveServiceImpl implements ImportSupplyHourlyCur
         curve.records().forEach(record -> recordsByMonth
                 .computeIfAbsent(YearMonth.from(record.instant().atZone(zone)), month -> new ArrayList<>())
                 .add(record));
-        try {
-            for (List<DatadisHourlyRecord<DatadisConsumption>> monthRecords : recordsByMonth.values()) {
+        List<YearMonth> storedMonths = new ArrayList<>();
+        for (Map.Entry<YearMonth, List<DatadisHourlyRecord<DatadisConsumption>>> month : recordsByMonth.entrySet()) {
+            try {
                 if (isPlantSupply) {
-                    PlantSupplyHourlyRecords plantRecords = PlantSupplyHourlyRecords.of(monthRecords, productionMapper);
+                    PlantSupplyHourlyRecords plantRecords = PlantSupplyHourlyRecords.of(month.getValue(),
+                            productionMapper);
                     persistProductionRepository.persistHourlyProductions(plantRecords.productions());
                     persistConsumptionRepository.persistHourlyConsumptions(plantRecords.zeroedConsumptions());
                 } else {
-                    persistConsumptionRepository.persistHourlyConsumptions(monthRecords);
+                    persistConsumptionRepository.persistHourlyConsumptions(month.getValue());
                 }
+            } catch (RuntimeException e) {
+                LOGGER.error("Storing an hourly curve file failed for supply {}: "
+                                + "months stored {}, month failed {} ({})",
+                        supply.getId(), storedMonths, month.getKey(), e.getClass().getName());
+                throw new HourlyCurveWriteException();
             }
-        } catch (RuntimeException e) {
-            LOGGER.error("Storing an hourly curve file failed for supply {}, months {}: {}",
-                    supply.getId(), recordsByMonth.keySet(), e.getClass().getName());
-            throw new HourlyCurveWriteException();
+            storedMonths.add(month.getKey());
         }
     }
 

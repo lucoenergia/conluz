@@ -50,6 +50,7 @@ import static org.lucoenergia.conluz.infrastructure.datadis.importing.HourlyCurv
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -182,9 +183,10 @@ class ImportSupplyHourlyCurveServiceTest {
     }
 
     @Test
-    @DisplayName("HCU-AE-2 a failing write answers a storage failure with no detail, re-aggregates nothing, and logs no CUPS")
+    @DisplayName("HCU-AE-2 a failing write answers a storage failure with no detail, re-aggregates nothing, and logs the months stored and the month failed but no CUPS")
     void aFailingWriteIsAStorageFailure() {
-        doThrow(new IllegalStateException("write failed for cups=" + cups))
+        // December is stored, January fails.
+        doNothing().doThrow(new IllegalStateException("write failed for cups=" + cups))
                 .when(persistConsumption).persistHourlyConsumptions(anyList());
 
         try (LogCapture logs = LogCapture.of(ImportSupplyHourlyCurveServiceImpl.class)) {
@@ -194,9 +196,13 @@ class ImportSupplyHourlyCurveServiceTest {
                     .satisfies(e -> assertThat(e.getMessage()).doesNotContain(cups));
 
             assertThat(logs.all()).filteredOn(event -> event.getLevel() == Level.ERROR).singleElement()
-                    .satisfies(event -> assertThat(event.getFormattedMessage()).contains(supply.getId().toString()));
+                    .satisfies(event -> assertThat(event.getFormattedMessage()).isEqualTo(
+                            "Storing an hourly curve file failed for supply " + supply.getId()
+                                    + ": months stored [2023-12], month failed 2024-01 ("
+                                    + IllegalStateException.class.getName() + ")"));
             assertNoCups(logs.all());
         }
+        verify(persistConsumption, times(2)).persistHourlyConsumptions(anyList());
         verify(monthlyConsumption, never()).aggregateMonthlyConsumption(any(), any(), anyInt());
         verify(yearlyConsumption, never()).aggregateYearlyConsumption(any(), anyInt());
     }
