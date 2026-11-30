@@ -11,7 +11,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * the agreement's {@code status} that says the action would be rejected right now. Clients read
  * both.</p>
  */
-@Schema(description = "What the caller may do with this supply.", requiredProperties = {"canRead", "canEdit", "canDelete", "canReadPartitionCoefficients", "canCreatePlant", "canTransferOwnership"})
+@Schema(description = "What the caller may do with this supply.", requiredProperties = {"canRead", "canEdit", "canDelete", "canReadPartitionCoefficients", "canCreatePlant", "canTransferOwnership", "canImportHourlyCurve"})
 public class SupplyCapabilitiesResponse {
 
     @Schema(description = "Whether the caller may read this supply and its consumption and production series.")
@@ -32,6 +32,9 @@ public class SupplyCapabilitiesResponse {
     @Schema(description = "Whether the caller may transfer this supply to another owner (POST /api/v1/supplies/{supplyId}/ownership/transfer). Only a community admin of the supply's community may; its owner may not.")
     private final boolean canTransferOwnership;
 
+    @Schema(description = "Whether the caller may import a distributor's hourly curve file into this supply's consumption (POST /api/v1/supplies/{supplyId}/consumption/hourly/import). Only a community admin of the supply's community may; its owner may not.")
+    private final boolean canImportHourlyCurve;
+
     private SupplyCapabilitiesResponse(Builder builder) {
         this.canRead = builder.canRead;
         this.canEdit = builder.canEdit;
@@ -39,6 +42,7 @@ public class SupplyCapabilitiesResponse {
         this.canReadPartitionCoefficients = builder.canReadPartitionCoefficients;
         this.canCreatePlant = builder.canCreatePlant;
         this.canTransferOwnership = builder.canTransferOwnership;
+        this.canImportHourlyCurve = builder.canImportHourlyCurve;
     }
 
     public boolean isCanRead() {
@@ -65,6 +69,10 @@ public class SupplyCapabilitiesResponse {
         return canTransferOwnership;
     }
 
+    public boolean isCanImportHourlyCurve() {
+        return canImportHourlyCurve;
+    }
+
     public static Builder builder() {
         return new Builder();
     }
@@ -81,6 +89,7 @@ public class SupplyCapabilitiesResponse {
         private boolean canReadPartitionCoefficients;
         private boolean canCreatePlant;
         private boolean canTransferOwnership;
+        private boolean canImportHourlyCurve;
 
         public Builder withCanRead(boolean canRead) {
             this.canRead = canRead;
@@ -109,6 +118,11 @@ public class SupplyCapabilitiesResponse {
 
         public Builder withCanTransferOwnership(boolean canTransferOwnership) {
             this.canTransferOwnership = canTransferOwnership;
+            return this;
+        }
+
+        public Builder withCanImportHourlyCurve(boolean canImportHourlyCurve) {
+            this.canImportHourlyCurve = canImportHourlyCurve;
             return this;
         }
 

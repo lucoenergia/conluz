@@ -102,6 +102,7 @@ final class CapabilityInventory {
         report("canReadSupply", capability(SUPPLY, "canRead"), capability(PLANT, "canReadSupply"));
         report("canEditSupply", capability(SUPPLY, "canEdit"), capability(SUPPLY, "canDelete"));
         report("canTransferSupplyOwnership", capability(SUPPLY, "canTransferOwnership"));
+        report("canImportSupplyHourlyCurve", capability(SUPPLY, "canImportHourlyCurve"));
         report("canReadSupplyPartitionCoefficients", capability(SUPPLY, "canReadPartitionCoefficients"));
         report("canCreatePlant", capability(SUPPLY, "canCreatePlant"));
 

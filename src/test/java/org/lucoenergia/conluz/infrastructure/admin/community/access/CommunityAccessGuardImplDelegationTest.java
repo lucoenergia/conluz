@@ -101,6 +101,13 @@ class CommunityAccessGuardImplDelegationTest {
     }
 
     @Test
+    void canImportSupplyHourlyCurve_isDelegatedToTheSupplyGuard() {
+        UUID supplyId = givenMissingSupply();
+
+        assertThrows(SupplyNotFoundException.class, () -> guard().canImportSupplyHourlyCurve(supplyId));
+    }
+
+    @Test
     void isCommunityAdminOfSupply_isDelegatedToTheSupplyGuard() {
         // The one supply method that never throws: a missing supply is simply false.
         UUID supplyId = givenMissingSupply();

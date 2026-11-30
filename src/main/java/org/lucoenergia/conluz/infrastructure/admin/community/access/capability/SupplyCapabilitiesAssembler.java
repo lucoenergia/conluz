@@ -31,6 +31,7 @@ public class SupplyCapabilitiesAssembler {
                         policies.supply().canReadPartitionCoefficients(caller, supply).isAllowed())
                 .withCanCreatePlant(policies.plant().canCreate(caller, supply).isAllowed())
                 .withCanTransferOwnership(policies.supply().canTransferOwnership(caller, supply).isAllowed())
+                .withCanImportHourlyCurve(policies.supply().canImportHourlyCurve(caller, supply).isAllowed())
                 .build();
     }
 }
