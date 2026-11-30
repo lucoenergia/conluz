@@ -125,7 +125,7 @@ class GetDatadisConsumptionCsvReportControllerTest extends BaseControllerTest {
     }
 
     @Test
-    @DisplayName("DCX-001 DCX-002 DCX-006 AC1 an admin gets the month as one ; separated UTF-8 CSV with a BOM and CRLF line ends, grouped by supply in ascending CUPS order, chronological within each supply")
+    @DisplayName("DCX-001 DCX-002 DCX-009 AC1 an admin gets the month as one ; separated UTF-8 CSV with a BOM and CRLF line ends, grouped by supply in ascending CUPS order, chronological within each supply")
     void anAdminGetsTheMonthGroupedBySupply() throws Exception {
         datadis.write(List.of(
                 hourlyRecord(third, "2026/09/20", "10:00", 4f, 0f, 0f),
@@ -271,7 +271,7 @@ class GetDatadisConsumptionCsvReportControllerTest extends BaseControllerTest {
     }
 
     @Test
-    @DisplayName("DCX-006 every supply of the community is written, a disabled one included, and no supply of another community")
+    @DisplayName("DCX-009 every supply of the community is written, a disabled one included, and no supply of another community")
     void everySupplyOfTheCommunityAndNoOtherIsWritten() throws Exception {
         Community otherCommunity = createCommunityRepository.create(CommunityMother.random().build());
         User otherOwner = createUserRepository.create(UserMother.randomUser());

@@ -78,7 +78,7 @@ class GetDatadisConsumptionReportServiceTest {
     }
 
     @Test
-    @DisplayName("DCX-006 the supplies' records are grouped in ascending CUPS order, whatever order the supplies are found in, in a file named after the month")
+    @DisplayName("DCX-009 the supplies' records are grouped in ascending CUPS order, whatever order the supplies are found in, in a file named after the month")
     void recordsAreGroupedInAscendingCupsOrder() {
         Supply a = supply("ES0000000000000000AA0F");
         Supply b = supply("ES0000000000000000BB0F");
