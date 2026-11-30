@@ -54,7 +54,7 @@ public class GetDatadisConsumptionCsvReportController {
                     - date: Date of the consumption record
                     - time: Time of the consumption record
                     - consumptionKWh: Energy taken from the grid
-                    - obtainMethod: Real or Estimated
+                    - obtainMethod: Real or Estimada (estimated), as Datadis returns it
                     - surplusEnergyKWh: Energy sent to the grid in kWh
                     - generationEnergyKWh: Generated energy in kWh
                     - selfConsumptionEnergyKWh: Self-consumed energy in kWh
