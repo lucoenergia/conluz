@@ -23,6 +23,8 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import static org.lucoenergia.conluz.infrastructure.shared.db.influxdb.InfluxQueryErrors.maskCups;
+
 @Repository
 public class DatadisProductionYearlyAggregationRepositoryInflux implements DatadisProductionYearlyAggregationRepository {
 
@@ -115,9 +117,5 @@ public class DatadisProductionYearlyAggregationRepositoryInflux implements Datad
 
             LOGGER.info("Successfully aggregated yearly production for supply ID: {}, year: {}", supply.getId(), year);
         }
-    }
-
-    private static String maskCups(String error, Supply supply) {
-        return error == null ? null : error.replace(supply.getCode(), "<cups>");
     }
 }

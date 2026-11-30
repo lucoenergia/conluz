@@ -24,6 +24,8 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import static org.lucoenergia.conluz.infrastructure.shared.db.influxdb.InfluxQueryErrors.maskCups;
+
 @Repository
 public class DatadisMonthlyAggregationRepositoryInflux implements DatadisMonthlyAggregationRepository {
 
@@ -122,9 +124,5 @@ public class DatadisMonthlyAggregationRepositoryInflux implements DatadisMonthly
             LOGGER.debug("Persisted monthly aggregation for supply: {}, month: {}, year: {}",
                     supply.getId(), month, year);
         }
-    }
-
-    private static String maskCups(String error, Supply supply) {
-        return error == null ? null : error.replace(supply.getCode(), "<cups>");
     }
 }
