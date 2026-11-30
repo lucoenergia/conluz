@@ -84,16 +84,9 @@ public class GetDatadisConsumptionRepositoryInflux implements GetDatadisConsumpt
                 .toList();
     }
 
-    @Override
-    public List<DatadisConsumption> getHourlyConsumptionsByRangeOfDates(Supply supply, OffsetDateTime startDate, OffsetDateTime endDate) {
-        return getConsumptionsByRangeOfDatesGroupedByDuration(supply, startDate, endDate,
-                DatadisConfigEntity.CONSUMPTION_KWH_MEASUREMENT, InfluxDuration.HOURLY, false, false);
-    }
-
     /**
-     * The same grouped hourly statement the CSV report reads through
-     * {@link #getHourlyConsumptionsByRangeOfDates}, with the end bound exclusive, and each hour kept
-     * with the instant InfluxDB stamped its group with.
+     * The grouped hourly statement of {@link #queryGroupedPoints}, with the end bound exclusive, and each
+     * hour kept with the instant InfluxDB stamped its group with.
      */
     @Override
     public List<DatadisHourlyConsumption> getHourlyConsumptionsByPeriod(Supply supply, OffsetDateTime startDate,
@@ -177,22 +170,12 @@ public class GetDatadisConsumptionRepositoryInflux implements GetDatadisConsumpt
      * {@code PersistDatadisConsumptionRepositoryInflux} and summed by the monthly and yearly
      * aggregation jobs; omitting it from this statement left it null on every row, which
      * {@code parseToFloat} then flattened to a constant {@code 0.0} -- indistinguishable from a
-     * supply that generated nothing, on the daily series, the hourly series and the CSV report
-     * alike. A field absent from a supply's records still sums to null and still reads back as
-     * {@code 0.0}, exactly as the other three do.
-     */
-    private List<DatadisConsumption> getConsumptionsByRangeOfDatesGroupedByDuration(Supply supply, OffsetDateTime startDate,
-                                                                         OffsetDateTime endDate, String measurementName,
-                                                                         String duration, boolean exclusiveEnd,
-                                                                         boolean localCalendarAligned) {
-        return mapToConsumption(queryGroupedPoints(supply, startDate, endDate, measurementName, duration,
-                exclusiveEnd, localCalendarAligned));
-    }
-
-    /**
-     * The grouped statement described on
-     * {@link #getConsumptionsByRangeOfDatesGroupedByDuration}, returning each group as the point
-     * InfluxDB stamped it with, the start instant of the group included.
+     * supply that generated nothing, on the daily and the hourly series alike. A field absent from a
+     * supply's records still sums to null and still reads back as {@code 0.0}, exactly as the other
+     * three do.
+     *
+     * <p>Each group is returned as the point InfluxDB stamped it with, the start instant of the group
+     * included.
      */
     private List<DatadisConsumptionPoint> queryGroupedPoints(Supply supply, OffsetDateTime startDate,
                                                              OffsetDateTime endDate, String measurementName,
