@@ -4,9 +4,9 @@
 | --- | --- |
 | **Prefix** | `DHI` |
 | **Status** | Active |
-| **Contract** | OpenAPI snapshot → written by `syncDatadisConsumptions` and by the scheduled job `DatadisSyncDailyJob`; read by `getSupplyHourlyConsumption`, `getDatadisHourlyProduction` and `getDatadisConsumptionHourlyCsvReport`, among others |
+| **Contract** | OpenAPI snapshot → written by `syncDatadisConsumptions`, by the scheduled job `DatadisSyncDailyJob`, and by `importSupplyHourlyCurve` for hours Datadis does not serve (`hourly-curve-upload.md`); read by `getSupplyHourlyConsumption`, `getDatadisHourlyProduction` and `getDatadisConsumptionHourlyCsvReport`, among others |
 | **Related ADRs** | — |
-| **Last reviewed against code** | #630 |
+| **Last reviewed against code** | #643 |
 
 ## Purpose
 

@@ -197,6 +197,8 @@ class CapabilityGuardEquivalenceTest extends BaseIntegrationTest {
                     () -> guard.canCreatePlant(supply.getCode()));
             assertSame("canTransferOwnership", capabilities.isCanTransferOwnership(),
                     () -> guard.canTransferSupplyOwnership(id));
+            assertSame("canImportHourlyCurve", capabilities.isCanImportHourlyCurve(),
+                    () -> guard.canImportSupplyHourlyCurve(id));
         });
     }
 

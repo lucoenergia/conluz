@@ -147,6 +147,55 @@ class SupplyAccessPolicyTest {
                 policy.canTransferOwnership(PolicyFixtures.adminOf(community), null));
     }
 
+    // --- canImportHourlyCurve ---
+
+    @Test
+    @DisplayName("HCU-001 canImportHourlyCurve allows an enabled community admin of the supply's community")
+    void canImportHourlyCurve_allows_anEnabledCommunityAdmin() {
+        Community community = PolicyFixtures.community();
+        assertEquals(AccessDecision.ALLOWED, policy.canImportHourlyCurve(PolicyFixtures.adminOf(community),
+                PolicyFixtures.supplyIn(community, UUID.randomUUID())));
+    }
+
+    @Test
+    @DisplayName("HCU-001 canImportHourlyCurve forbids the owner who is not a community admin")
+    void canImportHourlyCurve_forbids_theOwner() {
+        Community community = PolicyFixtures.community();
+        User owner = PolicyFixtures.memberOf(community);
+        assertEquals(AccessDecision.FORBIDDEN,
+                policy.canImportHourlyCurve(owner, PolicyFixtures.supplyIn(community, owner.getId())));
+    }
+
+    @Test
+    @DisplayName("HCU-001 canImportHourlyCurve is not visible for an owner whose membership is disabled or pending")
+    void canImportHourlyCurve_isNotVisible_forAnOwnerWhoseMembershipIsNotActive() {
+        Community community = PolicyFixtures.community();
+        User disabled = PolicyFixtures.disabledMemberOf(community);
+        User pending = PolicyFixtures.pendingMemberOf(community);
+        assertEquals(AccessDecision.NOT_VISIBLE,
+                policy.canImportHourlyCurve(disabled, PolicyFixtures.supplyIn(community, disabled.getId())));
+        assertEquals(AccessDecision.NOT_VISIBLE,
+                policy.canImportHourlyCurve(pending, PolicyFixtures.supplyIn(community, pending.getId())));
+    }
+
+    @Test
+    @DisplayName("HCU-001 canImportHourlyCurve is not visible for a platform admin, an admin of another community, a "
+            + "plain member, a disabled admin, or a supply that does not exist")
+    void canImportHourlyCurve_isNotVisible_forAnyoneWhoCannotSeeTheSupply() {
+        Community community = PolicyFixtures.community();
+        Supply supply = PolicyFixtures.supplyIn(community, UUID.randomUUID());
+        assertEquals(AccessDecision.NOT_VISIBLE,
+                policy.canImportHourlyCurve(PolicyFixtures.platformAdmin(), supply));
+        assertEquals(AccessDecision.NOT_VISIBLE,
+                policy.canImportHourlyCurve(PolicyFixtures.adminOf(PolicyFixtures.community()), supply));
+        assertEquals(AccessDecision.NOT_VISIBLE,
+                policy.canImportHourlyCurve(PolicyFixtures.memberOf(community), supply));
+        assertEquals(AccessDecision.NOT_VISIBLE,
+                policy.canImportHourlyCurve(PolicyFixtures.disabledAdminOf(community), supply));
+        assertEquals(AccessDecision.NOT_VISIBLE,
+                policy.canImportHourlyCurve(PolicyFixtures.adminOf(community), null));
+    }
+
     @Test
     void canEdit_allows_anEnabledCommunityAdmin() {
         Community community = PolicyFixtures.community();

@@ -4,9 +4,9 @@
 | --- | --- |
 | **Prefix** | `DCA` |
 | **Status** | Active |
-| **Contract** | OpenAPI snapshot → read by `getSupplyYearlyConsumption`, among others, but no longer by the monthly consumption series (#569); rebuilt on demand by `syncMonthlyDatadisConsumptions`, `syncYearlyDatadisConsumptions`, `syncMonthlyDatadisProduction`, `syncYearlyDatadisProduction` |
+| **Contract** | OpenAPI snapshot → read by `getSupplyYearlyConsumption`, among others, but no longer by the monthly consumption series (#569); rebuilt on demand by `syncMonthlyDatadisConsumptions`, `syncYearlyDatadisConsumptions`, `syncMonthlyDatadisProduction`, `syncYearlyDatadisProduction`, and for the months and years an hourly curve import touches by `importSupplyHourlyCurve` (HCU-003) |
 | **Related ADRs** | — |
-| **Last reviewed against code** | #630 |
+| **Last reviewed against code** | #643 |
 
 ## Purpose
 
@@ -34,8 +34,8 @@ the rest of the capability is specified lazily, as issues touch it.
 - **Status:** Active
 - **Rule:** After each daily aggregation run, the monthly consumption pre-aggregate for every month
   inside the full re-sync window MUST equal the sum of that month's hourly consumption records,
-  per supply and per field, whichever window the sync re-read that day. Months outside it MUST NOT
-  be rewritten.
+  per supply and per field, whichever window the sync re-read that day. The daily aggregation run MUST NOT
+  rewrite months outside it.
 - **Rationale:** Datadis publishes a month's self-consumption around the 10th of the following month
   and revises its consumption afterwards. The daily sync writes those revisions to the hourly
   records, but the monthly job used to re-aggregate only the current month, so every closed month
@@ -52,8 +52,10 @@ the rest of the capability is specified lazily, as issues touch it.
   take. The current month is resolved in the community's zone: in the JVM default zone, 00:30 on
   1 October in Madrid was still September and the window ended a month early. Only communities
   with Datadis enabled are re-aggregated, because only they are synced; the hourly records of the
-  others do not change.
-- **Source:** #375, #380, #630
+  others do not change. The clause on months outside the window binds the daily run only: a manual aggregation
+  rewrites the periods it is asked for, and an hourly curve import the months it touches, wherever they fall
+  (HCU-003).
+- **Source:** #375, #380, #630, #643
 
 **Scenarios**
 
@@ -77,15 +79,15 @@ Then every month from November 2024 to November 2026 is re-aggregated, and Octob
 - **Rule:** After each daily aggregation run, the monthly production pre-aggregate for every month
   inside the full re-sync window MUST equal the sum of that month's hourly production records,
   per plant supply (the scope of DCA-004) and per field, whichever window the sync re-read that day.
-  Months outside it MUST NOT be rewritten.
+  The daily aggregation run MUST NOT rewrite months outside it.
 - **Rationale:** The sync rewrites the hourly production of plant supplies over the same
   window as their consumption, so the production totals froze in the same way. They cover the full
   window every day for the same reasons as DCA-001. The month is summed between local midnights, as in DCA-001: the production aggregation used literal UTC bounds, which in
   Madrid dropped the first local hour or two of every month and counted the first of the next month
   instead (#380), so re-aggregating the window alone would only have rewritten the wrong sums.
   The pre-aggregate is kept per plant supply because only plant supplies have hourly production
-  (DCA-004).
-- **Source:** #375, #380, #524, #630
+  (DCA-004). The clause on months outside the window binds the daily run only, as in DCA-001.
+- **Source:** #375, #380, #524, #630, #643
 
 ### DCA-003 — The yearly pre-aggregates are current for every year the full re-sync window overlaps
 
@@ -94,7 +96,7 @@ Then every month from November 2024 to November 2026 is re-aggregated, and Octob
   pre-aggregates for every year overlapping the full re-sync window MUST equal the sum of that
   year's monthly pre-aggregate points, per field: the consumption pre-aggregates per supply, the
   production pre-aggregates per plant supply (the scope of DCA-004), whichever window the sync
-  re-read that day. Years outside the window MUST NOT be rewritten.
+  re-read that day. The daily yearly aggregation run MUST NOT rewrite years outside the window.
 - **Rationale:** The yearly totals are summed from the monthly ones. Once DCA-001 and DCA-002 rewrite
   every month of the window, the window reaches into previous years (November 2024 to December 2025
   on 2026-11-26), and a yearly job that only re-aggregated the current year left their totals at
@@ -104,8 +106,9 @@ Then every month from November 2024 to November 2026 is re-aggregated, and Octob
   23:00Z of the previous year, and the production yearly aggregation, which used literal UTC bounds,
   counted every January in the previous year's total and none in its own (#380). The production
   totals follow the scope of DCA-004 because they are summed from the monthly production
-  pre-aggregates, which exist only for plant supplies.
-- **Source:** #375, #380, #524, #630
+  pre-aggregates, which exist only for plant supplies. The clause on years outside the window binds the daily
+  run only, as in DCA-001: an hourly curve import rewrites the years it touches (HCU-003).
+- **Source:** #375, #380, #524, #630, #643
 
 ### DCA-004 — The production pre-aggregates are computed only for plant supplies
 

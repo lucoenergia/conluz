@@ -14,6 +14,7 @@ import org.lucoenergia.conluz.domain.admin.supply.sync.DatadisSuppliesSyncServic
 import org.lucoenergia.conluz.domain.admin.community.access.CommunityAccessGuard;
 import org.lucoenergia.conluz.domain.admin.user.auth.throttle.AuthenticationThrottleService;
 import org.lucoenergia.conluz.domain.consumption.datadis.aggregate.DatadisMonthlyAggregationService;
+import org.lucoenergia.conluz.domain.consumption.datadis.importing.ImportSupplyHourlyCurveService;
 import org.lucoenergia.conluz.domain.consumption.datadis.aggregate.DatadisYearlyAggregationService;
 import org.lucoenergia.conluz.domain.datadis.sync.DatadisSyncService;
 import org.lucoenergia.conluz.domain.price.sync.SyncDailyPricesService;
@@ -105,6 +106,9 @@ public class ServiceTransactionalArchTest extends BaseArchTest {
         addException(DatadisSuppliesSyncService.class.getSimpleName());
         // Returns configuration validated at startup and never touches the database
         addException(GetOperatorContactService.class.getSimpleName());
+        // Writes only to InfluxDB, which has no transactions; its reads of the supply and the plants run in their
+        // repositories' own read-only transactions, so none is held open while the file is stored and re-aggregated
+        addException(ImportSupplyHourlyCurveService.class.getSimpleName());
         // Add more exceptions as needed
     }
 

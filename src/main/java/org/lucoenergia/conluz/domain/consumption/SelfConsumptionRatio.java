@@ -7,7 +7,7 @@ import java.util.List;
  * grid, together with the energy it was computed from and the plant supplies it leaves out.
  *
  * <p>A plant's own supply never takes part (SEM-003, ENM-007): the Datadis sync stores its surplus
- * as 0 ({@code DatadisSyncServiceImpl#copyWithZeroSurplus}), so its ratio would always be 1. The plant
+ * as 0 ({@code PlantSupplyHourlyRecords}), so its ratio would always be 1. The plant
  * link, not any figure, says which supplies those are. The energy of the remaining supplies is summed first and divided once (ENM-006), never
  * averaged from per-supply ratios.</p>
  *

@@ -3,6 +3,7 @@ package org.lucoenergia.conluz.infrastructure.shared.web.error;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.community.Community;
 import org.lucoenergia.conluz.domain.admin.community.CommunityMother;
@@ -84,6 +85,25 @@ class PayloadTooLargeControllerTest extends BaseIntegrationTest {
         assertPayloadTooLarge(response);
     }
 
+    /**
+     * The multipart request is resolved before the handler runs, so the limit answers before the supply is looked up:
+     * the supply need not exist.
+     */
+    @Test
+    @DisplayName("HCU-001 AC12 an hourly curve file over 10 MB is answered 413 with the limit in bytes")
+    void anHourlyCurveFileOverTheLimit_isAnswered413() throws Exception {
+        String token = loginAsNewCommunityAdmin();
+
+        HttpRequest request = HttpRequest.newBuilder(uri("/api/v1/supplies/" + UUID.randomUUID()
+                        + "/consumption/hourly/import?format=EDISTRIBUCION"))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "multipart/form-data; boundary=" + BOUNDARY)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(multipartFile(MAX_FILE_SIZE_BYTES + 1024)))
+                .build();
+
+        assertPayloadTooLarge(HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString()));
+    }
+
     private void assertPayloadTooLarge(HttpResponse<String> response) throws Exception {
         assertThat(response.statusCode()).isEqualTo(413);
         JsonNode body = objectMapper.readTree(response.body());
@@ -99,13 +119,7 @@ class PayloadTooLargeControllerTest extends BaseIntegrationTest {
      * Uploads a member file of {@code size} bytes as the admin of a new community.
      */
     private HttpResponse<String> importMembers(int size) throws Exception {
-        community = createCommunityRepository.create(CommunityMother.random().build());
-        admin = UserMother.randomUser();
-        admin.enable();
-        String password = admin.getPassword();
-        createUserRepository.create(admin);
-        createMembershipRepository.create(community.getId(), admin.getId(), CommunityRole.COMMUNITY_ADMIN);
-        String token = login(admin.getPersonalId(), password);
+        String token = loginAsNewCommunityAdmin();
 
         HttpRequest request = HttpRequest.newBuilder(uri("/api/v1/communities/" + community.getId()
                         + "/memberships/import"))
@@ -114,6 +128,19 @@ class PayloadTooLargeControllerTest extends BaseIntegrationTest {
                 .POST(HttpRequest.BodyPublishers.ofByteArray(multipartFile(size)))
                 .build();
         return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    /**
+     * Logs in as the admin of a new community, both deleted after the test.
+     */
+    private String loginAsNewCommunityAdmin() throws Exception {
+        community = createCommunityRepository.create(CommunityMother.random().build());
+        admin = UserMother.randomUser();
+        admin.enable();
+        String password = admin.getPassword();
+        createUserRepository.create(admin);
+        createMembershipRepository.create(community.getId(), admin.getId(), CommunityRole.COMMUNITY_ADMIN);
+        return login(admin.getPersonalId(), password);
     }
 
     private String login(String personalId, String password) throws Exception {

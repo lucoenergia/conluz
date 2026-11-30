@@ -139,6 +139,8 @@ removed with their endpoints in #447.
 | `canDelete` | `canEditSupply` |
 | `canReadPartitionCoefficients` | `canReadSupplyPartitionCoefficients` |
 | `canCreatePlant` | `canCreatePlant(supplyCode)` |
+| `canTransferOwnership` | `canTransferSupplyOwnership` |
+| `canImportHourlyCurve` | `canImportSupplyHourlyCurve` |
 
 The owner's shape is the one no role name conveys: they may read their supply and the coefficients
 describing their own share, but may not edit it or hang a plant off it.

@@ -1,5 +1,7 @@
 package org.lucoenergia.conluz.infrastructure.datadis.aggregate;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import org.influxdb.InfluxDB;
 import org.influxdb.dto.BatchPoints;
 import org.influxdb.dto.Point;
@@ -8,22 +10,29 @@ import org.influxdb.dto.QueryResult;
 import org.influxdb.impl.InfluxDBResultMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
 import org.lucoenergia.conluz.domain.admin.supply.SupplyMother;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.UserMother;
 import org.lucoenergia.conluz.domain.consumption.datadis.aggregate.DatadisYearlyAggregationRepository;
+import org.lucoenergia.conluz.domain.shared.time.ZoneResolver;
+import org.lucoenergia.conluz.infrastructure.admin.user.auth.throttle.LogCapture;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisConsumptionYearlyPoint;
 import org.lucoenergia.conluz.infrastructure.datadis.config.DatadisConfigEntity;
 import org.lucoenergia.conluz.infrastructure.shared.BaseIntegrationTest;
+import org.lucoenergia.conluz.infrastructure.shared.db.influxdb.FailingQueryInflux;
 import org.lucoenergia.conluz.infrastructure.shared.db.influxdb.InfluxDbConnectionManager;
+import org.lucoenergia.conluz.infrastructure.shared.time.DateConverter;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Instant;
+import java.time.Month;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -53,6 +62,12 @@ class DatadisYearlyAggregationRepositoryInfluxTest extends BaseIntegrationTest {
 
     @Autowired
     private DatadisYearlyAggregationRepository repository;
+
+    @Autowired
+    private DateConverter dateConverter;
+
+    @Autowired
+    private ZoneResolver zoneResolver;
 
     @Autowired
     private InfluxDbConnectionManager influxDbConnectionManager;
@@ -181,6 +196,29 @@ class DatadisYearlyAggregationRepositoryInfluxTest extends BaseIntegrationTest {
         assertEquals(1, result.size());
         assertEquals(4205.8, result.get(0).getConsumptionKWh(), 0.1,
                 "Neither December 2022 nor January 2024 may be counted in 2023");
+    }
+
+    @Test
+    @DisplayName("a query error quoting the CUPS is logged at ERROR with the supply id and period, and the CUPS masked")
+    void aQueryErrorIsLoggedWithoutTheCups() {
+        String error = "error parsing query: WHERE cups = '" + CUPS_CODE + "' AND time >= x";
+        DatadisYearlyAggregationRepositoryInflux failingRepository =
+                new DatadisYearlyAggregationRepositoryInflux(
+                        FailingQueryInflux.answering(error), dateConverter, zoneResolver);
+
+        try (LogCapture logs = LogCapture.of(DatadisYearlyAggregationRepositoryInflux.class)) {
+            failingRepository.aggregateYearlyConsumption(supply, 2023);
+
+            assertThat(logs.all()).filteredOn(event -> event.getLevel() == Level.ERROR).singleElement()
+                    .extracting(ILoggingEvent::getFormattedMessage).isEqualTo(
+                            "Query to aggregate yearly consumption returned error for supply: "
+                            + supply.getId() + ", year: 2023: "
+                            + "error parsing query: WHERE cups = '<cups>' AND time >= x");
+            assertThat(logs.all()).allSatisfy(event -> {
+                assertThat(event.getFormattedMessage()).doesNotContain(CUPS_CODE.substring(0, 20));
+                assertThat(event.getThrowableProxy()).isNull();
+            });
+        }
     }
 
     /**

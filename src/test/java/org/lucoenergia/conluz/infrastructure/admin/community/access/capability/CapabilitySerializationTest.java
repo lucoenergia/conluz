@@ -41,7 +41,7 @@ class CapabilitySerializationTest {
 
         assertKeys(SupplyCapabilitiesResponse.builder().build(),
                 Set.of("canRead", "canEdit", "canDelete", "canReadPartitionCoefficients", "canCreatePlant",
-                        "canTransferOwnership"));
+                        "canTransferOwnership", "canImportHourlyCurve"));
 
         assertKeys(PlantCapabilitiesResponse.builder().build(),
                 Set.of("canRead", "canManage", "canListSharingAgreements", "canManageSharingAgreements",

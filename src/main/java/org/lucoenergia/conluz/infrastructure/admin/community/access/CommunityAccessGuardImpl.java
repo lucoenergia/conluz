@@ -63,6 +63,11 @@ public class CommunityAccessGuardImpl implements CommunityAccessGuard {
     }
 
     @Override
+    public boolean canImportSupplyHourlyCurve(UUID supplyId) {
+        return supplyAccessGuard.canImportSupplyHourlyCurve(supplyId);
+    }
+
+    @Override
     public SupplyOwnerScope visibleSuppliesOfUser(UUID userId) {
         return supplyAccessGuard.visibleSuppliesOfUser(userId);
     }

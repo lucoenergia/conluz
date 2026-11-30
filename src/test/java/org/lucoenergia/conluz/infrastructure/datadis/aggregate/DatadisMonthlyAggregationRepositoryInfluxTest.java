@@ -6,7 +6,11 @@ import org.influxdb.dto.Point;
 import org.influxdb.dto.Query;
 import org.influxdb.dto.QueryResult;
 import org.influxdb.impl.InfluxDBResultMapper;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
@@ -17,12 +21,17 @@ import org.lucoenergia.conluz.domain.consumption.datadis.DatadisConsumption;
 import org.lucoenergia.conluz.domain.consumption.datadis.DatadisDailyConsumption;
 import org.lucoenergia.conluz.domain.consumption.datadis.aggregate.DatadisMonthlyAggregationRepository;
 import org.lucoenergia.conluz.domain.consumption.datadis.get.GetDatadisConsumptionRepository;
+import org.lucoenergia.conluz.domain.shared.time.ZoneResolver;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisConsumptionMonthlyPoint;
 import org.lucoenergia.conluz.infrastructure.datadis.config.DatadisConfigEntity;
+import org.lucoenergia.conluz.infrastructure.admin.user.auth.throttle.LogCapture;
 import org.lucoenergia.conluz.infrastructure.shared.BaseIntegrationTest;
+import org.lucoenergia.conluz.infrastructure.shared.db.influxdb.FailingQueryInflux;
 import org.lucoenergia.conluz.infrastructure.shared.db.influxdb.InfluxDbConnectionManager;
+import org.lucoenergia.conluz.infrastructure.shared.time.DateConverter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.time.Instant;
@@ -31,6 +40,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -53,6 +63,12 @@ class DatadisMonthlyAggregationRepositoryInfluxTest extends BaseIntegrationTest 
 
     @Autowired
     private DatadisMonthlyAggregationRepository repository;
+
+    @Autowired
+    private DateConverter dateConverter;
+
+    @Autowired
+    private ZoneResolver zoneResolver;
 
     @Autowired
     @Qualifier("getDatadisConsumptionRepositoryInflux")
@@ -158,6 +174,27 @@ class DatadisMonthlyAggregationRepositoryInfluxTest extends BaseIntegrationTest 
                 "No monthly data should be written when there is no hourly source data");
     }
 
+    @Test
+    @DisplayName("the aggregation logs the supply id, never its CUPS, whether it finds hourly data or not")
+    void testAggregationNeverLogsTheCups() {
+        Logger logger = (Logger) LoggerFactory.getLogger(DatadisMonthlyAggregationRepositoryInflux.class);
+        Level previousLevel = logger.getLevel();
+        logger.setLevel(Level.DEBUG);
+        try (LogCapture logs = LogCapture.of(DatadisMonthlyAggregationRepositoryInflux.class)) {
+            repository.aggregateMonthlyConsumption(supply, Month.APRIL, 2023);
+            repository.aggregateMonthlyConsumption(supply, Month.JANUARY, 2023);
+
+            assertThat(logs.all()).extracting(ILoggingEvent::getFormattedMessage)
+                    .anySatisfy(message -> assertThat(message).startsWith("Persisted monthly aggregation")
+                            .contains(supply.getId().toString()))
+                    .anySatisfy(message -> assertThat(message).startsWith("No hourly data found")
+                            .contains(supply.getId().toString()))
+                    .allSatisfy(message -> assertThat(message).doesNotContain(CUPS_CODE));
+        } finally {
+            logger.setLevel(previousLevel);
+        }
+    }
+
     /**
      * AC3. January 2023 runs from local midnight on the 1st (2022-12-31T23:00Z, Europe/Madrid being
      * UTC+1 in winter) to local midnight on February 1st (2023-01-31T23:00Z). The records in the
@@ -222,6 +259,29 @@ class DatadisMonthlyAggregationRepositoryInfluxTest extends BaseIntegrationTest 
 
         assertEquals(1, monthlyPointsOfJanuary2023(CUPS_CODE).size());
         assertEquals(1, monthlyPointsOfJanuary2023(SECOND_CUPS_CODE).size());
+    }
+
+    @Test
+    @DisplayName("a query error quoting the CUPS is logged at ERROR with the supply id and period, and the CUPS masked")
+    void aQueryErrorIsLoggedWithoutTheCups() {
+        String error = "error parsing query: WHERE cups = '" + CUPS_CODE + "' AND time >= x";
+        DatadisMonthlyAggregationRepositoryInflux failingRepository =
+                new DatadisMonthlyAggregationRepositoryInflux(
+                        FailingQueryInflux.answering(error), dateConverter, zoneResolver);
+
+        try (LogCapture logs = LogCapture.of(DatadisMonthlyAggregationRepositoryInflux.class)) {
+            failingRepository.aggregateMonthlyConsumption(supply, Month.APRIL, 2023);
+
+            assertThat(logs.all()).filteredOn(event -> event.getLevel() == Level.ERROR).singleElement()
+                    .extracting(ILoggingEvent::getFormattedMessage).isEqualTo(
+                            "Query to aggregate monthly consumption returned error for supply: "
+                            + supply.getId() + ", month: APRIL, year: 2023: "
+                            + "error parsing query: WHERE cups = '<cups>' AND time >= x");
+            assertThat(logs.all()).allSatisfy(event -> {
+                assertThat(event.getFormattedMessage()).doesNotContain(CUPS_CODE.substring(0, 20));
+                assertThat(event.getThrowableProxy()).isNull();
+            });
+        }
     }
 
     /**

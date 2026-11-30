@@ -24,6 +24,8 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import static org.lucoenergia.conluz.infrastructure.shared.db.influxdb.InfluxQueryErrors.maskCups;
+
 @Repository
 public class DatadisProductionMonthlyAggregationRepositoryInflux implements DatadisProductionMonthlyAggregationRepository {
 
@@ -83,7 +85,9 @@ public class DatadisProductionMonthlyAggregationRepositoryInflux implements Data
             QueryResult queryResult = connection.query(query);
 
             if (queryResult.hasError()) {
-                LOGGER.error("Query to aggregate monthly production returned error: {}", queryResult.getError());
+                // The error can quote the query, which filters on the CUPS: it is masked so it never reaches the log.
+                LOGGER.error("Query to aggregate monthly production returned error for supply: {}, month: {}, year: {}: {}",
+                        supply.getId(), month, year, maskCups(queryResult.getError(), supply));
                 return;
             }
 
@@ -92,7 +96,7 @@ public class DatadisProductionMonthlyAggregationRepositoryInflux implements Data
 
             if (aggregatedData.isEmpty()) {
                 LOGGER.warn("No hourly data found to aggregate for supply: {}, month: {}, year: {}",
-                        supply.getCode(), month, year);
+                        supply.getId(), month, year);
                 return;
             }
 
@@ -112,7 +116,7 @@ public class DatadisProductionMonthlyAggregationRepositoryInflux implements Data
             connection.write(batchPoints);
 
             LOGGER.debug("Persisted monthly aggregation for supply: {}, month: {}, year: {}",
-                    supply.getCode(), month, year);
+                    supply.getId(), month, year);
         }
     }
 }

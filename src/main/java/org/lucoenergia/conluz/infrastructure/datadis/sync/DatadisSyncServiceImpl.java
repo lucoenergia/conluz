@@ -12,7 +12,6 @@ import org.lucoenergia.conluz.domain.datadis.DatadisHourlyRecord;
 import org.lucoenergia.conluz.domain.datadis.DatadisTokenRejectedException;
 import org.lucoenergia.conluz.domain.datadis.get.GetDatadisConfigRepository;
 import org.lucoenergia.conluz.domain.datadis.sync.DatadisSyncService;
-import org.lucoenergia.conluz.domain.production.datadis.DatadisProduction;
 import org.lucoenergia.conluz.domain.production.datadis.PersistDatadisProductionRepository;
 import org.lucoenergia.conluz.domain.production.plant.get.GetPlantRepository;
 import org.lucoenergia.conluz.domain.shared.SupplyCode;
@@ -21,6 +20,7 @@ import org.lucoenergia.conluz.infrastructure.datadis.DatadisAuthorizer;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisDisabledException;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisHourlyInstantResolver;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisHourlyResolution;
+import org.lucoenergia.conluz.infrastructure.datadis.persist.PlantSupplyHourlyRecords;
 import org.lucoenergia.conluz.infrastructure.production.datadis.DatadisProductionMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,7 +28,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.Month;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -226,35 +225,13 @@ public class DatadisSyncServiceImpl implements DatadisSyncService {
     }
 
     /**
-     * For a plant supply the Datadis surplus is the energy the plant produced, so it is stored as
-     * production. The consumption is then persisted with its surplus zeroed out (on copies, leaving
-     * the original DTOs untouched) to avoid counting the same energy as both surplus and production.
-     * Both are stored at the instants already resolved for the consumption records.
+     * For a plant supply the Datadis surplus is the energy the plant produced: it is stored as production, and the
+     * consumption with its surplus zeroed ({@link PlantSupplyHourlyRecords}).
      */
     private void persistProductionAndZeroedConsumption(List<DatadisHourlyRecord<DatadisConsumption>> consumptions) {
-        List<DatadisHourlyRecord<DatadisProduction>> productions = new ArrayList<>(consumptions.size());
-        List<DatadisHourlyRecord<DatadisConsumption>> zeroedConsumptions = new ArrayList<>(consumptions.size());
-        for (DatadisHourlyRecord<DatadisConsumption> consumption : consumptions) {
-            productions.add(new DatadisHourlyRecord<>(consumption.instant(),
-                    datadisProductionMapper.map(consumption.record())));
-            zeroedConsumptions.add(new DatadisHourlyRecord<>(consumption.instant(),
-                    copyWithZeroSurplus(consumption.record())));
-        }
-        persistDatadisProductionRepository.persistHourlyProductions(productions);
-        persistDatadisConsumptionRepository.persistHourlyConsumptions(zeroedConsumptions);
-    }
-
-    private DatadisConsumption copyWithZeroSurplus(DatadisConsumption original) {
-        DatadisConsumption copy = new DatadisConsumption();
-        copy.setCups(original.getCups());
-        copy.setDate(original.getDate());
-        copy.setTime(original.getTime());
-        copy.setConsumptionKWh(original.getConsumptionKWh());
-        copy.setObtainMethod(original.getObtainMethod());
-        copy.setSurplusEnergyKWh(0f);
-        copy.setGenerationEnergyKWh(original.getGenerationEnergyKWh());
-        copy.setSelfConsumptionEnergyKWh(original.getSelfConsumptionEnergyKWh());
-        return copy;
+        PlantSupplyHourlyRecords plantRecords = PlantSupplyHourlyRecords.of(consumptions, datadisProductionMapper);
+        persistDatadisProductionRepository.persistHourlyProductions(plantRecords.productions());
+        persistDatadisConsumptionRepository.persistHourlyConsumptions(plantRecords.zeroedConsumptions());
     }
 
 }

@@ -1952,6 +1952,17 @@
               "SURPLUS_CLAIM_MONTH_NOT_CLOSED",
               "SURPLUS_CLAIM_CIL_REQUIRED",
               "CONSUMPTION_CSV_MONTH_IN_FUTURE",
+              "HOURLY_CURVE_FILE_EMPTY",
+              "HOURLY_CURVE_FILE_HEADER_INVALID",
+              "HOURLY_CURVE_FILE_ROW_MALFORMED",
+              "HOURLY_CURVE_FILE_CUPS_MISMATCH",
+              "HOURLY_CURVE_FILE_DATE_INVALID",
+              "HOURLY_CURVE_FILE_HOUR_INVALID",
+              "HOURLY_CURVE_FILE_VALUE_INVALID",
+              "HOURLY_CURVE_FILE_OBTAIN_METHOD_INVALID",
+              "HOURLY_CURVE_FILE_DAY_HOURS_INVALID",
+              "HOURLY_CURVE_FILE_DAY_NOT_ENDED",
+              "HOURLY_CURVE_WRITE_FAILED",
               "SUPPLY_ALREADY_HAS_PLANT",
               "PLANT_CIL_INVALID",
               "PLANT_CIL_ALREADY_IN_USE",
@@ -2198,6 +2209,17 @@
               "SURPLUS_CLAIM_MONTH_NOT_CLOSED",
               "SURPLUS_CLAIM_CIL_REQUIRED",
               "CONSUMPTION_CSV_MONTH_IN_FUTURE",
+              "HOURLY_CURVE_FILE_EMPTY",
+              "HOURLY_CURVE_FILE_HEADER_INVALID",
+              "HOURLY_CURVE_FILE_ROW_MALFORMED",
+              "HOURLY_CURVE_FILE_CUPS_MISMATCH",
+              "HOURLY_CURVE_FILE_DATE_INVALID",
+              "HOURLY_CURVE_FILE_HOUR_INVALID",
+              "HOURLY_CURVE_FILE_VALUE_INVALID",
+              "HOURLY_CURVE_FILE_OBTAIN_METHOD_INVALID",
+              "HOURLY_CURVE_FILE_DAY_HOURS_INVALID",
+              "HOURLY_CURVE_FILE_DAY_NOT_ENDED",
+              "HOURLY_CURVE_WRITE_FAILED",
               "SUPPLY_ALREADY_HAS_PLANT",
               "PLANT_CIL_INVALID",
               "PLANT_CIL_ALREADY_IN_USE",
@@ -2272,6 +2294,35 @@
           "line",
           "message",
           "outcome"
+        ],
+        "type" : "object"
+      },
+      "ImportSupplyHourlyCurveResponse" : {
+        "description" : "What the import stored.",
+        "properties" : {
+          "endDate" : {
+            "description" : "Local midnight ending the file's last day, exclusive: the period is half-open. The file's days need not be consecutive, so the period can include days the file did not have.",
+            "example" : "2026-11-01T00:00:00+01:00",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "hours" : {
+            "description" : "The number of hours stored: one per row of the file. Lower than the hours of the period when the file skips days.",
+            "example" : 745,
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "startDate" : {
+            "description" : "Local midnight starting the file's first day, inclusive.",
+            "example" : "2026-10-01T00:00:00+02:00",
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "endDate",
+          "hours",
+          "startDate"
         ],
         "type" : "object"
       },
@@ -5216,6 +5267,17 @@
               "SURPLUS_CLAIM_MONTH_NOT_CLOSED",
               "SURPLUS_CLAIM_CIL_REQUIRED",
               "CONSUMPTION_CSV_MONTH_IN_FUTURE",
+              "HOURLY_CURVE_FILE_EMPTY",
+              "HOURLY_CURVE_FILE_HEADER_INVALID",
+              "HOURLY_CURVE_FILE_ROW_MALFORMED",
+              "HOURLY_CURVE_FILE_CUPS_MISMATCH",
+              "HOURLY_CURVE_FILE_DATE_INVALID",
+              "HOURLY_CURVE_FILE_HOUR_INVALID",
+              "HOURLY_CURVE_FILE_VALUE_INVALID",
+              "HOURLY_CURVE_FILE_OBTAIN_METHOD_INVALID",
+              "HOURLY_CURVE_FILE_DAY_HOURS_INVALID",
+              "HOURLY_CURVE_FILE_DAY_NOT_ENDED",
+              "HOURLY_CURVE_WRITE_FAILED",
               "SUPPLY_ALREADY_HAS_PLANT",
               "PLANT_CIL_INVALID",
               "PLANT_CIL_ALREADY_IN_USE",
@@ -5408,6 +5470,17 @@
               "SURPLUS_CLAIM_MONTH_NOT_CLOSED",
               "SURPLUS_CLAIM_CIL_REQUIRED",
               "CONSUMPTION_CSV_MONTH_IN_FUTURE",
+              "HOURLY_CURVE_FILE_EMPTY",
+              "HOURLY_CURVE_FILE_HEADER_INVALID",
+              "HOURLY_CURVE_FILE_ROW_MALFORMED",
+              "HOURLY_CURVE_FILE_CUPS_MISMATCH",
+              "HOURLY_CURVE_FILE_DATE_INVALID",
+              "HOURLY_CURVE_FILE_HOUR_INVALID",
+              "HOURLY_CURVE_FILE_VALUE_INVALID",
+              "HOURLY_CURVE_FILE_OBTAIN_METHOD_INVALID",
+              "HOURLY_CURVE_FILE_DAY_HOURS_INVALID",
+              "HOURLY_CURVE_FILE_DAY_NOT_ENDED",
+              "HOURLY_CURVE_WRITE_FAILED",
               "SUPPLY_ALREADY_HAS_PLANT",
               "PLANT_CIL_INVALID",
               "PLANT_CIL_ALREADY_IN_USE",
@@ -6211,6 +6284,10 @@
             "description" : "Whether the caller may update, enable or disable this supply. Narrower than canRead: the owner can read their supply but only a community admin may change it.",
             "type" : "boolean"
           },
+          "canImportHourlyCurve" : {
+            "description" : "Whether the caller may import a distributor's hourly curve file into this supply's consumption (POST /api/v1/supplies/{supplyId}/consumption/hourly/import). Only a community admin of the supply's community may; its owner may not.",
+            "type" : "boolean"
+          },
           "canRead" : {
             "description" : "Whether the caller may read this supply and its consumption and production series.",
             "type" : "boolean"
@@ -6228,6 +6305,7 @@
           "canCreatePlant",
           "canDelete",
           "canEdit",
+          "canImportHourlyCurve",
           "canRead",
           "canReadPartitionCoefficients",
           "canTransferOwnership"
@@ -25018,6 +25096,233 @@
           }
         ],
         "summary" : "Retrieves hourly consumption data for a specific supply",
+        "tags" : [
+          "Supplies"
+        ]
+      }
+    },
+    "/api/v1/supplies/{supplyId}/consumption/hourly/import" : {
+      "post" : {
+        "description" : "Stores the hours of a file downloaded from the distributor's private area as the supply's\nhourly consumption, for hours Datadis does not serve: older than the 24 months it keeps, or\nnever returned. The file's format is declared in `format`, and the file is validated only\nagainst it; it is never recognised from its content.\n\n**`EDISTRIBUCION`:** the hourly CSV of e-distribución's private area (\"Datos horarios\", with\n\"Todas las magnitudes de energía\"). Header `CUPS;Fecha;Hora;AE_kWh;AS_KWh;AE_AUTOCONS_kWh;REAL/ESTIMADO`,\nmatched ignoring case; `;` separated; a decimal comma; dates as `dd/MM/yyyy`; `Hora` is the\nposition of the hour in its local day, from 1. Every row must carry the supply's CUPS, in its\n20- or 22-character form. Every day must have exactly one row for each of its local hours (23\non the day the clocks go forward, 25 on the day they go back), and must have ended. The days\nneed not be consecutive. `AE` is stored as the consumption, `AS` as the surplus, `AE_AUTOCONS`\nas the self-consumption, and `R`/`E` as a real or estimated reading. The file has no\ngeneration, so none is stored, and a generation value already stored for an hour is kept.\n\n**All or nothing:** a file with any invalid row or day stores nothing, and is answered 400\nwith one entry per invalid row or day, each with its own code and its `line` in `params`, at\nmost 20, the summary counting them all. A file of another format is answered with the single\ncode `HOURLY_CURVE_FILE_HEADER_INVALID`, and an empty one with `HOURLY_CURVE_FILE_EMPTY`.\n\n**Afterwards:** the monthly and yearly totals of every month and year the file touches are\nrecomputed. A failure to recompute them does not fail the import. For a plant's own supply,\nthe hourly production is stored as the Datadis synchronisation stores it.\n\n**No precedence:** an imported hour is stored like a Datadis one, and a later Datadis\nsynchronisation that returns that hour overwrites it.\n\n**Storage failure:** if storing a valid file fails part way, it is answered 500 with code\n`HOURLY_CURVE_WRITE_FAILED`. Some of its hours may be stored; uploading the same file again is\nsafe.\n\n**Required: Community Admin of the supply's community** (the supply's `canImportHourlyCurve`\ncapability). Its owner is answered 403; any caller who cannot see the supply, a platform admin\nwho is not a member included, 404; a request without a token 401.\n",
+        "operationId" : "importSupplyHourlyCurve",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "supplyId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The format of the file. It is validated only against this format.",
+            "in" : "query",
+            "name" : "format",
+            "required" : true,
+            "schema" : {
+              "enum" : [
+                "EDISTRIBUCION"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "file" : {
+                    "description" : "The distributor's hourly curve file, in the format declared in `format`.",
+                    "format" : "binary",
+                    "type" : "string"
+                  }
+                },
+                "required" : [
+                  "file"
+                ],
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportSupplyHourlyCurveResponse"
+                }
+              }
+            },
+            "description" : "The file has been stored"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "Another format" : {
+                    "description" : "Another format",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "HOURLY_CURVE_FILE_HEADER_INVALID",
+                          "message" : "The file is not an e-distribución hourly file: its header must be CUPS;Fecha;Hora;AE_kWh;AS_KWh;AE_AUTOCONS_kWh;REAL/ESTIMADO. Download it from \"Datos horarios\" with \"Todas las magnitudes de energía\".",
+                          "params" : {
+                            "format" : "EDISTRIBUCION"
+                          }
+                        }
+                      ],
+                      "message" : "The file is not an e-distribución hourly file: its header must be CUPS;Fecha;Hora;AE_kWh;AS_KWh;AE_AUTOCONS_kWh;REAL/ESTIMADO. Download it from \"Datos horarios\" with \"Todas las magnitudes de energía\".",
+                      "status" : 400,
+                      "timestamp" : "2026-11-30T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  },
+                  "Invalid rows" : {
+                    "description" : "Invalid rows",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "HOURLY_CURVE_FILE_CUPS_MISMATCH",
+                          "message" : "Line 5: the CUPS is not the one of this supply.",
+                          "params" : {
+                            "line" : "5"
+                          }
+                        },
+                        {
+                          "code" : "HOURLY_CURVE_FILE_VALUE_INVALID",
+                          "message" : "Line 27: the AE_kWh value '-0,120' must be a number of zero or more, with a decimal comma.",
+                          "params" : {
+                            "column" : "AE_kWh",
+                            "line" : "27",
+                            "value" : "-0,120"
+                          }
+                        }
+                      ],
+                      "message" : "The file has 2 invalid rows or days.",
+                      "status" : 400,
+                      "timestamp" : "2026-11-30T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestError"
+                }
+              }
+            },
+            "description" : "The file, or the request, is invalid, and nothing has been stored: an invalid row or day\n(one entry each, at most 20), a file of another format (`HOURLY_CURVE_FILE_HEADER_INVALID`),\nan empty file (`HOURLY_CURVE_FILE_EMPTY`), or a missing or unknown `format`, or a missing\n`file`."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "message" : "You are not authorized to make this request.",
+                  "status" : 401,
+                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
+                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                }
+              }
+            },
+            "description" : "You are not authorized to make this request."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "Not authorized" : {
+                    "description" : "Not authorized",
+                    "value" : {
+                      "message" : "You are not authorized to make this request.",
+                      "status" : 403,
+                      "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  },
+                  "Password change required" : {
+                    "description" : "Password change required",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "USER_PASSWORD_CHANGE_REQUIRED",
+                          "message" : "You must change your password before you can continue.",
+                          "params" : null
+                        }
+                      ],
+                      "message" : "You must change your password before you can continue.",
+                      "status" : 403,
+                      "timestamp" : "2026-10-06T10:10:25.534035352+02:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestError"
+                }
+              }
+            },
+            "description" : "You are not authorized to make this request, or your password must be changed first (`USER_PASSWORD_CHANGE_REQUIRED`): while `mustChangePassword` is true on `GET /api/v1/users/current`, every request other than reading the current user, changing the password and logging out is refused."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "message" : "The requested data can not be found. Please check you are authorised or this content exists.",
+                  "status" : 404,
+                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
+                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                }
+              }
+            },
+            "description" : "The requested data can not be found. Please check you are authorised or this content exists."
+          },
+          "413" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "errors" : [
+                    {
+                      "code" : "REQUEST_PAYLOAD_TOO_LARGE",
+                      "message" : "The file is larger than the maximum allowed size of 10 MB.",
+                      "params" : {
+                        "maxFileSizeBytes" : "10485760"
+                      }
+                    }
+                  ],
+                  "message" : "The file is larger than the maximum allowed size of 10 MB.",
+                  "status" : 413,
+                  "timestamp" : "2026-10-04T10:10:25.534035352+02:00",
+                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestError"
+                }
+              }
+            },
+            "description" : "The uploaded file is larger than allowed (`REQUEST_PAYLOAD_TOO_LARGE`), so nothing has been done with it. The maximum file size, in bytes, is given in `params.maxFileSizeBytes`."
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "message" : "There was a problem processing your request.",
+                  "status" : 500,
+                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
+                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                }
+              }
+            },
+            "description" : "There was a problem processing your request."
+          }
+        },
+        "security" : [
+          {
+            "bearerToken" : [ ]
+          }
+        ],
+        "summary" : "Imports a distributor's hourly curve file into a supply's hourly consumption.",
         "tags" : [
           "Supplies"
         ]

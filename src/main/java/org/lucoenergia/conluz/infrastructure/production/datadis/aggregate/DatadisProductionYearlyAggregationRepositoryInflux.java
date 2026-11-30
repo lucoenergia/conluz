@@ -23,6 +23,8 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import static org.lucoenergia.conluz.infrastructure.shared.db.influxdb.InfluxQueryErrors.maskCups;
+
 @Repository
 public class DatadisProductionYearlyAggregationRepositoryInflux implements DatadisProductionYearlyAggregationRepository {
 
@@ -84,7 +86,9 @@ public class DatadisProductionYearlyAggregationRepositoryInflux implements Datad
             QueryResult queryResult = connection.query(query);
 
             if (queryResult.hasError()) {
-                LOGGER.error("Query to aggregate yearly production returned error: {}", queryResult.getError());
+                // The error can quote the query, which filters on the CUPS: it is masked so it never reaches the log.
+                LOGGER.error("Query to aggregate yearly production returned error for supply: {}, year: {}: {}",
+                        supply.getId(), year, maskCups(queryResult.getError(), supply));
                 return;
             }
 
@@ -92,7 +96,7 @@ public class DatadisProductionYearlyAggregationRepositoryInflux implements Datad
             List<DatadisProductionMonthlyPoint> aggregatedData = resultMapper.toPOJO(queryResult, DatadisProductionMonthlyPoint.class);
 
             if (aggregatedData.isEmpty()) {
-                LOGGER.warn("No monthly data found to aggregate for supply: {}, year: {}", supply.getCode(), year);
+                LOGGER.warn("No monthly data found to aggregate for supply: {}, year: {}", supply.getId(), year);
                 return;
             }
 
