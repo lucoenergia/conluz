@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.lucoenergia.conluz.domain.admin.user.auth.throttle.AuthenticationThrottleService;
 import org.lucoenergia.conluz.domain.consumption.datadis.aggregate.DatadisMonthlyAggregationService;
 import org.lucoenergia.conluz.domain.consumption.datadis.aggregate.DatadisYearlyAggregationService;
+import org.lucoenergia.conluz.domain.consumption.datadis.aggregate.DatadisMonthlyAggregationRepository;
 import org.lucoenergia.conluz.domain.consumption.datadis.get.GetConsumptionFromDatadisRepository;
 import org.lucoenergia.conluz.domain.datadis.sync.DatadisSyncService;
 import org.lucoenergia.conluz.domain.production.datadis.aggregate.DatadisProductionMonthlyAggregationService;
@@ -87,6 +88,8 @@ public abstract class BaseIntegrationTest {
     protected DatadisMonthlyAggregationService datadisMonthlyAggregationService;
     @MockitoSpyBean
     protected DatadisYearlyAggregationService datadisYearlyAggregationService;
+    @MockitoSpyBean
+    protected DatadisMonthlyAggregationRepository datadisMonthlyAggregationRepository;
     @MockitoSpyBean
     protected DatadisProductionMonthlyAggregationService datadisProductionMonthlyAggregationService;
     @MockitoSpyBean
