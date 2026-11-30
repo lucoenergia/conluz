@@ -4,21 +4,22 @@
 | --- | --- |
 | **Prefix** | `DCX` |
 | **Status** | Active |
-| **Contract** | OpenAPI snapshot → tag `Supplies`; operations `getSupplyDatadisConsumptionHourlyCsv`, `getSupplyDatadisConsumptionHourlyMonths` |
+| **Contract** | OpenAPI snapshot → tags `Supplies`, `Consumption`; operations `getSupplyDatadisConsumptionHourlyCsv`, `getSupplyDatadisConsumptionHourlyMonths`, `getDatadisConsumptionHourlyCsvReport` |
 | **Related ADRs** | — |
-| **Last reviewed against code** | #640 |
+| **Last reviewed against code** | #637 |
 
 ## Purpose
 
 A Datadis consumption CSV hands the hourly records Datadis delivered, as Conluz stored them, to a member or an admin
 who analyses them outside Conluz, typically in a spreadsheet. It computes nothing from them. This spec covers the
-per-supply monthly export, and the listing of the months it can download with content; the community hourly report
-(`getDatadisConsumptionHourlyCsvReport`) is not covered yet.
+per-supply monthly export (`getSupplyDatadisConsumptionHourlyCsv`), the listing of the months it can download with
+content, and the community hourly report (`getDatadisConsumptionHourlyCsvReport`), which follows the export's rules.
 
 ## Glossary
 
 | Term | Meaning |
 | --- | --- |
+| Datadis consumption CSV | The file `getSupplyDatadisConsumptionHourlyCsv` writes for one supply, or the file `getDatadisConsumptionHourlyCsvReport` writes for the supplies of one community. |
 | Stored record | One point of a supply's hourly Datadis consumption, stored at the instant its hour starts (DHI-001). A field Datadis did not deliver is absent from it. |
 | Datadis label | The local time Datadis gives a record: the end of its hour, `01:00` to `24:00`. It is not stored. |
 | Local start of the hour | The local date and time, in the time zone the application is configured with, at which a stored record's hour starts: `00:00` to `23:00`. |
@@ -36,18 +37,18 @@ per-supply monthly export, and the listing of the months it can download with co
   of the hour (`01:00` is 00:00 to 01:00).
 - **Rationale:** A spreadsheet in a Spanish locale opens the file as it is, without altering Datadis data. Datadis
   labels are not stored (DHI-001), so the hour can only be named by when it starts, as every hourly read names it.
-- **Source:** #636
+- **Source:** #636; #637 extended it to the community report
 
 ### DCX-002 — Lines follow the stored instants and carry the hourly series' date and time
 
 - **Status:** Active
 - **Rule:** `date` and `time` MUST be the local date and start time of the record's hour, identical to those
   `getSupplyHourlyConsumption` returns for the same hour, and lines MUST be in chronological order of the stored
-  instant. On the day the clocks go back, the repeated hour appears as two consecutive lines with the same `date` and
+  instant; in the community report, within each supply's group (DCX-009). On the day the clocks go back, the repeated hour appears as two consecutive lines with the same `date` and
   `time`, earlier instant first. On the day the clocks go forward, the skipped hour has no line.
 - **Rationale:** One derivation for the same hour across operations. Datadis's hour-ending labels are not stored
   (DHI-001), and on the day the clocks go back a local date and time names two hours: only the order tells them apart.
-- **Source:** #636
+- **Source:** #636; #637 extended it to the community report
 
 **Scenarios**
 
@@ -67,15 +68,15 @@ And two consecutive lines carry 2026/10/25 and 02:00, the first with the values 
   `CONSUMPTION_CSV_MONTH_IN_FUTURE`. The current month MAY be requested. There is no earliest month.
 - **Rationale:** A month bounds the size of the file. Half-open local bounds follow the period convention (EPR-001), so
   each hour belongs to exactly one month. No record can exist for a later month.
-- **Source:** #636
+- **Source:** #636; #637 extended it to the community report
 
 ### DCX-004 — Only stored records are written
 
 - **Status:** Active
-- **Rule:** An hour without a stored record MUST NOT be written. A month without records MUST return the header line
-  only.
+- **Rule:** An hour without a stored record MUST NOT be written, and a supply without records in the month MUST NOT
+  write any line. A file in which no record is written MUST be the header line only.
 - **Rationale:** The export is raw: an absent hour is information, which a filled-in hour would hide.
-- **Source:** #636
+- **Source:** #636; #637 extended it to the community report
 
 ### DCX-005 — The supply's export is read as its hourly series is
 
@@ -127,6 +128,16 @@ And 2026-10 follows with 745 of 745 hours, the hour repeated on 2026-10-25 inclu
 - **Rationale:** Same data, same authorisation: the listing reveals which months hold records, which the export
   already reveals to the same callers.
 - **Source:** #640
+
+### DCX-009 — The community report holds every supply of the community, grouped by CUPS
+
+- **Status:** Active
+- **Rule:** `getDatadisConsumptionHourlyCsvReport` MUST write the records of the same set of community supplies as
+  before, every supply of the community, a disabled one included, grouped by supply in ascending CUPS order, in one
+  file named `community-consumptions-{YYYY-MM}.csv`.
+- **Rationale:** One deterministic file per community and month, comparable line by line with each supply's own
+  export.
+- **Source:** #637
 
 ## Impossible states
 

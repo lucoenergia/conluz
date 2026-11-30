@@ -1,174 +1,116 @@
 package org.lucoenergia.conluz.infrastructure.datadis.get;
 
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
 import org.lucoenergia.conluz.domain.admin.supply.SupplyMother;
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
+import org.lucoenergia.conluz.domain.admin.user.UserMother;
 import org.lucoenergia.conluz.domain.consumption.datadis.DatadisConsumption;
+import org.lucoenergia.conluz.domain.consumption.datadis.get.CommunityDatadisConsumptionCsv;
+import org.lucoenergia.conluz.domain.consumption.datadis.get.ConsumptionCsvMonthInFutureException;
 import org.lucoenergia.conluz.domain.consumption.datadis.get.GetDatadisConsumptionRepository;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.lucoenergia.conluz.domain.datadis.DatadisHourlyRecord;
+import org.lucoenergia.conluz.domain.shared.time.ZoneResolver;
 
-import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.util.Collections;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-@ExtendWith(MockitoExtension.class)
 class GetDatadisConsumptionReportServiceTest {
 
-    @Mock
-    private GetDatadisConsumptionRepository getDatadisConsumptionRepository;
+    private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
+    private static final UUID COMMUNITY_ID = UUID.randomUUID();
+    private static final YearMonth SEPTEMBER = YearMonth.of(2026, 9);
 
-    @Mock
-    private GetSupplyRepository getSupplyRepository;
-
-    @InjectMocks
+    private final GetDatadisConsumptionRepository getDatadisConsumptionRepository =
+            mock(GetDatadisConsumptionRepository.class);
+    private final GetSupplyRepository getSupplyRepository = mock(GetSupplyRepository.class);
+    private final ZoneResolver zoneResolver = mock(ZoneResolver.class);
     private GetDatadisConsumptionReportServiceImpl service;
 
-    private static final OffsetDateTime START = OffsetDateTime.parse("2023-04-01T00:00:00Z");
-    private static final OffsetDateTime END = OffsetDateTime.parse("2023-04-30T23:59:59Z");
-    private static final UUID COMMUNITY_ID = UUID.randomUUID();
-
-    @Test
-    void testWithNoSuppliesReturnsOnlyHeaderRow() {
-        // when
-        when(getSupplyRepository.findAllByCommunityId(COMMUNITY_ID)).thenReturn(Collections.emptyList());
-
-        ByteArrayOutputStream result = service.getHourlyConsumptionReportAsCsv(START, END, COMMUNITY_ID);
-        String csv = result.toString(StandardCharsets.UTF_8);
-
-        // then
-        assertTrue(csv.contains("\"cups\""));
-        assertTrue(csv.contains("\"date\""));
-        assertTrue(csv.contains("\"time\""));
-        assertTrue(csv.contains("\"consumptionKWh\""));
-        assertTrue(csv.contains("\"obtainMethod\""));
-        assertTrue(csv.contains("\"surplusEnergyKWh\""));
-        assertTrue(csv.contains("\"generationEnergyKWh\""));
-        assertTrue(csv.contains("\"selfConsumptionEnergyKWh\""));
-        assertEquals(1, csv.lines().filter(line -> !line.isBlank()).count());
+    @BeforeEach
+    void setUp() {
+        when(zoneResolver.resolveZoneIdForCommunity(COMMUNITY_ID)).thenReturn(MADRID);
+        service = new GetDatadisConsumptionReportServiceImpl(getDatadisConsumptionRepository, getSupplyRepository,
+                zoneResolver, Clock.fixed(Instant.parse("2026-11-10T09:30:00Z"), ZoneId.of("UTC")));
     }
 
     @Test
-    void testWithSingleSupplyAndConsumptionsIncludesDataRows() {
-        // given
-        Supply supply = SupplyMother.random().build();
-        DatadisConsumption consumption = buildConsumption("ES0031406912345678JN0F", "2023/04/01", "10:00",
-                0.75f, "Real", 0.10f, 0.20f, 0.15f);
+    @DisplayName("DCX-003 a month after the current one is refused before any supply or record is read")
+    void aFutureMonthIsRefusedBeforeAnyRead() {
+        assertThrows(ConsumptionCsvMonthInFutureException.class,
+                () -> service.getHourlyCsv(COMMUNITY_ID, YearMonth.of(2026, 12)));
 
-        // when
-        when(getSupplyRepository.findAllByCommunityId(COMMUNITY_ID)).thenReturn(List.of(supply));
-        when(getDatadisConsumptionRepository.getHourlyConsumptionsByRangeOfDates(supply, START, END))
-                .thenReturn(List.of(consumption));
-
-        ByteArrayOutputStream result = service.getHourlyConsumptionReportAsCsv(START, END, COMMUNITY_ID);
-        String csv = result.toString(StandardCharsets.UTF_8);
-
-        // then
-        assertTrue(csv.contains("\"ES0031406912345678JN0F\""));
-        assertTrue(csv.contains("\"2023/04/01\""));
-        assertTrue(csv.contains("\"10:00\""));
-        assertTrue(csv.contains("\"0.75\""));
-        assertTrue(csv.contains("\"Real\""));
-        assertTrue(csv.contains("\"0.1\""));
-        assertTrue(csv.contains("\"0.2\""));
-        assertTrue(csv.contains("\"0.15\""));
-        assertEquals(2, csv.lines().filter(line -> !line.isBlank()).count());
+        verifyNoInteractions(getSupplyRepository, getDatadisConsumptionRepository);
     }
 
     @Test
-    void testWithMultipleSuppliesAggregatesAllConsumptions() {
-        // given
-        Supply supply1 = SupplyMother.random().build();
-        Supply supply2 = SupplyMother.random().build();
-        DatadisConsumption c1 = buildConsumption("CUPS1", "2023/04/01", "10:00", 0.5f, "Real", 0f, 0f, 0f);
-        DatadisConsumption c2 = buildConsumption("CUPS2", "2023/04/01", "11:00", 0.6f, "Real", 0f, 0f, 0f);
+    @DisplayName("DCX-003 every supply is read over the month's local midnights, the end excluded")
+    void everySupplyIsReadOverTheLocalMonth() {
+        Supply first = supply("ES0000000000000000AA0F");
+        Supply second = supply("ES0000000000000000BB0F");
+        when(getSupplyRepository.findAllByCommunityId(COMMUNITY_ID)).thenReturn(List.of(second, first));
+        when(getDatadisConsumptionRepository.getHourlyRecordsByPeriod(any(), any(), any())).thenReturn(List.of());
 
-        // when
-        when(getSupplyRepository.findAllByCommunityId(COMMUNITY_ID)).thenReturn(List.of(supply1, supply2));
-        when(getDatadisConsumptionRepository.getHourlyConsumptionsByRangeOfDates(supply1, START, END))
-                .thenReturn(List.of(c1));
-        when(getDatadisConsumptionRepository.getHourlyConsumptionsByRangeOfDates(supply2, START, END))
-                .thenReturn(List.of(c2));
+        service.getHourlyCsv(COMMUNITY_ID, SEPTEMBER);
 
-        ByteArrayOutputStream result = service.getHourlyConsumptionReportAsCsv(START, END, COMMUNITY_ID);
-        String csv = result.toString(StandardCharsets.UTF_8);
-
-        // then
-        assertTrue(csv.contains("\"CUPS1\""));
-        assertTrue(csv.contains("\"CUPS2\""));
-        assertEquals(3, csv.lines().filter(line -> !line.isBlank()).count());
+        OffsetDateTime from = OffsetDateTime.parse("2026-09-01T00:00:00+02:00");
+        OffsetDateTime toExclusive = OffsetDateTime.parse("2026-10-01T00:00:00+02:00");
+        verify(getDatadisConsumptionRepository).getHourlyRecordsByPeriod(first, from, toExclusive);
+        verify(getDatadisConsumptionRepository).getHourlyRecordsByPeriod(second, from, toExclusive);
     }
 
     @Test
-    void testNullNumericFieldsAreWrittenAsEmptyStrings() {
-        // given
-        Supply supply = SupplyMother.random().build();
-        DatadisConsumption consumption = new DatadisConsumption();
-        consumption.setCups("ES0031406912345678JN0F");
-        consumption.setDate("2023/04/01");
-        consumption.setTime("10:00");
-        // consumptionKWh, surplusEnergyKWh, generationEnergyKWh, selfConsumptionEnergyKWh left null
+    @DisplayName("DCX-009 the supplies' records are grouped in ascending CUPS order, whatever order the supplies are found in, in a file named after the month")
+    void recordsAreGroupedInAscendingCupsOrder() {
+        Supply a = supply("ES0000000000000000AA0F");
+        Supply b = supply("ES0000000000000000BB0F");
+        Supply c = supply("ES0000000000000000CC0F");
+        when(getSupplyRepository.findAllByCommunityId(COMMUNITY_ID)).thenReturn(List.of(c, a, b));
+        stubRecords(a, "2026-09-01T10:00:00Z", "2026-09-02T10:00:00Z");
+        stubRecords(b, "2026-09-01T08:00:00Z");
+        stubRecords(c, "2026-09-01T09:00:00Z");
 
-        // when
-        when(getSupplyRepository.findAllByCommunityId(COMMUNITY_ID)).thenReturn(List.of(supply));
-        when(getDatadisConsumptionRepository.getHourlyConsumptionsByRangeOfDates(supply, START, END))
-                .thenReturn(List.of(consumption));
+        CommunityDatadisConsumptionCsv file = service.getHourlyCsv(COMMUNITY_ID, SEPTEMBER);
 
-        ByteArrayOutputStream result = service.getHourlyConsumptionReportAsCsv(START, END, COMMUNITY_ID);
-        String csv = result.toString(StandardCharsets.UTF_8);
-
-        // then
-        String dataRow = csv.lines().skip(1).findFirst().orElseThrow();
-        // Empty numeric fields appear as consecutive empty quoted values
-        assertTrue(dataRow.contains(",\"\","));
+        assertEquals("community-consumptions-2026-09.csv", file.filename());
+        List<String> cups = new String(file.content(), StandardCharsets.UTF_8).lines().skip(1)
+                .map(line -> line.substring(0, line.indexOf(';')))
+                .toList();
+        assertEquals(List.of(a.getCode(), a.getCode(), b.getCode(), c.getCode()), cups);
     }
 
-    @Test
-    void testRepositoryIsQueriedForEachSupply() {
-        // given
-        Supply supply1 = SupplyMother.random().build();
-        Supply supply2 = SupplyMother.random().build();
-        Supply supply3 = SupplyMother.random().build();
-
-        // when
-        when(getSupplyRepository.findAllByCommunityId(COMMUNITY_ID)).thenReturn(List.of(supply1, supply2, supply3));
-        when(getDatadisConsumptionRepository.getHourlyConsumptionsByRangeOfDates(any(Supply.class), eq(START), eq(END)))
-                .thenReturn(Collections.emptyList());
-
-        service.getHourlyConsumptionReportAsCsv(START, END, COMMUNITY_ID);
-
-        // then
-        verify(getDatadisConsumptionRepository, times(3))
-                .getHourlyConsumptionsByRangeOfDates(any(Supply.class), eq(START), eq(END));
+    private void stubRecords(Supply supply, String... instants) {
+        List<DatadisHourlyRecord<DatadisConsumption>> records = Arrays.stream(instants)
+                .map(instant -> {
+                    DatadisConsumption consumption = new DatadisConsumption();
+                    consumption.setCups(supply.getCode());
+                    consumption.setConsumptionKWh(1f);
+                    return new DatadisHourlyRecord<>(Instant.parse(instant), consumption);
+                })
+                .toList();
+        when(getDatadisConsumptionRepository.getHourlyRecordsByPeriod(eq(supply),
+                any(), any())).thenReturn(records);
     }
 
-    private DatadisConsumption buildConsumption(String cups, String date, String time,
-                                                Float consumptionKWh, String obtainMethod,
-                                                Float surplusEnergyKWh, Float generationEnergyKWh,
-                                                Float selfConsumptionEnergyKWh) {
-        DatadisConsumption c = new DatadisConsumption();
-        c.setCups(cups);
-        c.setDate(date);
-        c.setTime(time);
-        c.setConsumptionKWh(consumptionKWh);
-        c.setObtainMethod(obtainMethod);
-        c.setSurplusEnergyKWh(surplusEnergyKWh);
-        c.setGenerationEnergyKWh(generationEnergyKWh);
-        c.setSelfConsumptionEnergyKWh(selfConsumptionEnergyKWh);
-        return c;
+    private static Supply supply(String cups) {
+        return SupplyMother.random(UserMother.randomUser()).withCode(cups).build();
     }
 }

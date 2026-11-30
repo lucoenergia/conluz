@@ -9766,7 +9766,7 @@
     },
     "/api/v1/communities/{communityId}/consumption/datadis/report/hourly/csv" : {
       "get" : {
-        "description" : "Retrieves hourly consumption data for the supplies of the community identified by the path\n`communityId` within the specified date range and returns the result as a downloadable CSV file.\n\n**Authorization Rules:**\n- Only a Community Admin of the community can access this endpoint.\n- Returns 404 if the community does not exist or the caller is not a member of it,\n  or 403 if the caller is a member of the community but not one of its admins.\n\nThe CSV includes:\n- cups: Supply point identifier\n- date: Date of the consumption record\n- time: Time of the consumption record\n- consumptionKWh: Energy taken from the grid\n- obtainMethod: Real or Estimated\n- surplusEnergyKWh: Energy sent to the grid in kWh\n- generationEnergyKWh: Generated energy in kWh\n- selfConsumptionEnergyKWh: Self-consumed energy in kWh\n",
+        "description" : "Writes the hourly records of every supply of the community identified by the path\n`communityId`, as Datadis delivered them and Conluz stored them, for one calendar month, to\nanalyse outside Conluz. Nothing is computed from them. Every supply of the community is\nincluded, a disabled one too.\n\n**Authorization Rules:**\n- Only a Community Admin of the community can access this endpoint.\n- Returns 404 if the community does not exist or the caller is not a member of it,\n  or 403 if the caller is a member of the community but not one of its admins.\n\n**Format:** the same CSV as `getSupplyDatadisConsumptionHourlyCsv`, under the same rules\n(`text/csv`, UTF-8 with a BOM, `;` separated, CRLF line ends, the header\n`cups;date;time;consumptionKWh;obtainMethod;surplusEnergyKWh;generationEnergyKWh;selfConsumptionEnergyKWh`,\nthen one line per stored record), named `community-consumptions-{YYYY-MM}.csv`. A supply's\nlines are exactly the lines of its own export for the same month.\n\n- `date` and `time`: the local calendar date (`yyyy/MM/dd`) and the local time (`HH:mm`), in\n  the time zone the application is configured with, at which the record's hour **starts**,\n  `00:00` to `23:00`. Datadis's own labels, which name the hour's **end** (`01:00` for\n  00:00-01:00, up to `24:00`), are not stored.\n- Every other column is Datadis's value as stored, unrounded, with a decimal comma. A value\n  Datadis did not deliver is an empty field. `generationEnergyKWh` is the distributor's own\n  figure, not the supply's assigned production.\n\n**Order:** the lines are grouped by supply, the groups in ascending order of CUPS. Within a\ngroup, lines follow the stored instants, oldest first: on the day the clocks go back, the\nrepeated local hour is two consecutive lines with the same `date` and `time`, the earlier\ninstant first; on the day they go forward, the skipped local hour has no line.\n\n**Absent hours:** an hour without a stored record has no line, and a supply without any\nrecord in the month has none. A month in which no supply has a record is answered with the\nheader line only.\n\n**Month:** `month` is required, as `YYYY-MM`, and covers the hours that start from the\nfirst day of the month at 00:00 up to, not including, the first day of the next month at\n00:00, in the time zone the application is configured with. The current month may be\nrequested and holds the records stored so far; a later month is a bad request with code\n`CONSUMPTION_CSV_MONTH_IN_FUTURE`. There is no earliest month.\n",
         "operationId" : "getDatadisConsumptionHourlyCsvReport",
         "parameters" : [
           {
@@ -9779,20 +9779,13 @@
             }
           },
           {
+            "description" : "The calendar month to export, as YYYY-MM.",
             "in" : "query",
-            "name" : "startDate",
+            "name" : "month",
             "required" : true,
             "schema" : {
-              "format" : "date-time",
-              "type" : "string"
-            }
-          },
-          {
-            "in" : "query",
-            "name" : "endDate",
-            "required" : true,
-            "schema" : {
-              "format" : "date-time",
+              "example" : "2026-09",
+              "pattern" : "^\\d{4}-(0[1-9]|1[0-2])$",
               "type" : "string"
             }
           }
@@ -9800,9 +9793,9 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "text/csv" : {
                 "schema" : {
-                  "format" : "byte",
+                  "format" : "binary",
                   "type" : "string"
                 }
               }

@@ -3,8 +3,10 @@ package org.lucoenergia.conluz.infrastructure.datadis;
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
 import org.lucoenergia.conluz.domain.consumption.datadis.DatadisConsumption;
 import org.lucoenergia.conluz.domain.consumption.datadis.get.GetDatadisConsumptionRepository;
+import org.lucoenergia.conluz.domain.datadis.DatadisHourlyRecord;
 
 import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -107,13 +109,16 @@ public final class RoundingNoiseDataset {
         assertFigures(stored.get(0), gridImport, selfConsumption, surplus, generation);
     }
 
-    /** The hourly read returns every hour of the range, so the written one is picked by its time. */
+    /** The day's stored records, the one asked for picked by the local time its hour starts at. */
     private static DatadisConsumption storedAt(GetDatadisConsumptionRepository repository, Supply supply,
                                                String hour) {
-        List<DatadisConsumption> stored = repository.getHourlyConsumptionsByRangeOfDates(supply,
-                OffsetDateTime.parse(DAY_START), OffsetDateTime.parse(DAY_END));
+        OffsetDateTime dayStart = OffsetDateTime.parse(DAY_START);
+        List<DatadisHourlyRecord<DatadisConsumption>> stored = repository.getHourlyRecordsByPeriod(supply,
+                dayStart, OffsetDateTime.parse(DAY_END));
         return stored.stream()
-                .filter(record -> hour.equals(record.getTime()))
+                .filter(record -> hour.equals(record.instant().atOffset(dayStart.getOffset())
+                        .format(DateTimeFormatter.ofPattern("HH:mm"))))
+                .map(DatadisHourlyRecord::record)
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("no stored record at " + hour + ": " + stored));
     }
