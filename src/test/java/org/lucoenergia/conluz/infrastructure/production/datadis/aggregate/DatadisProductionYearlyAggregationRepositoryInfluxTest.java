@@ -1,5 +1,7 @@
 package org.lucoenergia.conluz.infrastructure.production.datadis.aggregate;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import org.influxdb.InfluxDB;
 import org.influxdb.dto.BatchPoints;
 import org.influxdb.dto.Point;
@@ -15,16 +17,22 @@ import org.lucoenergia.conluz.domain.admin.supply.SupplyMother;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.UserMother;
 import org.lucoenergia.conluz.domain.production.datadis.aggregate.DatadisProductionYearlyAggregationRepository;
+import org.lucoenergia.conluz.domain.shared.time.ZoneResolver;
+import org.lucoenergia.conluz.infrastructure.admin.user.auth.throttle.LogCapture;
 import org.lucoenergia.conluz.infrastructure.production.datadis.DatadisProductionMeasurements;
 import org.lucoenergia.conluz.infrastructure.production.datadis.DatadisProductionYearlyPoint;
 import org.lucoenergia.conluz.infrastructure.shared.BaseIntegrationTest;
+import org.lucoenergia.conluz.infrastructure.shared.db.influxdb.FailingQueryInflux;
 import org.lucoenergia.conluz.infrastructure.shared.db.influxdb.InfluxDbConnectionManager;
+import org.lucoenergia.conluz.infrastructure.shared.time.DateConverter;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Instant;
+import java.time.Month;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -50,6 +58,12 @@ class DatadisProductionYearlyAggregationRepositoryInfluxTest extends BaseIntegra
 
     @Autowired
     private DatadisProductionYearlyAggregationRepository repository;
+
+    @Autowired
+    private DateConverter dateConverter;
+
+    @Autowired
+    private ZoneResolver zoneResolver;
 
     @Autowired
     private InfluxDbConnectionManager influxDbConnectionManager;
@@ -137,6 +151,29 @@ class DatadisProductionYearlyAggregationRepositoryInfluxTest extends BaseIntegra
                 CUPS_A, "2021-12-31T20:00:00Z", "2022-01-01T04:00:00Z");
         assertTrue(result.isEmpty(),
                 "No yearly data should be written when there is no monthly source data");
+    }
+
+    @Test
+    @DisplayName("a query error quoting the CUPS is logged at ERROR with the supply id and period, and the CUPS masked")
+    void aQueryErrorIsLoggedWithoutTheCups() {
+        String error = "error parsing query: WHERE cups = '" + CUPS_A + "' AND time >= x";
+        DatadisProductionYearlyAggregationRepositoryInflux failingRepository =
+                new DatadisProductionYearlyAggregationRepositoryInflux(
+                        FailingQueryInflux.answering(error), dateConverter, zoneResolver);
+
+        try (LogCapture logs = LogCapture.of(DatadisProductionYearlyAggregationRepositoryInflux.class)) {
+            failingRepository.aggregateYearlyProduction(supplyA, 2023);
+
+            assertThat(logs.all()).filteredOn(event -> event.getLevel() == Level.ERROR).singleElement()
+                    .extracting(ILoggingEvent::getFormattedMessage).isEqualTo(
+                            "Query to aggregate yearly production returned error for supply: "
+                            + supplyA.getId() + ", year: 2023: "
+                            + "error parsing query: WHERE cups = '<cups>' AND time >= x");
+            assertThat(logs.all()).allSatisfy(event -> {
+                assertThat(event.getFormattedMessage()).doesNotContain(CUPS_A.substring(0, 20));
+                assertThat(event.getThrowableProxy()).isNull();
+            });
+        }
     }
 
     @Test

@@ -21,11 +21,14 @@ import org.lucoenergia.conluz.domain.consumption.datadis.DatadisConsumption;
 import org.lucoenergia.conluz.domain.consumption.datadis.DatadisDailyConsumption;
 import org.lucoenergia.conluz.domain.consumption.datadis.aggregate.DatadisMonthlyAggregationRepository;
 import org.lucoenergia.conluz.domain.consumption.datadis.get.GetDatadisConsumptionRepository;
+import org.lucoenergia.conluz.domain.shared.time.ZoneResolver;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisConsumptionMonthlyPoint;
 import org.lucoenergia.conluz.infrastructure.datadis.config.DatadisConfigEntity;
 import org.lucoenergia.conluz.infrastructure.admin.user.auth.throttle.LogCapture;
 import org.lucoenergia.conluz.infrastructure.shared.BaseIntegrationTest;
+import org.lucoenergia.conluz.infrastructure.shared.db.influxdb.FailingQueryInflux;
 import org.lucoenergia.conluz.infrastructure.shared.db.influxdb.InfluxDbConnectionManager;
+import org.lucoenergia.conluz.infrastructure.shared.time.DateConverter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.slf4j.LoggerFactory;
@@ -60,6 +63,12 @@ class DatadisMonthlyAggregationRepositoryInfluxTest extends BaseIntegrationTest 
 
     @Autowired
     private DatadisMonthlyAggregationRepository repository;
+
+    @Autowired
+    private DateConverter dateConverter;
+
+    @Autowired
+    private ZoneResolver zoneResolver;
 
     @Autowired
     @Qualifier("getDatadisConsumptionRepositoryInflux")
@@ -250,6 +259,29 @@ class DatadisMonthlyAggregationRepositoryInfluxTest extends BaseIntegrationTest 
 
         assertEquals(1, monthlyPointsOfJanuary2023(CUPS_CODE).size());
         assertEquals(1, monthlyPointsOfJanuary2023(SECOND_CUPS_CODE).size());
+    }
+
+    @Test
+    @DisplayName("a query error quoting the CUPS is logged at ERROR with the supply id and period, and the CUPS masked")
+    void aQueryErrorIsLoggedWithoutTheCups() {
+        String error = "error parsing query: WHERE cups = '" + CUPS_CODE + "' AND time >= x";
+        DatadisMonthlyAggregationRepositoryInflux failingRepository =
+                new DatadisMonthlyAggregationRepositoryInflux(
+                        FailingQueryInflux.answering(error), dateConverter, zoneResolver);
+
+        try (LogCapture logs = LogCapture.of(DatadisMonthlyAggregationRepositoryInflux.class)) {
+            failingRepository.aggregateMonthlyConsumption(supply, Month.APRIL, 2023);
+
+            assertThat(logs.all()).filteredOn(event -> event.getLevel() == Level.ERROR).singleElement()
+                    .extracting(ILoggingEvent::getFormattedMessage).isEqualTo(
+                            "Query to aggregate monthly consumption returned error for supply: "
+                            + supply.getId() + ", month: APRIL, year: 2023: "
+                            + "error parsing query: WHERE cups = '<cups>' AND time >= x");
+            assertThat(logs.all()).allSatisfy(event -> {
+                assertThat(event.getFormattedMessage()).doesNotContain(CUPS_CODE.substring(0, 20));
+                assertThat(event.getThrowableProxy()).isNull();
+            });
+        }
     }
 
     /**
