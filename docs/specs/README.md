@@ -95,3 +95,4 @@ are always called **tests**, never specs.
 | `TRF` | Estimated tariff and its taxes | [`estimated-tariff.md`](estimated-tariff.md) |
 | `SCL` | Surplus claim of a plant | [`surplus-claim.md`](surplus-claim.md) |
 | `DCX` | Datadis consumption CSV exports | [`datadis-consumption-csv.md`](datadis-consumption-csv.md) |
+| `HCU` | Hourly curve upload from distributor files | [`hourly-curve-upload.md`](hourly-curve-upload.md) |

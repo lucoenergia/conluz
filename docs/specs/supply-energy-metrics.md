@@ -6,7 +6,7 @@
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tag `Supplies`; operation `getSupplyEnergyMetrics` |
 | **Related ADRs** | — |
-| **Last reviewed against code** | #604 |
+| **Last reviewed against code** | #643 |
 
 ## Purpose
 
@@ -20,7 +20,7 @@ issues touch it.
 | Term | Meaning |
 | --- | --- |
 | Published month (of a supply) | As defined by ENM-001, in the supply's time zone. |
-| Plant's own supply | The supply a plant is attached to, where its production is measured. A supply is the own supply of at most one plant (PLT-002). The Datadis sync stores its surplus as 0 (`DatadisSyncServiceImpl#copyWithZeroSurplus`). |
+| Plant's own supply | The supply a plant is attached to, where its production is measured. A supply is the own supply of at most one plant (PLT-002). The Datadis sync and an hourly curve upload store its surplus as 0 (`PlantSupplyHourlyRecords`, HCU-001). |
 
 ## Rules
 

@@ -5,6 +5,9 @@ The time-series database contains the following measurements:
 - **`datadis_consumption_kwh`**: Consumption data from Datadis
   - Fields: `consumption_kwh`, `generation_energy_kwh`, `obtain_method`, `self_consumption_energy_kwh`, `surplus_energy_kwh`
   - Tags: `cups` (supply point identifier)
+  - Also written by an hourly curve upload from a distributor file (`docs/specs/hourly-curve-upload.md`), which writes
+    every field but `generation_energy_kwh`: on an uploaded hour it is missing, or stale when Datadis stored one for
+    that hour earlier (HCU-AE-1)
 
 - **`datadis_consumption_kwh_month`**: Monthly consumption per supply, aggregated from `datadis_consumption_kwh`
   - Fields: `consumption_kwh`, `generation_energy_kwh`, `self_consumption_energy_kwh`, `surplus_energy_kwh` (sums over the month), `obtain_method` (the month's last value)
