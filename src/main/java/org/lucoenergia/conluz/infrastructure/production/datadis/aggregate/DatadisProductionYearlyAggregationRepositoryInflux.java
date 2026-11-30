@@ -84,7 +84,9 @@ public class DatadisProductionYearlyAggregationRepositoryInflux implements Datad
             QueryResult queryResult = connection.query(query);
 
             if (queryResult.hasError()) {
-                LOGGER.error("Query to aggregate yearly production returned error: {}", queryResult.getError());
+                // The error can quote the query, which filters on the CUPS: it is masked so it never reaches the log.
+                LOGGER.error("Query to aggregate yearly production returned error for supply: {}, year: {}: {}",
+                        supply.getId(), year, maskCups(queryResult.getError(), supply));
                 return;
             }
 
@@ -92,7 +94,7 @@ public class DatadisProductionYearlyAggregationRepositoryInflux implements Datad
             List<DatadisProductionMonthlyPoint> aggregatedData = resultMapper.toPOJO(queryResult, DatadisProductionMonthlyPoint.class);
 
             if (aggregatedData.isEmpty()) {
-                LOGGER.warn("No monthly data found to aggregate for supply: {}, year: {}", supply.getCode(), year);
+                LOGGER.warn("No monthly data found to aggregate for supply: {}, year: {}", supply.getId(), year);
                 return;
             }
 
@@ -113,5 +115,9 @@ public class DatadisProductionYearlyAggregationRepositoryInflux implements Datad
 
             LOGGER.info("Successfully aggregated yearly production for supply ID: {}, year: {}", supply.getId(), year);
         }
+    }
+
+    private static String maskCups(String error, Supply supply) {
+        return error == null ? null : error.replace(supply.getCode(), "<cups>");
     }
 }

@@ -86,7 +86,9 @@ public class DatadisMonthlyAggregationRepositoryInflux implements DatadisMonthly
             QueryResult queryResult = connection.query(query);
 
             if (queryResult.hasError()) {
-                LOGGER.error("Query to aggregate monthly consumption returned error: {}", queryResult.getError());
+                // The error can quote the query, which filters on the CUPS: it is masked so it never reaches the log.
+                LOGGER.error("Query to aggregate monthly consumption returned error for supply: {}, month: {}, year: {}: {}",
+                        supply.getId(), month, year, maskCups(queryResult.getError(), supply));
                 return;
             }
 
@@ -95,7 +97,7 @@ public class DatadisMonthlyAggregationRepositoryInflux implements DatadisMonthly
 
             if (aggregatedData.isEmpty()) {
                 LOGGER.warn("No hourly data found to aggregate for supply: {}, month: {}, year: {}",
-                        supply.getCode(), month, year);
+                        supply.getId(), month, year);
                 return;
             }
 
@@ -118,7 +120,11 @@ public class DatadisMonthlyAggregationRepositoryInflux implements DatadisMonthly
             connection.write(batchPoints);
 
             LOGGER.debug("Persisted monthly aggregation for supply: {}, month: {}, year: {}",
-                    supply.getCode(), month, year);
+                    supply.getId(), month, year);
         }
+    }
+
+    private static String maskCups(String error, Supply supply) {
+        return error == null ? null : error.replace(supply.getCode(), "<cups>");
     }
 }
