@@ -11,6 +11,7 @@ import org.lucoenergia.conluz.domain.admin.supply.delete.SupplyHasPartitionCoeff
 import org.lucoenergia.conluz.domain.admin.supply.delete.SupplyHasPlantsException;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyAlreadyDisabledException;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyAlreadyEnabledException;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusChangeNotFoundException;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusDateBeforePreviousException;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusDateInFutureException;
 import org.lucoenergia.conluz.domain.admin.supply.transfer.SupplyAlreadyOwnedByUserException;
@@ -200,6 +201,15 @@ public class SupplyExceptionHandler {
     @ExceptionHandler(SupplyStatusDateBeforePreviousException.class)
     public ResponseEntity<RestError> handleException(SupplyStatusDateBeforePreviousException e) {
         return refused("error.supply.status.date.before.previous", RestErrorCode.SUPPLY_STATUS_DATE_BEFORE_PREVIOUS,
+                HttpStatus.CONFLICT);
+    }
+
+    /**
+     * A 409: the date of the supply's last status change is being corrected, and the supply has none (SUP-015).
+     */
+    @ExceptionHandler(SupplyStatusChangeNotFoundException.class)
+    public ResponseEntity<RestError> handleException(SupplyStatusChangeNotFoundException e) {
+        return refused("error.supply.status.change.not.found", RestErrorCode.SUPPLY_STATUS_CHANGE_NOT_FOUND,
                 HttpStatus.CONFLICT);
     }
 

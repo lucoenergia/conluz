@@ -842,6 +842,62 @@ COMMENT ON COLUMN public.supply_partition_coefficient.sharing_agreement_id IS 'T
 
 
 --
+-- Name: supply_status_change_corrections; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.supply_status_change_corrections (
+    id uuid NOT NULL,
+    status_change_id uuid NOT NULL,
+    previous_effective_date date NOT NULL,
+    new_effective_date date NOT NULL,
+    corrected_by uuid,
+    corrected_at timestamp with time zone NOT NULL
+);
+
+
+--
+-- Name: TABLE supply_status_change_corrections; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.supply_status_change_corrections IS 'Each correction of the effective date of a supply''s last status change, as it was made. Rows are never updated.';
+
+
+--
+-- Name: COLUMN supply_status_change_corrections.status_change_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.supply_status_change_corrections.status_change_id IS 'The status change whose effective date was corrected.';
+
+
+--
+-- Name: COLUMN supply_status_change_corrections.previous_effective_date; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.supply_status_change_corrections.previous_effective_date IS 'The effective date of the change before the correction.';
+
+
+--
+-- Name: COLUMN supply_status_change_corrections.new_effective_date; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.supply_status_change_corrections.new_effective_date IS 'The effective date of the change after the correction.';
+
+
+--
+-- Name: COLUMN supply_status_change_corrections.corrected_by; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.supply_status_change_corrections.corrected_by IS 'The user who made the correction. NULL if their account has been deleted.';
+
+
+--
+-- Name: COLUMN supply_status_change_corrections.corrected_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.supply_status_change_corrections.corrected_at IS 'The instant the correction was made.';
+
+
+--
 -- Name: supply_status_changes; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1218,6 +1274,14 @@ ALTER TABLE ONLY public.supply_partition_coefficient
 
 
 --
+-- Name: supply_status_change_corrections supply_status_change_corrections_id_pk; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supply_status_change_corrections
+    ADD CONSTRAINT supply_status_change_corrections_id_pk PRIMARY KEY (id);
+
+
+--
 -- Name: supply_status_changes supply_status_changes_id_pk; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1317,6 +1381,13 @@ CREATE UNIQUE INDEX platform_admin_invitation_user_id_pending_uq ON public.platf
 --
 
 CREATE INDEX supply_ownership_transfers_supply_id_idx ON public.supply_ownership_transfers USING btree (supply_id);
+
+
+--
+-- Name: supply_status_change_corrections_status_change_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX supply_status_change_corrections_status_change_id_idx ON public.supply_status_change_corrections USING btree (status_change_id);
 
 
 --
@@ -1571,6 +1642,22 @@ ALTER TABLE ONLY public.supply_partition_coefficient
 --
 
 \unrestrict vgTiQudK2UumbgYPtF8oIvEYhwoj8EyvaWRhgUUoD5Q67Ap6wmLyYdOlmZp5ZIe
+
+--
+-- Name: supply_status_change_corrections supply_status_change_corrections_corrected_by_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supply_status_change_corrections
+    ADD CONSTRAINT supply_status_change_corrections_corrected_by_fk FOREIGN KEY (corrected_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: supply_status_change_corrections supply_status_change_corrections_status_change_id_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supply_status_change_corrections
+    ADD CONSTRAINT supply_status_change_corrections_status_change_id_fk FOREIGN KEY (status_change_id) REFERENCES public.supply_status_changes(id) ON DELETE CASCADE;
+
 
 --
 -- Name: supply_status_changes supply_status_changes_changed_by_fk; Type: FK CONSTRAINT; Schema: public; Owner: -

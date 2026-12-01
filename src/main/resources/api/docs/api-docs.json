@@ -1919,6 +1919,7 @@
               "SUPPLY_ALREADY_ENABLED",
               "SUPPLY_STATUS_DATE_IN_FUTURE",
               "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
+              "SUPPLY_STATUS_CHANGE_NOT_FOUND",
               "SHARING_AGREEMENT_NOT_FOUND",
               "SHARING_AGREEMENT_NOT_DRAFT",
               "SHARING_AGREEMENT_HAS_NO_COEFFICIENTS",
@@ -2180,6 +2181,7 @@
               "SUPPLY_ALREADY_ENABLED",
               "SUPPLY_STATUS_DATE_IN_FUTURE",
               "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
+              "SUPPLY_STATUS_CHANGE_NOT_FOUND",
               "SHARING_AGREEMENT_NOT_FOUND",
               "SHARING_AGREEMENT_NOT_DRAFT",
               "SHARING_AGREEMENT_HAS_NO_COEFFICIENTS",
@@ -5242,6 +5244,7 @@
               "SUPPLY_ALREADY_ENABLED",
               "SUPPLY_STATUS_DATE_IN_FUTURE",
               "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
+              "SUPPLY_STATUS_CHANGE_NOT_FOUND",
               "SHARING_AGREEMENT_NOT_FOUND",
               "SHARING_AGREEMENT_NOT_DRAFT",
               "SHARING_AGREEMENT_HAS_NO_COEFFICIENTS",
@@ -5449,6 +5452,7 @@
               "SUPPLY_ALREADY_ENABLED",
               "SUPPLY_STATUS_DATE_IN_FUTURE",
               "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
+              "SUPPLY_STATUS_CHANGE_NOT_FOUND",
               "SHARING_AGREEMENT_NOT_FOUND",
               "SHARING_AGREEMENT_NOT_DRAFT",
               "SHARING_AGREEMENT_HAS_NO_COEFFICIENTS",
@@ -27311,6 +27315,187 @@
           }
         },
         "summary" : "Retrieves monthly production data assigned to a specific supply",
+        "tags" : [
+          "Supplies"
+        ]
+      }
+    },
+    "/api/v1/supplies/{supplyId}/status-date/correct" : {
+      "post" : {
+        "description" : "Changes the effective date of the supply's last status change, the date it left its community or rejoined it, for example when it was recorded with the wrong day. Only the last change can be corrected; earlier changes are never changed. Every correction is recorded with the previous date, the new one, who made it and when, and the change keeps its original author. A date equal to the change's current one changes nothing, and is not recorded.\n\n**Required: Community Admin of the supply's community.** The supply's owner is answered 403. Anyone who cannot see the supply, a platform admin included, is answered 404.\n\nA supply with no recorded status change is answered 409 `SUPPLY_STATUS_CHANGE_NOT_FOUND`. The `effectiveDate` cannot be later than today in the community's time zone (400 `SUPPLY_STATUS_DATE_IN_FUTURE`), nor earlier than the effective date of the change before the last one (409 `SUPPLY_STATUS_DATE_BEFORE_PREVIOUS`), which it may equal. When the request is refused, nothing is changed.\n",
+        "operationId" : "correctSupplyStatusDate",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "supplyId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupplyStatusChangeBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupplyResponse"
+                }
+              }
+            },
+            "description" : "Date corrected successfully. The response is the supply."
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "message" : "The request contains invalid data.",
+                  "status" : 400,
+                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
+                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                }
+              }
+            },
+            "description" : "The request contains invalid data."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "message" : "You are not authorized to make this request.",
+                  "status" : 401,
+                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
+                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                }
+              }
+            },
+            "description" : "You are not authorized to make this request."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "Not authorized" : {
+                    "description" : "Not authorized",
+                    "value" : {
+                      "message" : "You are not authorized to make this request.",
+                      "status" : 403,
+                      "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  },
+                  "Password change required" : {
+                    "description" : "Password change required",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "USER_PASSWORD_CHANGE_REQUIRED",
+                          "message" : "You must change your password before you can continue.",
+                          "params" : null
+                        }
+                      ],
+                      "message" : "You must change your password before you can continue.",
+                      "status" : 403,
+                      "timestamp" : "2026-10-06T10:10:25.534035352+02:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestError"
+                }
+              }
+            },
+            "description" : "You are not authorized to make this request, or your password must be changed first (`USER_PASSWORD_CHANGE_REQUIRED`): while `mustChangePassword` is true on `GET /api/v1/users/current`, every request other than reading the current user, changing the password and logging out is refused."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "message" : "The requested data can not be found. Please check you are authorised or this content exists.",
+                  "status" : 404,
+                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
+                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                }
+              }
+            },
+            "description" : "The requested data can not be found. Please check you are authorised or this content exists."
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "Date before the previous status change" : {
+                    "description" : "Date before the previous status change",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
+                          "message" : "The date cannot be earlier than the date of the supply's last status change.",
+                          "params" : { }
+                        }
+                      ],
+                      "message" : "The date cannot be earlier than the date of the supply's last status change.",
+                      "status" : 409,
+                      "timestamp" : "2026-12-01T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  },
+                  "No status change" : {
+                    "description" : "No status change",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "SUPPLY_STATUS_CHANGE_NOT_FOUND",
+                          "message" : "The supply has no status change to correct.",
+                          "params" : { }
+                        }
+                      ],
+                      "message" : "The supply has no status change to correct.",
+                      "status" : 409,
+                      "timestamp" : "2026-12-01T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestError"
+                }
+              }
+            },
+            "description" : "The supply has no status change to correct, or the effective date is earlier than the date of the change before the last one. Nothing is changed."
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "message" : "There was a problem processing your request.",
+                  "status" : 500,
+                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
+                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                }
+              }
+            },
+            "description" : "There was a problem processing your request."
+          }
+        },
+        "security" : [
+          {
+            "bearerToken" : [ ]
+          }
+        ],
+        "summary" : "Corrects the date of a supply's last status change",
         "tags" : [
           "Supplies"
         ]
