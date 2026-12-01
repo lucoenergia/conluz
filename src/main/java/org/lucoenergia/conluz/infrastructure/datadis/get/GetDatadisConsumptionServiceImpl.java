@@ -2,6 +2,7 @@ package org.lucoenergia.conluz.infrastructure.datadis.get;
 
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
 import org.lucoenergia.conluz.domain.admin.supply.SupplyNotFoundException;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivity;
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.consumption.EnergyMetricsPeriod;
 import org.lucoenergia.conluz.domain.consumption.EnergyMetricsPeriodValidator;
@@ -65,6 +66,21 @@ public class GetDatadisConsumptionServiceImpl implements GetDatadisConsumptionSe
     @Override
     public List<SupplyHourlyConsumptionBucket> getHourlySeriesBySupply(SupplyId supplyId, OffsetDateTime startDate,
                                                                        OffsetDateTime endDate) {
+        return hourlySeries(supplyId, startDate, endDate, null);
+    }
+
+    @Override
+    public List<SupplyHourlyConsumptionBucket> getHourlySeriesBySupply(SupplyId supplyId, OffsetDateTime startDate,
+                                                                       OffsetDateTime endDate,
+                                                                       SupplyActivity activity) {
+        return hourlySeries(supplyId, startDate, endDate, activity);
+    }
+
+    /**
+     * @param activity the supply's activity, or null to read every stored hour
+     */
+    private List<SupplyHourlyConsumptionBucket> hourlySeries(SupplyId supplyId, OffsetDateTime startDate,
+                                                             OffsetDateTime endDate, SupplyActivity activity) {
         ZoneId zone = zoneResolver.resolveZoneIdForSupply(supplyId.getId());
         OffsetDateTime effectiveEndDate = effectiveEndDate(startDate, endDate, zone,
                 EnergyMetricsPeriodValidator.MAX_HOURLY_LENGTH);
@@ -81,8 +97,10 @@ public class GetDatadisConsumptionServiceImpl implements GetDatadisConsumptionSe
                 .map(hour -> {
                     DatadisHourlyConsumption stored = storedHours.get(hour);
                     // An hour whose record carries no self-consumption is a gap, as an hour without
-                    // any record is, even when its consumption is known.
-                    boolean publishedData = stored != null && stored.getPublishedHours() > 0;
+                    // any record is, even when its consumption is known; so is an hour the supply is
+                    // out of its community, whatever its record (ENM-010).
+                    boolean publishedData = stored != null && stored.getPublishedHours() > 0
+                            && (activity == null || activity.isActiveAt(hour));
                     DatadisConsumption consumption = publishedData
                             ? stored.getConsumption()
                             : nothingStored(supply, hour, zone);
@@ -101,6 +119,20 @@ public class GetDatadisConsumptionServiceImpl implements GetDatadisConsumptionSe
     @Override
     public List<SupplyConsumptionBucket> getDailySeriesBySupply(SupplyId supplyId, OffsetDateTime startDate,
                                                                  OffsetDateTime endDate) {
+        return dailySeries(supplyId, startDate, endDate, null);
+    }
+
+    @Override
+    public List<SupplyConsumptionBucket> getDailySeriesBySupply(SupplyId supplyId, OffsetDateTime startDate,
+                                                                 OffsetDateTime endDate, SupplyActivity activity) {
+        return dailySeries(supplyId, startDate, endDate, activity);
+    }
+
+    /**
+     * @param activity the supply's activity, or null to read every stored day
+     */
+    private List<SupplyConsumptionBucket> dailySeries(SupplyId supplyId, OffsetDateTime startDate,
+                                                      OffsetDateTime endDate, SupplyActivity activity) {
         ZoneId zone = zoneResolver.resolveZoneIdForSupply(supplyId.getId());
         OffsetDateTime effectiveEndDate = effectiveEndDate(startDate, endDate, zone, EnergyMetricsPeriodValidator.MAX_LENGTH);
         Supply supply = getSupplyOrThrow(supplyId);
@@ -111,7 +143,7 @@ public class GetDatadisConsumptionServiceImpl implements GetDatadisConsumptionSe
 
         return getDatadisConsumptionRepository.getDailyConsumptionsByRangeOfDates(supply, startDate, effectiveEndDate)
                 .stream()
-                .map(day -> priceDay(supply, day, zone, rangeFrom, rangeToExclusive))
+                .map(day -> priceDay(supply, day, zone, rangeFrom, rangeToExclusive, activity))
                 .toList();
     }
 
@@ -124,6 +156,19 @@ public class GetDatadisConsumptionServiceImpl implements GetDatadisConsumptionSe
 
         return publishedMonthlyConsumptionReader
                 .getPublishedMonths(List.of(supply), new EnergyMetricsPeriod(startDate, effectiveEndDate), zone)
+                .getOrDefault(supply.getId(), List.of());
+    }
+
+    @Override
+    public List<SupplyConsumptionBucket> getMonthlySeriesBySupply(SupplyId supplyId, OffsetDateTime startDate,
+                                                                   OffsetDateTime endDate, SupplyActivity activity) {
+        ZoneId zone = zoneResolver.resolveZoneIdForSupply(supplyId.getId());
+        OffsetDateTime effectiveEndDate = effectiveEndDate(startDate, endDate, zone, EnergyMetricsPeriodValidator.MAX_LENGTH);
+        Supply supply = getSupplyOrThrow(supplyId);
+
+        return publishedMonthlyConsumptionReader
+                .getPublishedMonths(List.of(supply), new EnergyMetricsPeriod(startDate, effectiveEndDate), zone,
+                        Map.of(supplyId, activity))
                 .getOrDefault(supply.getId(), List.of());
     }
 
@@ -159,13 +204,16 @@ public class GetDatadisConsumptionServiceImpl implements GetDatadisConsumptionSe
      * before it is published.
      */
     private SupplyConsumptionBucket priceDay(Supply supply, DatadisDailyConsumption stored, ZoneId zone,
-                                             Instant rangeFrom, Instant rangeToExclusive) {
+                                             Instant rangeFrom, Instant rangeToExclusive, SupplyActivity activity) {
         DatadisConsumption consumption = stored.getConsumption();
         LocalDate day = DateConverter.convertStringToLocalDate(consumption.getDate());
         Instant from = latest(day.atStartOfDay(zone).toInstant(), rangeFrom);
         Instant toExclusive = earliest(day.plusDays(1).atStartOfDay(zone).toInstant(), rangeToExclusive);
-        long possibleHours = ChronoUnit.HOURS.between(from, toExclusive);
-        boolean publishedData = stored.getPublishedHours() > 0
+        // A supply's possible hours are its active hours (ENM-010): a day it is out of is a gap, whatever its records.
+        boolean active = activity == null || activity.within(from, toExclusive).isActiveInPeriod();
+        long possibleHours = activity == null ? ChronoUnit.HOURS.between(from, toExclusive)
+                : activity.activeHours(from, toExclusive);
+        boolean publishedData = active && stored.getPublishedHours() > 0
                 && PublicationThreshold.isReached(stored.getPublishedHours(), possibleHours);
 
         return price(supply, publishedData ? consumption : withoutData(consumption), publishedData, from,

@@ -70,9 +70,9 @@ public class MembershipMonthlyConsumptionBucketResponse {
             "prices to describe.",
             example = "ESTIMATE", types = {"string", "null"})
     private final TariffSource tariffSource;
-    @Schema(description = "Number of supplies the member currently owns in the community. The model " +
-            "records no date a supply joined, so the same count applies to every month, including " +
-            "months before a supply started reporting.",
+    @Schema(description = "Number of supplies the member owns in the community that were in their " +
+            "community during at least one day of that month: a supply after it left and before it rejoined is not counted. A month " +
+            "before a supply started reporting still counts it.",
             example = "3")
     private final int supplyCount;
     @Schema(description = "Number of those supplies that stored a monthly record for this month. " +

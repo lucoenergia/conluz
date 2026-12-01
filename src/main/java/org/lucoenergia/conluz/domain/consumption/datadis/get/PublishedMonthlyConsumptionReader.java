@@ -1,8 +1,10 @@
 package org.lucoenergia.conluz.domain.consumption.datadis.get;
 
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivity;
 import org.lucoenergia.conluz.domain.consumption.EnergyMetricsPeriod;
 import org.lucoenergia.conluz.domain.consumption.SupplyConsumptionBucket;
+import org.lucoenergia.conluz.domain.shared.SupplyId;
 
 import java.time.ZoneId;
 import java.util.List;
@@ -30,4 +32,15 @@ public interface PublishedMonthlyConsumptionReader {
      */
     Map<UUID, List<SupplyConsumptionBucket>> getPublishedMonths(List<Supply> supplies, EnergyMetricsPeriod period,
                                                                 ZoneId zone);
+
+    /**
+     * As {@link #getPublishedMonths(List, EnergyMetricsPeriod, ZoneId)}, counting each supply only while it is in its
+     * community (ENM-010): its records in out days are ignored, a month's publication threshold is a share of its
+     * active hours inside the period, each month is priced over those hours alone, and a month without an active hour
+     * has no bucket. Out periods start and end at local midnight, so a day is wholly active or wholly out.
+     *
+     * @param activities the activity of every supply over a range holding the period
+     */
+    Map<UUID, List<SupplyConsumptionBucket>> getPublishedMonths(List<Supply> supplies, EnergyMetricsPeriod period,
+                                                                ZoneId zone, Map<SupplyId, SupplyActivity> activities);
 }

@@ -43,6 +43,11 @@ public class GetMembershipHourlyProfileController {
                     member can see at which hours assigned energy goes to waste. Supplies in the
                     member's other communities are not counted.
 
+                    A supply counts only while it is in its community, exactly as in the aggregated
+                    energy metrics: its records stored from the day it left to the day it rejoined are
+                    not samples, and a supply that is not in its community during any hour of the
+                    month is left out altogether.
+
                     - `averageTotalConsumptionKWh`: grid import plus self-consumed energy.
                     - `averageAssignedProductionKWh`: self-consumed plus surplus energy.
 
@@ -54,8 +59,8 @@ public class GetMembershipHourlyProfileController {
                     self-consumed energy, zero included; surplus alone does not count, since the
                     distributor sends the measured surplus before it publishes the month. A month is
                     published for a supply when at least 90% of the hours it could have published
-                    carry it, counted from the later of the month's first hour and the supply's first
-                    published record. It **cannot be chosen**: only inside a published month is a
+                    carry it: the hours of the month it was in its community, counted from the later of
+                    the month's first hour and the supply's first published record. It **cannot be chosen**: only inside a published month is a
                     stored zero a measured zero rather than a value not published yet. The resolved
                     bounds are reported in `period`, half-open: from `00:00` of the first day of the
                     month, included, to `00:00` of the first day of the next month, excluded. When no month can be resolved -- no published
@@ -85,8 +90,9 @@ public class GetMembershipHourlyProfileController {
 
                     **Coverage:**
                     `coverage` is counted exactly as in the aggregated energy metrics:
-                    `coverage.expectedHours` is the number of hours the month spans **times the number
-                    of supplies of the membership**, so missing records -- including days of a month
+                    `coverage.expectedHours` adds up, for every supply, the hours of the month it was in
+                    its community: the hours the month spans **times the number of supplies of the
+                    membership** when none of them was out, so missing records -- including days of a month
                     published piecemeal -- show up as `hoursWithData` below `expectedHours`.
                     `supplyCount` and `suppliesWithData` tell one silent supply apart from gaps spread
                     across all of them.

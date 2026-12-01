@@ -1,10 +1,13 @@
 package org.lucoenergia.conluz.domain.consumption;
 
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivity;
+import org.lucoenergia.conluz.domain.shared.SupplyId;
 
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -50,4 +53,15 @@ public interface ReferenceMonthResolver {
      * month in the window is, including when there are no supplies.
      */
     Optional<YearMonth> resolveLatestPublishedMonth(List<Supply> supplies, ZoneId zone);
+
+    /**
+     * As {@link #resolveLatestPublishedMonth(List, ZoneId)}, counting each supply only while it is in its community
+     * (ENM-010): its records in out hours are ignored, the hours it could have published in a month are its active
+     * hours there, and a supply with no active hour in a month does not make it published.
+     *
+     * @param activities the activity of every supply over the search window,
+     *                   {@link MonthlyPublication#searchWindow} of the current month
+     */
+    Optional<YearMonth> resolveLatestPublishedMonth(List<Supply> supplies, Map<SupplyId, SupplyActivity> activities,
+                                                    ZoneId zone);
 }

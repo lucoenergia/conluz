@@ -1,8 +1,10 @@
 package org.lucoenergia.conluz.infrastructure.admin.community.membership.consumption;
 
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.lucoenergia.conluz.infrastructure.admin.supply.status.AlwaysActiveSupplyActivityResolver;
 import org.lucoenergia.conluz.domain.admin.community.CommunityMembership;
 import org.lucoenergia.conluz.domain.admin.community.CommunityMembershipMother;
 import org.lucoenergia.conluz.domain.admin.community.CommunityMother;
@@ -87,7 +89,8 @@ class GetMembershipHourlyConsumptionServiceTest {
 
     private final GetMembershipHourlyConsumptionService service = new GetMembershipHourlyConsumptionServiceImpl(
             new MembershipEnergyMetricsScopeResolverImpl(getMembershipsRepository, getSupplyRepository,
-                    aggregateRepository, referenceMonthResolver, zoneResolver, new DateConverter(timeConfiguration),
+                    aggregateRepository, referenceMonthResolver, new AlwaysActiveSupplyActivityResolver(), zoneResolver,
+                    new DateConverter(timeConfiguration),
                     CLOCK),
             getDatadisConsumptionService,
             zoneResolver);
@@ -171,8 +174,10 @@ class GetMembershipHourlyConsumptionServiceTest {
 
         service.getHourlySeries(COMMUNITY_ID, USER_ID, START, END);
 
-        verify(getDatadisConsumptionService, times(1)).getHourlySeriesBySupply(SupplyId.of(first.getId()), START, END);
-        verify(getDatadisConsumptionService, times(1)).getHourlySeriesBySupply(SupplyId.of(second.getId()), START, END);
+        verify(getDatadisConsumptionService, times(1)).getHourlySeriesBySupply(eq(SupplyId.of(first.getId())), eq(START), eq(END),
+                any(SupplyActivity.class));
+        verify(getDatadisConsumptionService, times(1)).getHourlySeriesBySupply(eq(SupplyId.of(second.getId())), eq(START), eq(END),
+                any(SupplyActivity.class));
         verifyNoMoreInteractions(getDatadisConsumptionService);
     }
 
@@ -278,9 +283,11 @@ class GetMembershipHourlyConsumptionServiceTest {
      */
     private void givenHourlySeries(Supply supply, OffsetDateTime startDate, OffsetDateTime endDate,
                                    SupplyHourlyConsumptionBucket... buckets) {
-        when(getDatadisConsumptionService.getHourlySeriesBySupply(eq(SupplyId.of(supply.getId())), any(), any()))
+        when(getDatadisConsumptionService.getHourlySeriesBySupply(eq(SupplyId.of(supply.getId())), any(), any(),
+                any(SupplyActivity.class)))
                 .thenReturn(List.of());
-        when(getDatadisConsumptionService.getHourlySeriesBySupply(SupplyId.of(supply.getId()), startDate, endDate))
+        when(getDatadisConsumptionService.getHourlySeriesBySupply(eq(SupplyId.of(supply.getId())), eq(startDate), eq(endDate),
+                any(SupplyActivity.class)))
                 .thenReturn(List.of(buckets));
     }
 

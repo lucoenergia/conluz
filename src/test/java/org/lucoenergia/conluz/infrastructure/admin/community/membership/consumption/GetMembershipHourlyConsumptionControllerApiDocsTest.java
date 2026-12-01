@@ -99,7 +99,7 @@ class GetMembershipHourlyConsumptionControllerApiDocsTest extends BaseController
     }
 
     @Test
-    @DisplayName("EPR-005 MCS-003 the description states the cap, every hour emitted, startsAt as the key, the counts, and a gap as against a measured zero")
+    @DisplayName("ENM-010 EPR-005 MCS-003 the description states the cap, every hour emitted, startsAt as the key, the counts, and a gap as against a measured zero")
     void describesTheCapTheHoursTheKeyTheCountsAndTheGapAgainstAMeasuredZero() throws Exception {
         // Line breaks and markdown emphasis are presentation, not wording.
         String description = operation().path("description").asText()
@@ -111,7 +111,7 @@ class GetMembershipHourlyConsumptionControllerApiDocsTest extends BaseController
                 "A bucket is returned for every whole hour that starts inside the period",
                 "23 on the day the clocks go forward and 25 on the day they go back",
                 "It is unique within the series and is the key to identify an hour by",
-                "the number of supplies the member currently owns in the community",
+                "the number of supplies the member owns in the community that were in their community",
                 "how many of them have data that hour",
                 "its record of that hour carries self-consumption",
                 "It is `null` when no supply has data that hour (`suppliesWithData` is 0), and only then",

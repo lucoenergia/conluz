@@ -6,12 +6,17 @@ import org.lucoenergia.conluz.domain.admin.community.membership.energymetrics.Me
 import org.lucoenergia.conluz.domain.admin.community.membership.energymetrics.MembershipEnergyMetricsScopeResolver;
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
+import org.lucoenergia.conluz.domain.admin.supply.status.ActiveInterval;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivity;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivityResolver;
 import org.lucoenergia.conluz.domain.consumption.EnergyMetricsPeriod;
 import org.lucoenergia.conluz.domain.consumption.EnergyMetricsPeriodValidator;
 import org.lucoenergia.conluz.domain.consumption.EnergyMetricsReferencePeriod;
+import org.lucoenergia.conluz.domain.consumption.MonthlyPublication;
 import org.lucoenergia.conluz.domain.consumption.RecordedConsumptionPeriod;
 import org.lucoenergia.conluz.domain.consumption.ReferenceMonthResolver;
 import org.lucoenergia.conluz.domain.consumption.datadis.metrics.GetDatadisConsumptionAggregateRepository;
+import org.lucoenergia.conluz.domain.shared.SupplyId;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.time.ZoneResolver;
 import org.lucoenergia.conluz.infrastructure.shared.time.DateConverter;
@@ -21,19 +26,29 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.Period;
+import java.time.YearMonth;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Validates the requested period before anything is read, then looks up the membership and its
- * supplies and resolves the period for them.
+ * Validates the requested period before anything is read, then looks up the membership, its
+ * supplies and their activity, resolves the period for them, and keeps the supplies in their
+ * community during at least one hour of it (ENM-010).
+ *
+ * <p>The activity is read once, over a range that holds whatever is resolved from it: the explicit
+ * period, the search window of the latest published month, or, for the stored records, every hour
+ * before the current one. The period and each supply's activity are cut from it without reading it
+ * again.
  *
  * <h2>Query cost</h2>
  *
- * <p>Two relational queries (membership, supplies). Resolving the period adds, for the reference
- * month, what {@link org.lucoenergia.conluz.infrastructure.consumption.ReferenceMonthResolverImpl}
+ * <p>Three relational queries (membership, supplies, their histories). Resolving the period adds,
+ * for the reference month, what {@link org.lucoenergia.conluz.infrastructure.consumption.ReferenceMonthResolverImpl}
  * costs -- two queries per supply and usually a single count -- or two per supply for the recorded
  * range; an explicit period adds none.
  */
@@ -44,6 +59,7 @@ public class MembershipEnergyMetricsScopeResolverImpl implements MembershipEnerg
     private final GetSupplyRepository getSupplyRepository;
     private final GetDatadisConsumptionAggregateRepository getDatadisConsumptionAggregateRepository;
     private final ReferenceMonthResolver referenceMonthResolver;
+    private final SupplyActivityResolver supplyActivityResolver;
     private final ZoneResolver zoneResolver;
     private final DateConverter dateConverter;
     private final Clock clock;
@@ -53,6 +69,7 @@ public class MembershipEnergyMetricsScopeResolverImpl implements MembershipEnerg
             GetSupplyRepository getSupplyRepository,
             GetDatadisConsumptionAggregateRepository getDatadisConsumptionAggregateRepository,
             ReferenceMonthResolver referenceMonthResolver,
+            SupplyActivityResolver supplyActivityResolver,
             ZoneResolver zoneResolver,
             DateConverter dateConverter,
             Clock clock) {
@@ -60,6 +77,7 @@ public class MembershipEnergyMetricsScopeResolverImpl implements MembershipEnerg
         this.getSupplyRepository = getSupplyRepository;
         this.getDatadisConsumptionAggregateRepository = getDatadisConsumptionAggregateRepository;
         this.referenceMonthResolver = referenceMonthResolver;
+        this.supplyActivityResolver = supplyActivityResolver;
         this.zoneResolver = zoneResolver;
         this.dateConverter = dateConverter;
         this.clock = clock;
@@ -88,10 +106,28 @@ public class MembershipEnergyMetricsScopeResolverImpl implements MembershipEnerg
 
         List<Supply> supplies = getSupplyRepository.findAllByOwnerAndCommunityId(UserId.of(userId), communityId);
 
-        Optional<EnergyMetricsPeriod> period = resolvePeriod(zone, startOfCurrentHour, supplies, startDate,
-                endDate, referencePeriod);
-
-        return new MembershipEnergyMetricsScope(supplies, period.orElse(null));
+        if (startDate != null) {
+            // An end after the current hour is clipped to it, so no supply reads or expects an
+            // hour that has not happened. An explicit period always resolves.
+            EnergyMetricsPeriod period = new EnergyMetricsPeriod(startDate, endDate)
+                    .endingNoLaterThan(startOfCurrentHour);
+            return scopeOver(period, activities(supplies, period, zone));
+        }
+        if (referencePeriod == EnergyMetricsReferencePeriod.LATEST_PUBLISHED_MONTH) {
+            EnergyMetricsPeriod window = MonthlyPublication.searchWindow(YearMonth.from(startOfCurrentHour), zone);
+            Map<Supply, SupplyActivity> searched = activeIn(activities(supplies, window, zone));
+            Optional<YearMonth> month = referenceMonthResolver.resolveLatestPublishedMonth(
+                    List.copyOf(searched.keySet()), byId(searched), zone);
+            return month.map(resolved -> scopeOver(EnergyMetricsPeriod.ofMonth(resolved, zone), searched))
+                    .orElseGet(() -> withoutPeriod(searched));
+        }
+        // Every hour before the current one holds every record that can bound the period.
+        EnergyMetricsPeriod everything = new EnergyMetricsPeriod(Instant.EPOCH.atZone(zone).toOffsetDateTime(),
+                startOfCurrentHour);
+        Map<Supply, SupplyActivity> searched = activeIn(activities(supplies, everything, zone));
+        return recordedPeriod(searched, zone)
+                .map(period -> scopeOver(period, searched))
+                .orElseGet(() -> withoutPeriod(searched));
     }
 
     @Override
@@ -100,43 +136,84 @@ public class MembershipEnergyMetricsScopeResolverImpl implements MembershipEnerg
     }
 
     /**
-     * The period to compute over, or empty when none can be resolved. An explicit period always
-     * resolves, even for a membership without supplies, with its end clipped to the current hour.
+     * The activity of every supply over {@code range}, in the order of the supplies, read in one query.
      */
-    private Optional<EnergyMetricsPeriod> resolvePeriod(ZoneId zone, OffsetDateTime startOfCurrentHour,
-                                                        List<Supply> supplies,
-                                                        OffsetDateTime startDate, OffsetDateTime endDate,
-                                                        EnergyMetricsReferencePeriod referencePeriod) {
-        if (startDate != null) {
-            // An end after the current hour is clipped to it, so no supply reads or expects an
-            // hour that has not happened.
-            return Optional.of(new EnergyMetricsPeriod(startDate, endDate).endingNoLaterThan(startOfCurrentHour));
-        }
-        if (referencePeriod == EnergyMetricsReferencePeriod.LATEST_PUBLISHED_MONTH) {
-            return referenceMonthResolver.resolveLatestPublishedMonth(supplies, zone)
-                    .map(month -> EnergyMetricsPeriod.ofMonth(month, zone));
-        }
-        return recordedPeriod(supplies);
+    private Map<Supply, SupplyActivity> activities(List<Supply> supplies, EnergyMetricsPeriod range, ZoneId zone) {
+        Map<SupplyId, SupplyActivity> byId = supplyActivityResolver.activity(
+                supplies.stream().map(supply -> SupplyId.of(supply.getId())).toList(),
+                range.getStartDate().toInstant(), range.getEndDate().toInstant(), zone);
+        Map<Supply, SupplyActivity> activities = new LinkedHashMap<>();
+        supplies.forEach(supply -> activities.put(supply, byId.get(SupplyId.of(supply.getId()))));
+        return activities;
+    }
+
+    /**
+     * The scope over {@code period}: the supplies with an active hour in it, each with its activity cut to it.
+     */
+    private static MembershipEnergyMetricsScope scopeOver(EnergyMetricsPeriod period,
+                                                          Map<Supply, SupplyActivity> activities) {
+        Instant from = period.getStartDate().toInstant();
+        Instant toExclusive = period.getEndDate().toInstant();
+        Map<Supply, SupplyActivity> inPeriod = new LinkedHashMap<>();
+        activities.forEach((supply, activity) -> inPeriod.put(supply, activity.within(from, toExclusive)));
+        Map<Supply, SupplyActivity> active = activeIn(inPeriod);
+        return new MembershipEnergyMetricsScope(List.copyOf(active.keySet()), period, byId(active));
+    }
+
+    /**
+     * No period could be resolved: the scope counts the supplies with an active hour in the range searched.
+     */
+    private static MembershipEnergyMetricsScope withoutPeriod(Map<Supply, SupplyActivity> searched) {
+        return new MembershipEnergyMetricsScope(List.copyOf(searched.keySet()), null, Map.of());
+    }
+
+    private static Map<Supply, SupplyActivity> activeIn(Map<Supply, SupplyActivity> activities) {
+        Map<Supply, SupplyActivity> active = new LinkedHashMap<>();
+        activities.forEach((supply, activity) -> {
+            if (activity.isActiveInPeriod()) {
+                active.put(supply, activity);
+            }
+        });
+        return active;
+    }
+
+    private static Map<SupplyId, SupplyActivity> byId(Map<Supply, SupplyActivity> activities) {
+        Map<SupplyId, SupplyActivity> byId = new LinkedHashMap<>();
+        activities.forEach((supply, activity) -> byId.put(SupplyId.of(supply.getId()), activity));
+        return byId;
     }
 
     /**
      * From the earliest record stored for any of the supplies to the end of the hour of the latest,
-     * or empty when none of them has stored a record.
+     * each supply's records read only in its active hours, or empty when none of them has stored a
+     * record there. A supply's stored range is cut to its active intervals, so records in its out
+     * hours bound nothing.
      */
-    private Optional<EnergyMetricsPeriod> recordedPeriod(List<Supply> supplies) {
-        List<RecordedConsumptionPeriod> recorded = supplies.stream()
-                .map(getDatadisConsumptionAggregateRepository::findRecordedPeriod)
-                .flatMap(Optional::stream)
-                .toList();
-        if (recorded.isEmpty()) {
+    private Optional<EnergyMetricsPeriod> recordedPeriod(Map<Supply, SupplyActivity> supplies, ZoneId zone) {
+        Instant start = null;
+        Instant end = null;
+        for (Map.Entry<Supply, SupplyActivity> supply : supplies.entrySet()) {
+            Optional<RecordedConsumptionPeriod> recorded =
+                    getDatadisConsumptionAggregateRepository.findRecordedPeriod(supply.getKey());
+            if (recorded.isEmpty()) {
+                continue;
+            }
+            List<ActiveInterval> active = supply.getValue().within(recorded.get().getFirstRecord(),
+                    recorded.get().getLastRecord().plus(1, ChronoUnit.HOURS)).intervals();
+            if (active.isEmpty()) {
+                continue;
+            }
+            Instant first = active.get(0).from();
+            Instant last = active.get(active.size() - 1).toExclusive();
+            start = start == null || first.isBefore(start) ? first : start;
+            end = end == null || last.isAfter(end) ? last : end;
+        }
+        if (start == null) {
             return Optional.empty();
         }
-        Instant firstRecord = recorded.stream().map(RecordedConsumptionPeriod::getFirstRecord)
-                .min(Instant::compareTo).orElseThrow();
-        Instant lastRecord = recorded.stream().map(RecordedConsumptionPeriod::getLastRecord)
-                .max(Instant::compareTo).orElseThrow();
+        // Read back as the hour of the last record plus one, as the stored records bound it.
         return Optional.of(EnergyMetricsPeriod.ofRecords(
-                dateConverter.convertInstantToOffsetDateTime(firstRecord),
-                dateConverter.convertInstantToOffsetDateTime(lastRecord)));
+                dateConverter.convertInstantToOffsetDateTime(start),
+                dateConverter.convertInstantToOffsetDateTime(end.minus(1, ChronoUnit.HOURS))));
     }
 }

@@ -78,19 +78,20 @@ public class GetMembershipDailyConsumptionServiceImpl implements GetMembershipDa
         // and the days emitted follow that one period rather than the dates as requested. A scope
         // without one is a broken invariant, not an empty series.
         return scope.getPeriod()
-                .map(period -> getDailySeries(communityId, scope.getSupplies(), period))
+                .map(period -> getDailySeries(communityId, scope, period))
                 .orElseThrow(() -> new IllegalStateException(
                         "The membership daily consumption series resolved a scope from explicit bounds without a "
                         + "period; explicit bounds always resolve one"));
     }
 
-    private List<MembershipDailyConsumptionBucket> getDailySeries(UUID communityId, List<Supply> supplies,
+    private List<MembershipDailyConsumptionBucket> getDailySeries(UUID communityId, MembershipEnergyMetricsScope scope,
                                                                   EnergyMetricsPeriod period) {
+        List<Supply> supplies = scope.getSupplies();
         Map<LocalDate, Map<SupplyId, List<SupplyConsumptionBucket>>> contributionsByDay = new HashMap<>();
         for (Supply supply : supplies) {
             SupplyId supplyId = SupplyId.of(supply.getId());
             for (SupplyConsumptionBucket bucket : getDatadisConsumptionService.getDailySeriesBySupply(
-                    supplyId, period.getStartDate(), period.getEndDate())) {
+                    supplyId, period.getStartDate(), period.getEndDate(), scope.getActivity(supply))) {
                 if (!bucket.hasPublishedData()) {
                     continue;
                 }
@@ -103,9 +104,22 @@ public class GetMembershipDailyConsumptionServiceImpl implements GetMembershipDa
 
         ZoneId zone = zoneResolver.resolveZoneIdForCommunity(communityId);
         return period.daysOverlapping(zone).stream()
-                .map(day -> MembershipDailyConsumptionBucket.of(day, supplies.size(),
+                .map(day -> MembershipDailyConsumptionBucket.of(day,
+                        activeSupplies(scope, EnergyMetricsPeriod.ofDay(day, zone)),
                         contributionsByDay.getOrDefault(day, Map.of())))
                 .toList();
+    }
+
+    /**
+     * How many of the scope's supplies are in their community during any part of {@code bucket} inside the period
+     * (ENM-010): a supply out of it for the whole bucket is neither with data nor missing there. Each activity is
+     * already cut to the period, so a bucket the period starts or ends inside counts only its hours inside it.
+     */
+    private static int activeSupplies(MembershipEnergyMetricsScope scope, EnergyMetricsPeriod bucket) {
+        return (int) scope.getSupplies().stream()
+                .filter(supply -> scope.getActivity(supply).within(bucket.getStartDate().toInstant(),
+                        bucket.getEndDate().toInstant()).isActiveInPeriod())
+                .count();
     }
 
     /**

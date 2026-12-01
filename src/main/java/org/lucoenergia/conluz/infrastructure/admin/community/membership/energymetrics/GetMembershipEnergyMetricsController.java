@@ -48,6 +48,11 @@ public class GetMembershipEnergyMetricsController {
                     this community into energy totals and two ratios, on a 0-1 scale. Supplies in the
                     member's other communities are not counted.
 
+                    A supply counts only while it is in its community: the hours from the day it left
+                    to the day it rejoined are not part of any figure, its records stored in them are
+                    ignored, and a supply that is not in its community during any hour of the period
+                    is left out altogether, as if the member did not own it.
+
                     - `selfSufficiencyRatio`: self-consumed energy divided by total consumed energy.
                     - `selfConsumptionRatio`: self-consumed energy divided by the assigned energy, over
                       the supplies that are **not** a plant's own supply. A plant's own supply has its
@@ -81,9 +86,10 @@ public class GetMembershipEnergyMetricsController {
                       energy. An hourly record is therefore published when it carries self-consumed
                       energy, zero included, and surplus alone does not count. A month is published
                       for a supply when at least 90% of the hours it could have published carry it:
-                      the hours of the month from the later of its first hour and the supply's first
-                      published record, so a supply whose assigned production started mid-month is
-                      judged from that point. A month published for one supply is resolved even if
+                      the hours of the month it was in its community, from the later of its first
+                      hour and the supply's first published record, so a supply whose assigned
+                      production started mid-month is judged from that point, and a supply out of its
+                      community for the whole month does not make it published. A month published for one supply is resolved even if
                       another of the member's supplies is still unpublished. This is not necessarily
                       the previous month: an unpublished or partly published month is skipped and
                       the search continues backwards through the 24 complete months before the
@@ -92,7 +98,8 @@ public class GetMembershipEnergyMetricsController {
                       `00:00` of the first day of the month to `00:00` of the first day of the next
                       month. Combining it with `startDate` or `endDate` is a bad request.
                     - Neither: from the earliest record stored for any of the member's supplies to
-                      the end of the hour of the latest.
+                      the end of the hour of the latest, counting only the records stored while each
+                      supply was in its community.
 
                     When no period can be resolved -- no published month in the search window, no
                     stored record at all, or no supplies to search -- the response is still
@@ -102,9 +109,11 @@ public class GetMembershipEnergyMetricsController {
 
                     **Coverage:**
                     `coverage.hoursWithData` counts the hourly records found across every supply.
-                    `coverage.expectedHours` is the number of hours the period spans **times the
-                    number of supplies of the membership**, so a single supply without any record
-                    lowers coverage even when every other supply is complete. `supplyCount` and
+                    `coverage.expectedHours` adds up, for every supply, the hours of the period it was
+                    in its community: the hours the period spans **times the number of supplies of the
+                    membership** when none of them was out, so a single supply without any record
+                    lowers coverage even when every other supply is complete. `supplyCount` counts the
+                    supplies in their community during at least one hour of the period. `supplyCount` and
                     `suppliesWithData` tell one silent supply apart from gaps spread across all of
                     them. Hours without a record are left out of the sums; they are never counted as
                     zero.

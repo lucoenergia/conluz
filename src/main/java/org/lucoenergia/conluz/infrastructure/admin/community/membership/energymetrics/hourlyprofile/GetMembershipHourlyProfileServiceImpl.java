@@ -7,6 +7,7 @@ import org.lucoenergia.conluz.domain.admin.community.membership.energymetrics.ho
 import org.lucoenergia.conluz.domain.admin.community.membership.energymetrics.hourlyprofile.HourlyProfileAccumulator;
 import org.lucoenergia.conluz.domain.admin.community.membership.energymetrics.hourlyprofile.MembershipHourlyProfile;
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivity;
 import org.lucoenergia.conluz.domain.consumption.EnergyMetricsPeriod;
 import org.lucoenergia.conluz.domain.consumption.SupplyCoverage;
 import org.lucoenergia.conluz.domain.consumption.datadis.metrics.GetDatadisConsumptionAggregateRepository;
@@ -15,6 +16,7 @@ import org.lucoenergia.conluz.domain.shared.time.ZoneResolver;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,8 +32,8 @@ import java.util.UUID;
  *
  * <p>The cost of resolving the scope (see
  * {@link org.lucoenergia.conluz.infrastructure.admin.community.membership.energymetrics.MembershipEnergyMetricsScopeResolverImpl}),
- * one zone lookup, then per supply one aggregate query and one streamed read of its records in the
- * month, about 744 of them. Memory stays bounded by the read's chunk and the 24 buckets.
+ * one zone lookup, then per supply one aggregate query per active part of the month and one
+ * streamed read of its records in the month, about 744 of them, skipping those in out hours. Memory stays bounded by the read's chunk and the 24 buckets.
  */
 @Service
 @Transactional(readOnly = true)
@@ -65,10 +67,10 @@ public class GetMembershipHourlyProfileServiceImpl implements GetMembershipHourl
         }
         EnergyMetricsPeriod period = resolved.get();
 
-        HourlyProfileAccumulator accumulator =
-                new HourlyProfileAccumulator(zoneResolver.resolveZoneIdForCommunity(communityId));
+        ZoneId zone = zoneResolver.resolveZoneIdForCommunity(communityId);
+        HourlyProfileAccumulator accumulator = new HourlyProfileAccumulator(zone);
         List<SupplyCoverage> coverage = scope.getSupplies().stream()
-                .map(supply -> accumulate(supply, period, accumulator))
+                .map(supply -> accumulate(supply, period, scope.getActivity(supply), zone, accumulator))
                 .toList();
 
         return MembershipHourlyProfile.of(period, MembershipEnergyMetricsCoverage.of(coverage),
@@ -76,16 +78,25 @@ public class GetMembershipHourlyProfileServiceImpl implements GetMembershipHourl
     }
 
     /**
-     * Folds the supply's records over the period into the accumulator and reports how much of the
-     * period they cover.
+     * Folds the supply's records in its active hours of the period into the accumulator and reports
+     * how much of those hours they cover (ENM-010): a record in an out hour is skipped, and the hours
+     * expected of the supply are its active hours.
      */
-    private SupplyCoverage accumulate(Supply supply, EnergyMetricsPeriod period,
-                                      HourlyProfileAccumulator accumulator) {
-        long hoursWithData = getDatadisConsumptionAggregateRepository
-                .aggregateByRangeOfDates(supply, period.getStartDate(), period.getEndDate())
-                .getHoursWithData();
+    private SupplyCoverage accumulate(Supply supply, EnergyMetricsPeriod period, SupplyActivity activity,
+                                      ZoneId zone, HourlyProfileAccumulator accumulator) {
+        long hoursWithData = 0L;
+        for (EnergyMetricsPeriod part : period.activeParts(activity, zone)) {
+            hoursWithData += getDatadisConsumptionAggregateRepository
+                    .aggregateByRangeOfDates(supply, part.getStartDate(), part.getEndDate())
+                    .getHoursWithData();
+        }
+        // One streamed read for the whole period, filtered as it streams: a read per active part would cost more.
         getDatadisHourlyRecordsRepository.forEachRecord(supply, period.getStartDate(), period.getEndDate(),
-                accumulator::add);
-        return new SupplyCoverage(hoursWithData, period.getExpectedHours());
+                record -> {
+                    if (activity.isActiveAt(record.getTime())) {
+                        accumulator.add(record);
+                    }
+                });
+        return new SupplyCoverage(hoursWithData, activity.activeHours());
     }
 }

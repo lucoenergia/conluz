@@ -73,16 +73,19 @@ public class GetMembershipDailyConsumptionController {
                     Datadis publishes a month's self-consumption around the 10th of the following
                     month; until then the supply's records carry consumption but no
                     self-consumption. A supply has data on a day only when its records carrying
-                    self-consumption cover at least 90 % of the day's hours inside the period. A
+                    self-consumption cover at least 90 % of the day's hours inside the period that
+                    it was in its community. A
                     supply below that does not contribute to the day at all, so an unpublished day is
                     never summed as zero self-consumption.
 
                     **Completeness:**
-                    `supplyCount` is the number of supplies the member **currently** owns in the
-                    community, and `suppliesWithData` how many of them have data that day, as
-                    defined above. A day with `suppliesWithData` below
-                    `supplyCount` is incomplete. The model records no date a supply joined its
-                    community, so the count is the same for every day, and the days before a supply
+                    `supplyCount` is the number of supplies the member owns in the community that
+                    were in their community during that day, and `suppliesWithData` how many of them
+                    have data that day, as defined above. A day with `suppliesWithData` below
+                    `supplyCount` is incomplete. A supply counts only while it is in its community:
+                    on a day after it left and before it rejoined it is neither counted nor with data,
+                    and its records stored then are ignored; a supply that is not in its community
+                    during any day of the period is left out of the series; the days before a supply
                     started reporting show as incomplete. The aggregated energy metrics measure
                     their `suppliesWithData` over the whole period, so the two are not comparable.
 

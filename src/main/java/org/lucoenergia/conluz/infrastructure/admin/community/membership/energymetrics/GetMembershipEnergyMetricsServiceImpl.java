@@ -24,13 +24,15 @@ import java.util.UUID;
  *
  * <p>Every supply is computed over the <em>same</em> period, even when the period is derived from
  * the stored records, so the expected hours of a supply with a shorter history still count against
- * coverage instead of silently shrinking the period.
+ * coverage instead of silently shrinking the period. Each supply counts only in its active hours
+ * there (ENM-010): the scope leaves out a supply with none, and the per-supply metrics sum, expect
+ * and price only its active parts.
  *
  * <h2>Query cost</h2>
  *
  * <p>The cost of resolving the scope (see {@link MembershipEnergyMetricsScopeResolverImpl}), then
  * per supply: one supply lookup, one plant-link query (whether it is a plant's own supply), one
- * aggregate query and one pricing query per tariff segment. The cost grows with the number of
+ * aggregate query and one pricing query per tariff segment, for each active part of the period. The cost grows with the number of
  * supplies, not with the length of the period, since every sum is pushed down to the store. When no
  * period resolves, a single batched plant-link query for every supply replaces all of that.
  */
@@ -69,8 +71,8 @@ public class GetMembershipEnergyMetricsServiceImpl implements GetMembershipEnerg
         OffsetDateTime resolvedStartDate = period.get().getStartDate();
         OffsetDateTime resolvedEndDate = period.get().getEndDate();
         List<SupplyEnergyMetrics> metrics = scope.getSupplies().stream()
-                .map(supply -> getSupplyEnergyMetricsService.getEnergyMetrics(
-                        SupplyId.of(supply.getId()), resolvedStartDate, resolvedEndDate))
+                .map(supply -> getSupplyEnergyMetricsService.getEnergyMetricsOverActiveHours(
+                        SupplyId.of(supply.getId()), resolvedStartDate, resolvedEndDate, scope.getActivity(supply)))
                 .toList();
 
         return MembershipEnergyMetrics.of(resolvedStartDate, resolvedEndDate, metrics);

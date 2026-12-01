@@ -4,7 +4,7 @@ import org.lucoenergia.conluz.domain.admin.community.membership.consumption.GetM
 import org.lucoenergia.conluz.domain.admin.community.membership.consumption.MembershipMonthlyConsumptionBucket;
 import org.lucoenergia.conluz.domain.admin.community.membership.energymetrics.MembershipEnergyMetricsScope;
 import org.lucoenergia.conluz.domain.admin.community.membership.energymetrics.MembershipEnergyMetricsScopeResolver;
-import org.lucoenergia.conluz.domain.admin.supply.Supply;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivity;
 import org.lucoenergia.conluz.domain.consumption.EnergyMetricsPeriod;
 import org.lucoenergia.conluz.domain.consumption.SupplyConsumptionBucket;
 import org.lucoenergia.conluz.domain.consumption.datadis.get.PublishedMonthlyConsumptionReader;
@@ -69,19 +69,22 @@ public class GetMembershipMonthlyConsumptionServiceImpl implements GetMembership
         // and the months emitted follow that one period rather than the dates as requested. A scope
         // without one is a broken invariant, not an empty series.
         return scope.getPeriod()
-                .map(period -> getMonthlySeries(communityId, scope.getSupplies(), period))
+                .map(period -> getMonthlySeries(communityId, scope, period))
                 .orElseThrow(() -> new IllegalStateException(
                         "The membership monthly consumption series resolved a scope from explicit bounds without a "
                         + "period; explicit bounds always resolve one"));
     }
 
-    private List<MembershipMonthlyConsumptionBucket> getMonthlySeries(UUID communityId, List<Supply> supplies,
+    private List<MembershipMonthlyConsumptionBucket> getMonthlySeries(UUID communityId,
+                                                                      MembershipEnergyMetricsScope scope,
                                                                       EnergyMetricsPeriod period) {
         ZoneId zone = zoneResolver.resolveZoneIdForCommunity(communityId);
+        Map<SupplyId, SupplyActivity> activities = new HashMap<>();
+        scope.getSupplies().forEach(supply -> activities.put(SupplyId.of(supply.getId()), scope.getActivity(supply)));
 
         Map<YearMonth, Map<SupplyId, List<SupplyConsumptionBucket>>> contributionsByMonth = new HashMap<>();
         for (Map.Entry<UUID, List<SupplyConsumptionBucket>> supply : publishedMonthlyConsumptionReader
-                .getPublishedMonths(supplies, period, zone).entrySet()) {
+                .getPublishedMonths(scope.getSupplies(), period, zone, activities).entrySet()) {
             SupplyId supplyId = SupplyId.of(supply.getKey());
             for (SupplyConsumptionBucket bucket : supply.getValue()) {
                 contributionsByMonth
@@ -91,9 +94,22 @@ public class GetMembershipMonthlyConsumptionServiceImpl implements GetMembership
         }
 
         return period.monthsStartingIn(zone).stream()
-                .map(month -> MembershipMonthlyConsumptionBucket.of(month, supplies.size(),
+                .map(month -> MembershipMonthlyConsumptionBucket.of(month,
+                        activeSupplies(scope, EnergyMetricsPeriod.ofMonth(month, zone)),
                         contributionsByMonth.getOrDefault(month, Map.of())))
                 .toList();
+    }
+
+    /**
+     * How many of the scope's supplies are in their community during any part of the month inside the period
+     * (ENM-010): a supply out of it for the whole month is neither with data nor missing there. Each activity is
+     * already cut to the period.
+     */
+    private static int activeSupplies(MembershipEnergyMetricsScope scope, EnergyMetricsPeriod month) {
+        return (int) scope.getSupplies().stream()
+                .filter(supply -> scope.getActivity(supply).within(month.getStartDate().toInstant(),
+                        month.getEndDate().toInstant()).isActiveInPeriod())
+                .count();
     }
 
     /**

@@ -71,7 +71,7 @@ class SupplyActivityResolverTest extends BaseIntegrationTest {
     void aSupplyThatDoesNotExistHasNoActiveHour() {
         SupplyId missing = SupplyId.of(UUID.randomUUID());
 
-        assertThat(resolver.activity(List.of(missing), FROM, TO, MADRID).get(missing).hasActiveHour()).isFalse();
+        assertThat(resolver.activity(List.of(missing), FROM, TO, MADRID).get(missing).isActiveInPeriod()).isFalse();
     }
 
     @Test

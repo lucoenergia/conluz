@@ -3,6 +3,7 @@ package org.lucoenergia.conluz.infrastructure.admin.community.membership.consump
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.lucoenergia.conluz.infrastructure.admin.supply.status.AlwaysActiveSupplyActivityResolver;
 import org.lucoenergia.conluz.domain.admin.community.CommunityMembership;
 import org.lucoenergia.conluz.domain.admin.community.CommunityMembershipMother;
 import org.lucoenergia.conluz.domain.admin.community.CommunityMother;
@@ -93,7 +94,8 @@ class GetMembershipMonthlyConsumptionServiceTest {
 
     private final GetMembershipMonthlyConsumptionService service = new GetMembershipMonthlyConsumptionServiceImpl(
             new MembershipEnergyMetricsScopeResolverImpl(getMembershipsRepository, getSupplyRepository,
-                    aggregateRepository, referenceMonthResolver, zoneResolver, new DateConverter(timeConfiguration),
+                    aggregateRepository, referenceMonthResolver, new AlwaysActiveSupplyActivityResolver(), zoneResolver,
+                    new DateConverter(timeConfiguration),
                     CLOCK),
             publishedMonthlyConsumptionReader,
             zoneResolver);
@@ -327,7 +329,7 @@ class GetMembershipMonthlyConsumptionServiceTest {
             boolean expected = period.getStartDate().equals(startDate) && period.getEndDate().equals(endDate)
                     && ZONE.equals(invocation.getArgument(2));
             return expected ? publishedMonths : Map.of();
-        }).when(publishedMonthlyConsumptionReader).getPublishedMonths(any(), any(), any());
+        }).when(publishedMonthlyConsumptionReader).getPublishedMonths(any(), any(), any(), any());
     }
 
     private static SupplyConsumptionBucket month(String date, float consumptionKWh, float selfConsumptionKWh,

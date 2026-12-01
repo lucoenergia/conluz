@@ -118,10 +118,12 @@ public final class SupplyActivity {
     }
 
     /**
-     * Whether the supply is in its community during at least one whole hour of the period.
+     * Whether the supply is in its community during any part of the period. Its active intervals start and end at
+     * local midnight or at the period's own bounds, so in a period of whole hours this is having an active hour; only
+     * a period shorter than an hour can be active without one.
      */
-    public boolean hasActiveHour() {
-        return activeHours() > 0;
+    public boolean isActiveInPeriod() {
+        return !intervals.isEmpty();
     }
 
     /**

@@ -67,9 +67,9 @@ public class MembershipHourlyConsumptionBucketResponse {
             "prices to describe.",
             example = "ESTIMATE", types = {"string", "null"})
     private final TariffSource tariffSource;
-    @Schema(description = "Number of supplies the member currently owns in the community. The model " +
-            "records no date a supply joined, so the same count applies to every hour, including " +
-            "hours before a supply started reporting.",
+    @Schema(description = "Number of supplies the member owns in the community that were in their " +
+            "community that hour: a supply after it left and before it rejoined is not counted. An hour " +
+            "before a supply started reporting still counts it.",
             example = "3")
     private final int supplyCount;
     @Schema(description = "Number of those supplies that stored a record that hour. Measured hour by " +

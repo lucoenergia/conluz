@@ -49,7 +49,15 @@ public record MonthlyPublishedAggregate(YearMonth month, double consumptionKWh, 
      * {@link PublicationThreshold publication threshold} of the month's hours inside {@code period}.
      */
     public boolean isPublishedWithin(EnergyMetricsPeriod period, ZoneId zone) {
-        long possibleHours = period.hoursOverlapping(EnergyMetricsPeriod.ofMonth(month, zone));
+        return isPublishedOver(period.hoursOverlapping(EnergyMetricsPeriod.ofMonth(month, zone)));
+    }
+
+    /**
+     * Whether the supply has data in this month, given the hours it could have published there: its records
+     * carrying self-consumption reach the {@link PublicationThreshold publication threshold} of
+     * {@code possibleHours}.
+     */
+    public boolean isPublishedOver(long possibleHours) {
         return publishedHours > 0 && PublicationThreshold.isReached(publishedHours, possibleHours);
     }
 }

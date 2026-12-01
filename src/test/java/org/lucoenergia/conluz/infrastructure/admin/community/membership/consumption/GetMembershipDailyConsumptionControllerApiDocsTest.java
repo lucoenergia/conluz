@@ -89,7 +89,7 @@ class GetMembershipDailyConsumptionControllerApiDocsTest extends BaseControllerT
     }
 
     @Test
-    @DisplayName("MCS-001 MCS-002 the description states every day emitted, the counts, and a gap as against a measured zero")
+    @DisplayName("ENM-010 MCS-001 MCS-002 the description states every day emitted, the counts, and a gap as against a measured zero")
     void describesTheDaysTheCountsAndTheGapAgainstAMeasuredZero() throws Exception {
         // Line breaks and markdown emphasis are presentation, not wording.
         String description = operation().path("description").asText()
@@ -100,7 +100,7 @@ class GetMembershipDailyConsumptionControllerApiDocsTest extends BaseControllerT
                 "A bucket is returned for every local calendar day of the community's time zone",
                 "cover 23 and 25 hours",
                 "a period starting at 12:00 counts only that day's hours from 12:00",
-                "the number of supplies the member currently owns in the community",
+                "the number of supplies the member owns in the community that were in their community",
                 "how many of them have data that day",
                 "at least 90 % of the day's hours inside the period",
                 "It is `null` when no supply has data that day (`suppliesWithData` is 0), and only then",

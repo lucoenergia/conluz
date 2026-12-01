@@ -25,7 +25,8 @@ public class MembershipDailyConsumptionBucket {
     /**
      * Folds the day's buckets of every supply that stored at least one record that day.
      *
-     * @param supplyCount           the number of supplies the membership currently has in the community
+     * @param supplyCount           the number of the membership's supplies in their community during the
+     *                              bucket (ENM-010)
      * @param contributionsBySupply the day's buckets, keyed by the supply that stored them; a supply
      *                              without a record that day is absent
      */

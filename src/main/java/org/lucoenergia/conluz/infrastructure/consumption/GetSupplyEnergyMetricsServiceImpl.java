@@ -2,6 +2,7 @@ package org.lucoenergia.conluz.infrastructure.consumption;
 
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
 import org.lucoenergia.conluz.domain.admin.supply.SupplyNotFoundException;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivity;
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.consumption.datadis.metrics.DatadisConsumptionAggregate;
 import org.lucoenergia.conluz.domain.consumption.datadis.metrics.GetDatadisConsumptionAggregateRepository;
@@ -26,6 +27,7 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -125,6 +127,40 @@ public class GetSupplyEnergyMetricsServiceImpl implements GetSupplyEnergyMetrics
                 aggregate.getSurplusEnergyKWh(),
                 estimateSavings(supply, resolvedStartDate, resolvedEndDate,
                         aggregate.getSelfConsumptionEnergyKWh()),
+                plantSupply);
+    }
+
+    @Override
+    public SupplyEnergyMetrics getEnergyMetricsOverActiveHours(SupplyId supplyId, OffsetDateTime startDate,
+                                                               OffsetDateTime endDate, SupplyActivity activity) {
+        ZoneId zone = zoneResolver.resolveZoneIdForSupply(supplyId.getId());
+        Supply supply = getSupplyOrThrow(supplyId);
+        boolean plantSupply = getPlantRepository.existsBySupply(supplyId);
+        EnergyMetricsPeriod period = new EnergyMetricsPeriod(startDate, endDate);
+        SupplyActivity inPeriod = activity.within(startDate.toInstant(), endDate.toInstant());
+
+        DatadisConsumptionAggregate aggregate = DatadisConsumptionAggregate.empty();
+        List<SupplySavings> savings = new ArrayList<>();
+        // Each active part is summed and priced on its own: an out hour is neither summed, nor expected, nor priced.
+        for (EnergyMetricsPeriod part : period.activeParts(inPeriod, zone)) {
+            DatadisConsumptionAggregate partAggregate = getDatadisConsumptionAggregateRepository
+                    .aggregateByRangeOfDates(supply, part.getStartDate(), part.getEndDate());
+            aggregate = savings.isEmpty() ? partAggregate : aggregate.plus(partAggregate);
+            savings.add(estimateSavings(supply, part.getStartDate(), part.getEndDate(),
+                    partAggregate.getSelfConsumptionEnergyKWh()));
+        }
+
+        return new SupplyEnergyMetrics(
+                supply,
+                startDate,
+                endDate,
+                aggregate.getHoursWithData(),
+                inPeriod.activeHours(),
+                aggregate.getConsumptionKWh(),
+                aggregate.getSelfConsumptionEnergyKWh(),
+                aggregate.getSurplusEnergyKWh(),
+                // A single part is the period's own pricing; none is a period with nothing to price.
+                savings.size() == 1 ? savings.get(0) : SupplySavings.total(savings),
                 plantSupply);
     }
 

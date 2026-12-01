@@ -48,13 +48,13 @@ class SupplyActivityTest {
     }
 
     @Test
-    @DisplayName("ENM-010 a supply that leaves on the first day of the period has no active hour in it")
+    @DisplayName("ENM-010 a supply that leaves on the first day of the period is not active in it")
     void aSupplyThatLeavesAtThePeriodStartHasNoActiveHour() {
         SupplyActivity activity = SupplyActivity.of(List.of(out("2026-07-01", null)), JULY, AUGUST, MADRID);
 
         assertEquals(List.of(), activity.intervals());
         assertEquals(0, activity.activeHours());
-        assertFalse(activity.hasActiveHour());
+        assertFalse(activity.isActiveInPeriod());
     }
 
     @Test

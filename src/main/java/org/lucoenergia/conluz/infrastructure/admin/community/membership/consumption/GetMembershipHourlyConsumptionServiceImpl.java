@@ -76,19 +76,20 @@ public class GetMembershipHourlyConsumptionServiceImpl implements GetMembershipH
         // and the hours emitted follow that one period rather than the dates as requested. A scope
         // without one is a broken invariant, not an empty series.
         return scope.getPeriod()
-                .map(period -> getHourlySeries(communityId, scope.getSupplies(), period))
+                .map(period -> getHourlySeries(communityId, scope, period))
                 .orElseThrow(() -> new IllegalStateException(
                         "The membership hourly consumption series resolved a scope from explicit bounds without a "
                         + "period; explicit bounds always resolve one"));
     }
 
-    private List<MembershipHourlyConsumptionBucket> getHourlySeries(UUID communityId, List<Supply> supplies,
+    private List<MembershipHourlyConsumptionBucket> getHourlySeries(UUID communityId,
+                                                                    MembershipEnergyMetricsScope scope,
                                                                     EnergyMetricsPeriod period) {
         Map<Instant, Map<SupplyId, List<SupplyConsumptionBucket>>> contributionsByHour = new HashMap<>();
-        for (Supply supply : supplies) {
+        for (Supply supply : scope.getSupplies()) {
             SupplyId supplyId = SupplyId.of(supply.getId());
             for (SupplyHourlyConsumptionBucket hour : getDatadisConsumptionService.getHourlySeriesBySupply(
-                    supplyId, period.getStartDate(), period.getEndDate())) {
+                    supplyId, period.getStartDate(), period.getEndDate(), scope.getActivity(supply))) {
                 if (!hour.getBucket().hasPublishedData()) {
                     continue;
                 }
@@ -102,8 +103,18 @@ public class GetMembershipHourlyConsumptionServiceImpl implements GetMembershipH
         ZoneId zone = zoneResolver.resolveZoneIdForCommunity(communityId);
         return period.hoursStartingIn(zone).stream()
                 .map(hour -> MembershipHourlyConsumptionBucket.of(hour.atZone(zone).toOffsetDateTime(),
-                        supplies.size(), contributionsByHour.getOrDefault(hour, Map.of())))
+                        activeSupplies(scope, hour), contributionsByHour.getOrDefault(hour, Map.of())))
                 .toList();
+    }
+
+    /**
+     * How many of the scope's supplies are in their community at the hour (ENM-010): out periods start at local
+     * midnight, so a supply is in or out for the whole hour, and one that is out is neither with data nor missing.
+     */
+    private static int activeSupplies(MembershipEnergyMetricsScope scope, Instant hour) {
+        return (int) scope.getSupplies().stream()
+                .filter(supply -> scope.getActivity(supply).isActiveAt(hour))
+                .count();
     }
 
 }

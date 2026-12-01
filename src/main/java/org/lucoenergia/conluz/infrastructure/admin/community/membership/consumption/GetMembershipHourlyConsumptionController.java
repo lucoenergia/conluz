@@ -76,18 +76,21 @@ public class GetMembershipHourlyConsumptionController {
                     **Supplies with data:**
                     Datadis publishes a month's self-consumption around the 10th of the following
                     month; until then the supply's records carry consumption but no
-                    self-consumption. A supply has data in an hour only when its record of that hour
-                    carries self-consumption. A supply without it does not contribute to the hour at
+                    self-consumption. A supply has data in an hour only when it was in its community
+                    that hour and its record of that hour carries self-consumption. A supply without it does not contribute to the hour at
                     all, so an unpublished hour is never summed as zero self-consumption.
 
                     **Completeness:**
-                    `supplyCount` is the number of supplies the member **currently** owns in the
-                    community, and `suppliesWithData` how many of them have data that hour. An
-                    hour with `suppliesWithData` below `supplyCount` is incomplete. The model records
-                    no date a supply joined its community, so the count is the same for every hour,
-                    and the hours before a supply started reporting show as incomplete. The aggregated
-                    energy metrics measure their `suppliesWithData` over the whole period, so the two
-                    are not comparable.
+                    `supplyCount` is the number of supplies the member owns in the community that
+                    were in their community that hour, and `suppliesWithData` how many of them have
+                    data that hour. An hour with `suppliesWithData` below `supplyCount` is
+                    incomplete. A supply counts only while it is in its community, which it leaves and
+                    rejoins at local midnight: in an hour after it left and before it rejoined it is
+                    neither counted nor with data, and its record of that hour is ignored; a supply
+                    that is not in its community during any hour of the period is left out of the
+                    series; the hours before a supply started reporting show as incomplete. The
+                    aggregated energy metrics measure their `suppliesWithData` over the whole period,
+                    so the two are not comparable.
 
                     **Gaps and measured zeros:**
                     The energy figures add up only the supplies with data that hour; an hour in which

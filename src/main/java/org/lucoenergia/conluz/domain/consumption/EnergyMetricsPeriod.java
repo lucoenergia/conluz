@@ -1,5 +1,8 @@
 package org.lucoenergia.conluz.domain.consumption;
 
+import org.lucoenergia.conluz.domain.admin.supply.status.ActiveInterval;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivity;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -169,5 +172,24 @@ public class EnergyMetricsPeriod {
         Instant start = bucketStart.isAfter(from) ? bucketStart : from;
         Instant end = bucketEnd.isBefore(toExclusive) ? bucketEnd : toExclusive;
         return ChronoUnit.HOURS.between(start, end);
+    }
+
+    /**
+     * The parts of this period during which a supply is in its community (ENM-010), in chronological order: one per
+     * active interval of {@code activity} inside the period, none when it has no active hour here. A part bound that
+     * is one of this period's own bounds is that very bound, offset included, so a supply active during the whole
+     * period has exactly this period as its only part; the other bounds are local midnights read in {@code zone}.
+     */
+    public List<EnergyMetricsPeriod> activeParts(SupplyActivity activity, ZoneId zone) {
+        Instant from = startDate.toInstant();
+        Instant toExclusive = endDate.toInstant();
+        List<EnergyMetricsPeriod> parts = new ArrayList<>();
+        for (ActiveInterval interval : activity.within(from, toExclusive).intervals()) {
+            parts.add(new EnergyMetricsPeriod(
+                    interval.from().equals(from) ? startDate : interval.from().atZone(zone).toOffsetDateTime(),
+                    interval.toExclusive().equals(toExclusive) ? endDate
+                            : interval.toExclusive().atZone(zone).toOffsetDateTime()));
+        }
+        return parts;
     }
 }
