@@ -1,6 +1,6 @@
 # ADR-0007 — Disable a supply as a dated exit from its community, and count it only in the periods it was active
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-30
 - **Deciders:** Víctor Cañizares (product owner, tech lead)
 - **Applies to:** `conluz` (supply domain, `enableSupply`/`disableSupply`, sharing-agreement coefficient dates, plants,

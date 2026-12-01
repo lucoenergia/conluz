@@ -1,6 +1,6 @@
 # ADR-0008 — Purge a deleted supply's time series after commit, and keep deletion for supplies never used
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-30
 - **Deciders:** Víctor Cañizares (product owner, tech lead)
 - **Applies to:** `conluz` (supply deletion, `deleteSupply`; InfluxDB time series) and `conluz-web` (deletion
