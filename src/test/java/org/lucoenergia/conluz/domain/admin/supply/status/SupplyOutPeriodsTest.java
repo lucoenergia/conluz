@@ -4,7 +4,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.shared.SupplyId;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -171,6 +173,21 @@ class SupplyOutPeriodsTest {
         SupplyStatusHistory legacy = new SupplyStatusHistory(SUPPLY, false, List.of());
 
         assertThrows(IllegalStateException.class, () -> legacy.withLastDateCorrected(date("2024-06-01")));
+    }
+
+    @Test
+    @DisplayName("SHA-021 a coefficient's instants are compared with the out days starting at midnight in the zone")
+    void aCoefficientsInstantsAreComparedAtMidnightInTheZone() {
+        ZoneId madrid = ZoneId.of("Europe/Madrid");
+        List<SupplyOutPeriod> periods = List.of(period("2025-02-01", "2025-04-01"), period("2026-07-01", null));
+        Instant exit = date("2026-07-01").atStartOfDay(madrid).toInstant();
+        Instant reEntry = date("2025-04-01").atStartOfDay(madrid).toInstant();
+
+        assertEquals(Optional.empty(), SupplyOutPeriods.firstOverlap(reEntry, exit, madrid, periods));
+        assertEquals(Optional.of(period("2026-07-01", null)),
+                SupplyOutPeriods.firstOverlap(reEntry, exit.plusSeconds(1), madrid, periods));
+        assertEquals(Optional.of(period("2025-02-01", "2025-04-01")),
+                SupplyOutPeriods.firstOverlap(reEntry.minusSeconds(1), null, madrid, periods));
     }
 
     @Test

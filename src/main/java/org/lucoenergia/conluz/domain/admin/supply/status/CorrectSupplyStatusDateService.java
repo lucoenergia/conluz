@@ -17,6 +17,9 @@ public interface CorrectSupplyStatusDateService {
      * @throws SupplyStatusDateInFutureException        if the date is after today in the community's time zone
      * @throws SupplyStatusDateBeforePreviousException  if the date is before the effective date of the change before
      *                                                  the last one
+     * @throws SupplyOutPeriodOverlapsPartitionCoefficientException if the corrected date would leave the supply out of
+     *                                                             its community during an activated partition
+     *                                                             coefficient above 0 of it (SUP-019)
      */
     Supply correct(SupplyId supplyId, LocalDate effectiveDate, UserId correctedBy);
 }

@@ -70,8 +70,13 @@ public class CorrectSupplyStatusDateController {
                     A supply with no recorded status change is answered 409 `SUPPLY_STATUS_CHANGE_NOT_FOUND`. The \
                     `effectiveDate` cannot be later than today in the community's time zone (400 \
                     `SUPPLY_STATUS_DATE_IN_FUTURE`), nor earlier than the effective date of the change before the \
-                    last one (409 `SUPPLY_STATUS_DATE_BEFORE_PREVIOUS`), which it may equal. When the request is \
-                    refused, nothing is changed.
+                    last one (409 `SUPPLY_STATUS_DATE_BEFORE_PREVIOUS`), which it may equal.
+                    A write that would leave the supply out of its community, as its status changes give its out \
+                    periods, during the period of an activated partition coefficient above 0 of it, in any plant and \
+                    agreement, is answered 409 `SUPPLY_OUT_PERIOD_OVERLAPS_PARTITION_COEFFICIENT`. Its params name the \
+                    earliest such coefficient: `sharingAgreementId`, `validFrom` and `validTo` (dates; `validTo` is \
+                    null when the coefficient is open). A coefficient of 0 never conflicts.
+                    When the request is refused, nothing is changed.
                     """,
             tags = ApiTag.SUPPLIES,
             operationId = "correctSupplyStatusDate",
@@ -85,7 +90,7 @@ public class CorrectSupplyStatusDateController {
             ),
             @ApiResponse(
                     responseCode = "409",
-                    description = "The supply has no status change to correct, or the effective date is earlier than the date of the change before the last one. Nothing is changed.",
+                    description = "The supply has no status change to correct, the effective date is earlier than the date of the change before the last one, or the corrected date would leave the supply out of its community during an activated partition coefficient above 0 of it. Nothing is changed.",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = RestError.class),
@@ -121,6 +126,28 @@ public class CorrectSupplyStatusDateController {
                                                            "message": "The date cannot be earlier than the date of the supply's previous status change.",
                                                            "code": "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
                                                            "params": {}
+                                                         }
+                                                       ]
+                                                    }
+                                                    """
+                                    ),
+                                    @ExampleObject(
+                                            name = "Out period overlapping a coefficient above 0",
+                                            value = """
+                                                    {
+                                                       "timestamp": "2026-12-01T10:10:25.534035352+01:00",
+                                                       "status": 409,
+                                                       "message": "The supply has a sharing coefficient above 0 in an agreement in force during that period. Take it out of the sharing with a new agreement first, or choose a date after the end of that coefficient.",
+                                                       "traceId": "6e602860-80f7-4802-b20f-8b53fb011013",
+                                                       "errors": [
+                                                         {
+                                                           "message": "The supply has a sharing coefficient above 0 in an agreement in force during that period. Take it out of the sharing with a new agreement first, or choose a date after the end of that coefficient.",
+                                                           "code": "SUPPLY_OUT_PERIOD_OVERLAPS_PARTITION_COEFFICIENT",
+                                                           "params": {
+                                                             "sharingAgreementId": "0b7c2a8e-4c1d-4f6a-9d3e-5a1b2c3d4e5f",
+                                                             "validFrom": "2025-01-01",
+                                                             "validTo": null
+                                                           }
                                                          }
                                                        ]
                                                     }

@@ -8,6 +8,7 @@ import org.lucoenergia.conluz.domain.admin.supply.create.CreateSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.supply.status.CreateSupplyStatusChangeRepository;
 import org.lucoenergia.conluz.domain.admin.supply.status.GetSupplyStatusChangeRepository;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusChange;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusHistory;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.UserMother;
 import org.lucoenergia.conluz.domain.admin.user.create.CreateUserRepository;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -78,6 +80,48 @@ class GetSupplyStatusChangeRepositoryDatabaseTest extends BaseIntegrationTest {
         record(createSupply(user), user, false, LocalDate.of(2025, 7, 1));
 
         assertThat(repository.findLatest(SupplyId.of(supply.getId()), 1)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("SUP-019 the histories of several supplies are read together: each with its status and its changes in "
+            + "date order, then in the order they were recorded, with their author and timestamp")
+    void theHistoriesOfSeveralSuppliesAreReadTogether() {
+        User user = createUserRepository.create(UserMother.randomUser());
+        Supply changed = createSupply(user, true);
+        UUID first = record(changed, user, false, LocalDate.of(2025, 9, 1));
+        UUID second = record(changed, user, true, LocalDate.of(2025, 9, 1));
+        UUID earliest = record(changed, user, false, LocalDate.of(2025, 7, 1));
+        Supply legacyDisabled = createSupply(user, false);
+        Supply neverChanged = createSupply(user, true);
+        SupplyId unknown = SupplyId.of(UUID.randomUUID());
+
+        Map<SupplyId, SupplyStatusHistory> histories = repository.findHistories(List.of(SupplyId.of(changed.getId()),
+                SupplyId.of(legacyDisabled.getId()), SupplyId.of(neverChanged.getId()), unknown));
+
+        assertThat(histories).containsOnlyKeys(SupplyId.of(changed.getId()), SupplyId.of(legacyDisabled.getId()),
+                SupplyId.of(neverChanged.getId()));
+        SupplyStatusHistory history = histories.get(SupplyId.of(changed.getId()));
+        assertThat(history.enabled()).isTrue();
+        assertThat(history.changes()).extracting(SupplyStatusChange::getId).containsExactly(earliest, first, second);
+        assertThat(history.changes().get(0).isEnabled()).isFalse();
+        assertThat(history.changes().get(0).getEffectiveDate()).isEqualTo(LocalDate.of(2025, 7, 1));
+        assertThat(history.changes().get(0).getChangedBy()).contains(UserId.of(user.getId()));
+        assertThat(history.changes().get(0).getChangedAt()).isEqualTo(SAME_INSTANT);
+        assertThat(histories.get(SupplyId.of(legacyDisabled.getId())).enabled()).isFalse();
+        assertThat(histories.get(SupplyId.of(legacyDisabled.getId())).changes()).isEmpty();
+        assertThat(histories.get(SupplyId.of(neverChanged.getId())).enabled()).isTrue();
+        assertThat(histories.get(SupplyId.of(neverChanged.getId())).changes()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("SUP-019 no supply asked, no history read")
+    void noSupplyAskedNoHistoryRead() {
+        assertThat(repository.findHistories(List.of())).isEmpty();
+    }
+
+    private Supply createSupply(User owner, boolean enabled) {
+        return createSupplyRepository.create(SupplyMother.random(owner).withEnabled(enabled).build(),
+                UserId.of(owner.getId()), DEFAULT_COMMUNITY_ID);
     }
 
     private Supply createSupply(User owner) {

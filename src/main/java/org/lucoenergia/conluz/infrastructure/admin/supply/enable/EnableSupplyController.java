@@ -61,8 +61,9 @@ public class EnableSupplyController {
             description = """
                     Records that the supply rejoined its community from `effectiveDate`, its first day back, and \
                     enables it. A supply disabled before status changes were dated, which has no recorded change, \
-                    may be enabled with any date allowed below, so that it can then be disabled with its real exit \
-                    date. \
+                    is out of its community for its whole history until it is enabled: it may be enabled with any \
+                    date allowed below that is on or before the start of its first activated partition coefficient \
+                    above 0, so that it can then be disabled with its real exit date. \
                     Every status change is recorded with the new status, the effective date, who made it and when.
 
                     **Required: Community Admin of the supply's community.** The supply's owner is answered 403. \
@@ -72,7 +73,13 @@ public class EnableSupplyController {
                     `effectiveDate` cannot be later than today in the community's time zone (400 `SUPPLY_STATUS_DATE_IN_FUTURE`), nor earlier than the effective \
                     date of the supply's last status change (409 `SUPPLY_STATUS_DATE_BEFORE_PREVIOUS`). It may be \
                     equal to it: a mistaken disable is undone with the same date, and leaves no day in \
-                    between. When the request is refused, nothing is changed.
+                    between.
+                    A write that would leave the supply out of its community, as its status changes give its out \
+                    periods, during the period of an activated partition coefficient above 0 of it, in any plant and \
+                    agreement, is answered 409 `SUPPLY_OUT_PERIOD_OVERLAPS_PARTITION_COEFFICIENT`. Its params name the \
+                    earliest such coefficient: `sharingAgreementId`, `validFrom` and `validTo` (dates; `validTo` is \
+                    null when the coefficient is open). A coefficient of 0 never conflicts.
+                    When the request is refused, nothing is changed.
                     """,
             tags = ApiTag.SUPPLIES,
             operationId = "enableSupply",
@@ -86,7 +93,7 @@ public class EnableSupplyController {
             ),
             @ApiResponse(
                     responseCode = "409",
-                    description = "The supply is already enabled, or the effective date is earlier than the date of the supply's last status change. Nothing is changed.",
+                    description = "The supply is already enabled, the effective date is earlier than the date of the supply's last status change, or the supply would be out of its community during an activated partition coefficient above 0 of it. Nothing is changed.",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = RestError.class),
@@ -122,6 +129,28 @@ public class EnableSupplyController {
                                                            "message": "The date cannot be earlier than the date of the supply's previous status change.",
                                                            "code": "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
                                                            "params": {}
+                                                         }
+                                                       ]
+                                                    }
+                                                    """
+                                    ),
+                                    @ExampleObject(
+                                            name = "Out period overlapping a coefficient above 0",
+                                            value = """
+                                                    {
+                                                       "timestamp": "2026-12-01T10:10:25.534035352+01:00",
+                                                       "status": 409,
+                                                       "message": "The supply has a sharing coefficient above 0 in an agreement in force during that period. Take it out of the sharing with a new agreement first, or choose a date after the end of that coefficient.",
+                                                       "traceId": "6e602860-80f7-4802-b20f-8b53fb011013",
+                                                       "errors": [
+                                                         {
+                                                           "message": "The supply has a sharing coefficient above 0 in an agreement in force during that period. Take it out of the sharing with a new agreement first, or choose a date after the end of that coefficient.",
+                                                           "code": "SUPPLY_OUT_PERIOD_OVERLAPS_PARTITION_COEFFICIENT",
+                                                           "params": {
+                                                             "sharingAgreementId": "0b7c2a8e-4c1d-4f6a-9d3e-5a1b2c3d4e5f",
+                                                             "validFrom": "2025-01-01",
+                                                             "validTo": null
+                                                           }
                                                          }
                                                        ]
                                                     }

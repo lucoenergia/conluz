@@ -1,6 +1,8 @@
 package org.lucoenergia.conluz.domain.admin.supply.status;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -59,6 +61,20 @@ public final class SupplyOutPeriods {
     public static Optional<SupplyOutPeriod> firstOverlap(LocalDate validFrom, LocalDate validTo,
                                                          List<SupplyOutPeriod> outPeriods) {
         return outPeriods.stream().filter(period -> period.overlaps(validFrom, validTo)).findFirst();
+    }
+
+    /**
+     * The first out period that the half-open period of instants {@code [validFrom, validTo)} overlaps, such as a
+     * coefficient's, with each day of the out periods starting at midnight in {@code zone}.
+     *
+     * @param validFrom  the first instant of the period
+     * @param validTo    the first instant after the period, or {@code null} when it is open
+     * @param zone       the zone the out periods' days are in
+     * @param outPeriods the out periods, in date order
+     */
+    public static Optional<SupplyOutPeriod> firstOverlap(Instant validFrom, Instant validTo, ZoneId zone,
+                                                         List<SupplyOutPeriod> outPeriods) {
+        return outPeriods.stream().filter(period -> period.overlaps(validFrom, validTo, zone)).findFirst();
     }
 
     private static void add(List<SupplyOutPeriod> periods, LocalDate from, LocalDate to) {

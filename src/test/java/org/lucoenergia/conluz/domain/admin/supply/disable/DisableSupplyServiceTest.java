@@ -12,12 +12,17 @@ import org.lucoenergia.conluz.domain.admin.supply.disable.DisableSupplyRepositor
 import org.lucoenergia.conluz.domain.admin.supply.enable.EnableSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.supply.lock.LockSupplyRepository;
+import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.GetSupplyPartitionCoefficientRepository;
+import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.SupplyPartitionCoefficient;
 import org.lucoenergia.conluz.domain.admin.supply.status.CreateSupplyStatusChangeRepository;
 import org.lucoenergia.conluz.domain.admin.supply.status.GetSupplyStatusChangeRepository;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyAlreadyDisabledException;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyOutPeriodOverlapsPartitionCoefficientException;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusChange;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusDateBeforePreviousException;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusDateInFutureException;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusHistory;
+import org.lucoenergia.conluz.domain.production.plant.get.GetPlantRepository;
 import org.lucoenergia.conluz.domain.shared.SupplyId;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.time.ZoneResolver;
@@ -30,13 +35,16 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -72,6 +80,10 @@ class DisableSupplyServiceTest {
     @Mock
     private EnableSupplyRepository enableSupplyRepository;
     @Mock
+    private GetPlantRepository getPlantRepository;
+    @Mock
+    private GetSupplyPartitionCoefficientRepository getCoefficientRepository;
+    @Mock
     private ZoneResolver zoneResolver;
 
     private UUID communityId;
@@ -88,6 +100,9 @@ class DisableSupplyServiceTest {
         supplyId = SupplyId.of(supply.getId());
         when(zoneResolver.resolveZoneIdForCommunity(communityId)).thenReturn(MADRID);
         when(lockSupplyRepository.lock(supplyId)).thenReturn(true);
+        when(zoneResolver.resolveApplicationZoneId()).thenReturn(MADRID);
+        when(getStatusChangeRepository.findHistories(Set.of(supplyId)))
+                .thenAnswer(invocation -> Map.of(supplyId, new SupplyStatusHistory(supplyId, true, List.of())));
         when(getSupplyRepository.findById(supplyId)).thenReturn(Optional.of(supply));
         when(getStatusChangeRepository.findLatest(any(), anyInt())).thenReturn(List.of());
     }
@@ -200,6 +215,66 @@ class DisableSupplyServiceTest {
                 .build()));
     }
 
+    @Test
+    @DisplayName("SUP-020 a supply a plant is attached to is not disabled, and nothing is written")
+    void aSupplyAPlantIsAttachedToIsNotDisabled() {
+        when(getPlantRepository.existsBySupply(supplyId)).thenReturn(true);
+
+        assertThrows(SupplyWithPlantCannotBeDisabledException.class,
+                () -> service(NOW).disable(supplyId, TODAY, ADMIN));
+
+        assertNothingWritten();
+    }
+
+    @Test
+    @DisplayName("SUP-019 SUP-021 the supply's coefficients are read after its lock, and one above 0 that the exit "
+            + "overlaps refuses the disable, with nothing written")
+    void anOverlappedCoefficientRefusesTheDisable() {
+        UUID agreementId = UUID.randomUUID();
+        when(getCoefficientRepository.findAllBySupplyIdOrderByValidFromAsc(supplyId.getId())).thenReturn(List.of(
+                coefficient(agreementId, new BigDecimal("0.25"), LocalDate.of(2026, 1, 1), null)));
+
+        SupplyOutPeriodOverlapsPartitionCoefficientException refusal = assertThrows(
+                SupplyOutPeriodOverlapsPartitionCoefficientException.class,
+                () -> service(NOW).disable(supplyId, TODAY, ADMIN));
+
+        assertThat(refusal.getSharingAgreementId()).isEqualTo(agreementId);
+        assertThat(refusal.getValidFrom()).isEqualTo(LocalDate.of(2026, 1, 1));
+        assertThat(refusal.getValidTo()).isNull();
+        InOrder order = inOrder(lockSupplyRepository, getPlantRepository, getStatusChangeRepository,
+                getCoefficientRepository);
+        order.verify(lockSupplyRepository).lock(supplyId);
+        order.verify(getPlantRepository).existsBySupply(supplyId);
+        order.verify(getStatusChangeRepository).findHistories(Set.of(supplyId));
+        order.verify(getCoefficientRepository).findAllBySupplyIdOrderByValidFromAsc(supplyId.getId());
+        assertNothingWritten();
+    }
+
+    @Test
+    @DisplayName("SUP-019 pending coefficients and coefficients of 0 never refuse a disable")
+    void pendingAndZeroCoefficientsNeverRefuse() {
+        when(getCoefficientRepository.findAllBySupplyIdOrderByValidFromAsc(supplyId.getId())).thenReturn(List.of(
+                coefficient(UUID.randomUUID(), BigDecimal.ZERO, LocalDate.of(2026, 1, 1), null),
+                coefficient(UUID.randomUUID(), new BigDecimal("0.25"), null, null)));
+
+        service(NOW).disable(supplyId, TODAY, ADMIN);
+
+        verify(disableSupplyRepository).disable(supplyId);
+    }
+
+    private SupplyPartitionCoefficient coefficient(UUID agreementId, BigDecimal value, LocalDate validFrom,
+                                                   LocalDate validTo) {
+        return new SupplyPartitionCoefficient.Builder()
+                .withId(UUID.randomUUID())
+                .withSupplyId(supplyId.getId())
+                .withPlantId(UUID.randomUUID())
+                .withSharingAgreementId(agreementId)
+                .withCoefficient(value)
+                .withValidFrom(validFrom == null ? null : validFrom.atStartOfDay(MADRID).toInstant())
+                .withValidTo(validTo == null ? null : validTo.atStartOfDay(MADRID).toInstant())
+                .build();
+    }
+
     private void assertNothingWritten() {
         verify(disableSupplyRepository, never()).disable(any());
         verify(enableSupplyRepository, never()).enable(any());
@@ -209,6 +284,7 @@ class DisableSupplyServiceTest {
     private DisableSupplyService service(Instant now) {
         return new DisableSupplyServiceImpl(new SupplyStatusChanges(lockSupplyRepository, getSupplyRepository,
                 getStatusChangeRepository, createStatusChangeRepository, disableSupplyRepository,
-                enableSupplyRepository, zoneResolver, Clock.fixed(now, ZoneOffset.UTC)));
+                enableSupplyRepository, getPlantRepository, getCoefficientRepository, zoneResolver,
+                Clock.fixed(now, ZoneOffset.UTC)));
     }
 }

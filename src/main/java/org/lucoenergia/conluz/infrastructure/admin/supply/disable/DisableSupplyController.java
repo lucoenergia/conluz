@@ -71,7 +71,14 @@ public class DisableSupplyController {
                     `effectiveDate` cannot be later than today in the community's time zone (400 `SUPPLY_STATUS_DATE_IN_FUTURE`), nor earlier than the effective \
                     date of the supply's last status change (409 `SUPPLY_STATUS_DATE_BEFORE_PREVIOUS`). It may be \
                     equal to it: a mistaken enable is undone with the same date, and leaves no day in \
-                    between. When the request is refused, nothing is changed.
+                    between. A supply that a plant is attached to is answered 409 `SUPPLY_HAS_PLANTS`: the plant is \
+                    moved to another supply or deleted first.
+                    A write that would leave the supply out of its community, as its status changes give its out \
+                    periods, during the period of an activated partition coefficient above 0 of it, in any plant and \
+                    agreement, is answered 409 `SUPPLY_OUT_PERIOD_OVERLAPS_PARTITION_COEFFICIENT`. Its params name the \
+                    earliest such coefficient: `sharingAgreementId`, `validFrom` and `validTo` (dates; `validTo` is \
+                    null when the coefficient is open). A coefficient of 0 never conflicts.
+                    When the request is refused, nothing is changed.
                     """,
             tags = ApiTag.SUPPLIES,
             operationId = "disableSupply",
@@ -85,7 +92,7 @@ public class DisableSupplyController {
             ),
             @ApiResponse(
                     responseCode = "409",
-                    description = "The supply is already disabled, or the effective date is earlier than the date of the supply's last status change. Nothing is changed.",
+                    description = "The supply is already disabled, the effective date is earlier than the date of the supply's last status change, a plant is attached to the supply, or the supply would be out of its community during an activated partition coefficient above 0 of it. Nothing is changed.",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = RestError.class),
@@ -121,6 +128,48 @@ public class DisableSupplyController {
                                                            "message": "The date cannot be earlier than the date of the supply's previous status change.",
                                                            "code": "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
                                                            "params": {}
+                                                         }
+                                                       ]
+                                                    }
+                                                    """
+                                    ),
+                                    @ExampleObject(
+                                            name = "Plant attached",
+                                            value = """
+                                                    {
+                                                       "timestamp": "2026-12-01T10:10:25.534035352+01:00",
+                                                       "status": 409,
+                                                       "message": "The supply is the supply of a plant, so it cannot be disabled. Move the plant to another supply or delete it first.",
+                                                       "traceId": "6e602860-80f7-4802-b20f-8b53fb011013",
+                                                       "errors": [
+                                                         {
+                                                           "message": "The supply is the supply of a plant, so it cannot be disabled. Move the plant to another supply or delete it first.",
+                                                           "code": "SUPPLY_HAS_PLANTS",
+                                                           "params": {
+                                                             "supplyId": "4f1d2c3b-5a6e-4b7c-8d9e-0f1a2b3c4d5e"
+                                                           }
+                                                         }
+                                                       ]
+                                                    }
+                                                    """
+                                    ),
+                                    @ExampleObject(
+                                            name = "Out period overlapping a coefficient above 0",
+                                            value = """
+                                                    {
+                                                       "timestamp": "2026-12-01T10:10:25.534035352+01:00",
+                                                       "status": 409,
+                                                       "message": "The supply has a sharing coefficient above 0 in an agreement in force during that period. Take it out of the sharing with a new agreement first, or choose a date after the end of that coefficient.",
+                                                       "traceId": "6e602860-80f7-4802-b20f-8b53fb011013",
+                                                       "errors": [
+                                                         {
+                                                           "message": "The supply has a sharing coefficient above 0 in an agreement in force during that period. Take it out of the sharing with a new agreement first, or choose a date after the end of that coefficient.",
+                                                           "code": "SUPPLY_OUT_PERIOD_OVERLAPS_PARTITION_COEFFICIENT",
+                                                           "params": {
+                                                             "sharingAgreementId": "0b7c2a8e-4c1d-4f6a-9d3e-5a1b2c3d4e5f",
+                                                             "validFrom": "2025-01-01",
+                                                             "validTo": null
+                                                           }
                                                          }
                                                        ]
                                                     }

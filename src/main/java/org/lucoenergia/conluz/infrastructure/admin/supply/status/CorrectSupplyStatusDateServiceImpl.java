@@ -49,6 +49,8 @@ public class CorrectSupplyStatusDateServiceImpl implements CorrectSupplyStatusDa
 
         SupplyStatusChange last = latest.get(0);
         if (!effectiveDate.equals(last.getEffectiveDate())) {
+            statusChanges.requireNoCoefficientOverlap(
+                    statusChanges.history(supplyId).withLastDateCorrected(effectiveDate));
             correctStatusChangeRepository.correct(last, effectiveDate, correctedBy, clock.instant());
         }
         return supply;

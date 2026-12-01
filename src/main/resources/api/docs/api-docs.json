@@ -1920,6 +1920,7 @@
               "SUPPLY_STATUS_DATE_IN_FUTURE",
               "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
               "SUPPLY_STATUS_CHANGE_NOT_FOUND",
+              "SUPPLY_OUT_PERIOD_OVERLAPS_PARTITION_COEFFICIENT",
               "SHARING_AGREEMENT_NOT_FOUND",
               "SHARING_AGREEMENT_NOT_DRAFT",
               "SHARING_AGREEMENT_HAS_NO_COEFFICIENTS",
@@ -2182,6 +2183,7 @@
               "SUPPLY_STATUS_DATE_IN_FUTURE",
               "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
               "SUPPLY_STATUS_CHANGE_NOT_FOUND",
+              "SUPPLY_OUT_PERIOD_OVERLAPS_PARTITION_COEFFICIENT",
               "SHARING_AGREEMENT_NOT_FOUND",
               "SHARING_AGREEMENT_NOT_DRAFT",
               "SHARING_AGREEMENT_HAS_NO_COEFFICIENTS",
@@ -5245,6 +5247,7 @@
               "SUPPLY_STATUS_DATE_IN_FUTURE",
               "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
               "SUPPLY_STATUS_CHANGE_NOT_FOUND",
+              "SUPPLY_OUT_PERIOD_OVERLAPS_PARTITION_COEFFICIENT",
               "SHARING_AGREEMENT_NOT_FOUND",
               "SHARING_AGREEMENT_NOT_DRAFT",
               "SHARING_AGREEMENT_HAS_NO_COEFFICIENTS",
@@ -5453,6 +5456,7 @@
               "SUPPLY_STATUS_DATE_IN_FUTURE",
               "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
               "SUPPLY_STATUS_CHANGE_NOT_FOUND",
+              "SUPPLY_OUT_PERIOD_OVERLAPS_PARTITION_COEFFICIENT",
               "SHARING_AGREEMENT_NOT_FOUND",
               "SHARING_AGREEMENT_NOT_DRAFT",
               "SHARING_AGREEMENT_HAS_NO_COEFFICIENTS",
@@ -24160,7 +24164,7 @@
     },
     "/api/v1/supplies/{supplyId}" : {
       "delete" : {
-        "description" : "Deletes the supply with its contract, distributor and Shelly details.\n**Required: Community Admin of the supply's community.** A platform admin who does not administer it is answered 404, as for any other access to a supply.\n\nA supply that a plant is attached to, or for which a sharing agreement holds partition coefficients, is not deleted: the request is answered 409 with `SUPPLY_HAS_PLANTS` or `SUPPLY_HAS_PARTITION_COEFFICIENTS`, and nothing is deleted. To stop using such a supply, disable it instead (`POST /api/v1/supplies/{supplyId}/disable`).\n\nThe supply's consumption and production series are not deleted.\n",
+        "description" : "Deletes the supply with its contract, distributor and Shelly details.\n**Required: Community Admin of the supply's community.** A platform admin who does not administer it is answered 404, as for any other access to a supply.\n\nA supply that a plant is attached to, or for which a sharing agreement holds partition coefficients, is not deleted: the request is answered 409 with `SUPPLY_HAS_PLANTS` or `SUPPLY_HAS_PARTITION_COEFFICIENTS`, and nothing is deleted. To stop using a supply that a plant is attached to, move the plant to another supply or delete it first; to stop using one with partition coefficients, disable it instead (`POST /api/v1/supplies/{supplyId}/disable`).\n\nThe supply's consumption and production series are not deleted.\n",
         "operationId" : "deleteSupply",
         "parameters" : [
           {
@@ -24281,13 +24285,13 @@
                       "errors" : [
                         {
                           "code" : "SUPPLY_HAS_PLANTS",
-                          "message" : "A plant is attached to the supply with ID '3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b', so it cannot be deleted. To stop using it, disable the supply instead.",
+                          "message" : "A plant is attached to the supply with ID '3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b', so it cannot be deleted. Move the plant to another supply or delete it first.",
                           "params" : {
                             "supplyId" : "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b"
                           }
                         }
                       ],
-                      "message" : "A plant is attached to the supply with ID '3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b', so it cannot be deleted. To stop using it, disable the supply instead.",
+                      "message" : "A plant is attached to the supply with ID '3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b', so it cannot be deleted. Move the plant to another supply or delete it first.",
                       "status" : 409,
                       "timestamp" : "2026-10-17T10:10:25.534035352+02:00",
                       "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
@@ -25672,7 +25676,7 @@
     },
     "/api/v1/supplies/{supplyId}/disable" : {
       "post" : {
-        "description" : "Records that the supply left its community from `effectiveDate`, its first day out, and disables it. Up to the day before, the supply's history is still its owner's. Disabling does not delete the supply or its data, and does not change its owner's membership. Every status change is recorded with the new status, the effective date, who made it and when.\n\n**Required: Community Admin of the supply's community.** The supply's owner is answered 403. Anyone who cannot see the supply, a platform admin included, is answered 404.\n\nDisabling a supply that is already disabled is answered 409 `SUPPLY_ALREADY_DISABLED`. The `effectiveDate` cannot be later than today in the community's time zone (400 `SUPPLY_STATUS_DATE_IN_FUTURE`), nor earlier than the effective date of the supply's last status change (409 `SUPPLY_STATUS_DATE_BEFORE_PREVIOUS`). It may be equal to it: a mistaken enable is undone with the same date, and leaves no day in between. When the request is refused, nothing is changed.\n",
+        "description" : "Records that the supply left its community from `effectiveDate`, its first day out, and disables it. Up to the day before, the supply's history is still its owner's. Disabling does not delete the supply or its data, and does not change its owner's membership. Every status change is recorded with the new status, the effective date, who made it and when.\n\n**Required: Community Admin of the supply's community.** The supply's owner is answered 403. Anyone who cannot see the supply, a platform admin included, is answered 404.\n\nDisabling a supply that is already disabled is answered 409 `SUPPLY_ALREADY_DISABLED`. The `effectiveDate` cannot be later than today in the community's time zone (400 `SUPPLY_STATUS_DATE_IN_FUTURE`), nor earlier than the effective date of the supply's last status change (409 `SUPPLY_STATUS_DATE_BEFORE_PREVIOUS`). It may be equal to it: a mistaken enable is undone with the same date, and leaves no day in between. A supply that a plant is attached to is answered 409 `SUPPLY_HAS_PLANTS`: the plant is moved to another supply or deleted first.\nA write that would leave the supply out of its community, as its status changes give its out periods, during the period of an activated partition coefficient above 0 of it, in any plant and agreement, is answered 409 `SUPPLY_OUT_PERIOD_OVERLAPS_PARTITION_COEFFICIENT`. Its params name the earliest such coefficient: `sharingAgreementId`, `validFrom` and `validTo` (dates; `validTo` is null when the coefficient is open). A coefficient of 0 never conflicts.\nWhen the request is refused, nothing is changed.\n",
         "operationId" : "disableSupply",
         "parameters" : [
           {
@@ -25817,6 +25821,44 @@
                       "timestamp" : "2026-12-01T10:10:25.534035352+01:00",
                       "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
                     }
+                  },
+                  "Out period overlapping a coefficient above 0" : {
+                    "description" : "Out period overlapping a coefficient above 0",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "SUPPLY_OUT_PERIOD_OVERLAPS_PARTITION_COEFFICIENT",
+                          "message" : "The supply has a sharing coefficient above 0 in an agreement in force during that period. Take it out of the sharing with a new agreement first, or choose a date after the end of that coefficient.",
+                          "params" : {
+                            "sharingAgreementId" : "0b7c2a8e-4c1d-4f6a-9d3e-5a1b2c3d4e5f",
+                            "validFrom" : "2025-01-01",
+                            "validTo" : null
+                          }
+                        }
+                      ],
+                      "message" : "The supply has a sharing coefficient above 0 in an agreement in force during that period. Take it out of the sharing with a new agreement first, or choose a date after the end of that coefficient.",
+                      "status" : 409,
+                      "timestamp" : "2026-12-01T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  },
+                  "Plant attached" : {
+                    "description" : "Plant attached",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "SUPPLY_HAS_PLANTS",
+                          "message" : "The supply is the supply of a plant, so it cannot be disabled. Move the plant to another supply or delete it first.",
+                          "params" : {
+                            "supplyId" : "4f1d2c3b-5a6e-4b7c-8d9e-0f1a2b3c4d5e"
+                          }
+                        }
+                      ],
+                      "message" : "The supply is the supply of a plant, so it cannot be disabled. Move the plant to another supply or delete it first.",
+                      "status" : 409,
+                      "timestamp" : "2026-12-01T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
                   }
                 },
                 "schema" : {
@@ -25824,7 +25866,7 @@
                 }
               }
             },
-            "description" : "The supply is already disabled, or the effective date is earlier than the date of the supply's last status change. Nothing is changed."
+            "description" : "The supply is already disabled, the effective date is earlier than the date of the supply's last status change, a plant is attached to the supply, or the supply would be out of its community during an activated partition coefficient above 0 of it. Nothing is changed."
           },
           "500" : {
             "content" : {
@@ -25853,7 +25895,7 @@
     },
     "/api/v1/supplies/{supplyId}/enable" : {
       "post" : {
-        "description" : "Records that the supply rejoined its community from `effectiveDate`, its first day back, and enables it. A supply disabled before status changes were dated, which has no recorded change, may be enabled with any date allowed below, so that it can then be disabled with its real exit date. Every status change is recorded with the new status, the effective date, who made it and when.\n\n**Required: Community Admin of the supply's community.** The supply's owner is answered 403. Anyone who cannot see the supply, a platform admin included, is answered 404.\n\nEnabling a supply that is already enabled is answered 409 `SUPPLY_ALREADY_ENABLED`. The `effectiveDate` cannot be later than today in the community's time zone (400 `SUPPLY_STATUS_DATE_IN_FUTURE`), nor earlier than the effective date of the supply's last status change (409 `SUPPLY_STATUS_DATE_BEFORE_PREVIOUS`). It may be equal to it: a mistaken disable is undone with the same date, and leaves no day in between. When the request is refused, nothing is changed.\n",
+        "description" : "Records that the supply rejoined its community from `effectiveDate`, its first day back, and enables it. A supply disabled before status changes were dated, which has no recorded change, is out of its community for its whole history until it is enabled: it may be enabled with any date allowed below that is on or before the start of its first activated partition coefficient above 0, so that it can then be disabled with its real exit date. Every status change is recorded with the new status, the effective date, who made it and when.\n\n**Required: Community Admin of the supply's community.** The supply's owner is answered 403. Anyone who cannot see the supply, a platform admin included, is answered 404.\n\nEnabling a supply that is already enabled is answered 409 `SUPPLY_ALREADY_ENABLED`. The `effectiveDate` cannot be later than today in the community's time zone (400 `SUPPLY_STATUS_DATE_IN_FUTURE`), nor earlier than the effective date of the supply's last status change (409 `SUPPLY_STATUS_DATE_BEFORE_PREVIOUS`). It may be equal to it: a mistaken disable is undone with the same date, and leaves no day in between.\nA write that would leave the supply out of its community, as its status changes give its out periods, during the period of an activated partition coefficient above 0 of it, in any plant and agreement, is answered 409 `SUPPLY_OUT_PERIOD_OVERLAPS_PARTITION_COEFFICIENT`. Its params name the earliest such coefficient: `sharingAgreementId`, `validFrom` and `validTo` (dates; `validTo` is null when the coefficient is open). A coefficient of 0 never conflicts.\nWhen the request is refused, nothing is changed.\n",
         "operationId" : "enableSupply",
         "parameters" : [
           {
@@ -25998,6 +26040,26 @@
                       "timestamp" : "2026-12-01T10:10:25.534035352+01:00",
                       "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
                     }
+                  },
+                  "Out period overlapping a coefficient above 0" : {
+                    "description" : "Out period overlapping a coefficient above 0",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "SUPPLY_OUT_PERIOD_OVERLAPS_PARTITION_COEFFICIENT",
+                          "message" : "The supply has a sharing coefficient above 0 in an agreement in force during that period. Take it out of the sharing with a new agreement first, or choose a date after the end of that coefficient.",
+                          "params" : {
+                            "sharingAgreementId" : "0b7c2a8e-4c1d-4f6a-9d3e-5a1b2c3d4e5f",
+                            "validFrom" : "2025-01-01",
+                            "validTo" : null
+                          }
+                        }
+                      ],
+                      "message" : "The supply has a sharing coefficient above 0 in an agreement in force during that period. Take it out of the sharing with a new agreement first, or choose a date after the end of that coefficient.",
+                      "status" : 409,
+                      "timestamp" : "2026-12-01T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
                   }
                 },
                 "schema" : {
@@ -26005,7 +26067,7 @@
                 }
               }
             },
-            "description" : "The supply is already enabled, or the effective date is earlier than the date of the supply's last status change. Nothing is changed."
+            "description" : "The supply is already enabled, the effective date is earlier than the date of the supply's last status change, or the supply would be out of its community during an activated partition coefficient above 0 of it. Nothing is changed."
           },
           "500" : {
             "content" : {
@@ -27332,7 +27394,7 @@
     },
     "/api/v1/supplies/{supplyId}/status-date/correct" : {
       "post" : {
-        "description" : "Changes the effective date of the supply's last status change, the date it left its community or rejoined it, for example when it was recorded with the wrong day. Only the last change can be corrected; earlier changes are never changed. Every correction is recorded with the previous date, the new one, who made it and when, and the change keeps its original author. A date equal to the change's current one changes nothing, and is not recorded.\n\n**Required: Community Admin of the supply's community.** The supply's owner is answered 403. Anyone who cannot see the supply, a platform admin included, is answered 404.\n\nA supply with no recorded status change is answered 409 `SUPPLY_STATUS_CHANGE_NOT_FOUND`. The `effectiveDate` cannot be later than today in the community's time zone (400 `SUPPLY_STATUS_DATE_IN_FUTURE`), nor earlier than the effective date of the change before the last one (409 `SUPPLY_STATUS_DATE_BEFORE_PREVIOUS`), which it may equal. When the request is refused, nothing is changed.\n",
+        "description" : "Changes the effective date of the supply's last status change, the date it left its community or rejoined it, for example when it was recorded with the wrong day. Only the last change can be corrected; earlier changes are never changed. Every correction is recorded with the previous date, the new one, who made it and when, and the change keeps its original author. A date equal to the change's current one changes nothing, and is not recorded.\n\n**Required: Community Admin of the supply's community.** The supply's owner is answered 403. Anyone who cannot see the supply, a platform admin included, is answered 404.\n\nA supply with no recorded status change is answered 409 `SUPPLY_STATUS_CHANGE_NOT_FOUND`. The `effectiveDate` cannot be later than today in the community's time zone (400 `SUPPLY_STATUS_DATE_IN_FUTURE`), nor earlier than the effective date of the change before the last one (409 `SUPPLY_STATUS_DATE_BEFORE_PREVIOUS`), which it may equal.\nA write that would leave the supply out of its community, as its status changes give its out periods, during the period of an activated partition coefficient above 0 of it, in any plant and agreement, is answered 409 `SUPPLY_OUT_PERIOD_OVERLAPS_PARTITION_COEFFICIENT`. Its params name the earliest such coefficient: `sharingAgreementId`, `validFrom` and `validTo` (dates; `validTo` is null when the coefficient is open). A coefficient of 0 never conflicts.\nWhen the request is refused, nothing is changed.\n",
         "operationId" : "correctSupplyStatusDate",
         "parameters" : [
           {
@@ -27477,6 +27539,26 @@
                       "timestamp" : "2026-12-01T10:10:25.534035352+01:00",
                       "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
                     }
+                  },
+                  "Out period overlapping a coefficient above 0" : {
+                    "description" : "Out period overlapping a coefficient above 0",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "SUPPLY_OUT_PERIOD_OVERLAPS_PARTITION_COEFFICIENT",
+                          "message" : "The supply has a sharing coefficient above 0 in an agreement in force during that period. Take it out of the sharing with a new agreement first, or choose a date after the end of that coefficient.",
+                          "params" : {
+                            "sharingAgreementId" : "0b7c2a8e-4c1d-4f6a-9d3e-5a1b2c3d4e5f",
+                            "validFrom" : "2025-01-01",
+                            "validTo" : null
+                          }
+                        }
+                      ],
+                      "message" : "The supply has a sharing coefficient above 0 in an agreement in force during that period. Take it out of the sharing with a new agreement first, or choose a date after the end of that coefficient.",
+                      "status" : 409,
+                      "timestamp" : "2026-12-01T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
                   }
                 },
                 "schema" : {
@@ -27484,7 +27566,7 @@
                 }
               }
             },
-            "description" : "The supply has no status change to correct, or the effective date is earlier than the date of the change before the last one. Nothing is changed."
+            "description" : "The supply has no status change to correct, the effective date is earlier than the date of the change before the last one, or the corrected date would leave the supply out of its community during an activated partition coefficient above 0 of it. Nothing is changed."
           },
           "500" : {
             "content" : {
