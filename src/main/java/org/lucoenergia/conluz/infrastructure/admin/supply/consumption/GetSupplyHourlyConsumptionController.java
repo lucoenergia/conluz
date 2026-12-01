@@ -67,8 +67,9 @@ public class GetSupplyHourlyConsumptionController {
 
                     **Hours without data:** Datadis publishes a month's self-consumption around the
                     10th of the following month; until then the supply's records carry consumption
-                    but no self-consumption. An hour has data only when its record carries
-                    self-consumption. An hour without data -- without self-consumption, or without
+                    but no self-consumption. An hour has data only when the supply was in its
+                    community that hour and its record carries self-consumption: an hour after it
+                    left and before it rejoined is a gap, whatever was stored for it. An hour without data -- without self-consumption, or without
                     any record -- is returned with zero energy, a null `obtainMethod` and savings of
                     `0.00` rather than omitted, even when its consumption is already known, so that
                     no false self-consumption or savings is shown; its consumption appears once its

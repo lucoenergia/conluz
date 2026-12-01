@@ -1,6 +1,7 @@
 package org.lucoenergia.conluz.domain.consumption.datadis.get;
 
 import jakarta.validation.constraints.NotNull;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivity;
 import org.lucoenergia.conluz.domain.consumption.SupplyConsumptionBucket;
 import org.lucoenergia.conluz.domain.consumption.SupplyHourlyConsumptionBucket;
 import org.lucoenergia.conluz.domain.consumption.datadis.DatadisConsumption;
@@ -73,6 +74,42 @@ public interface GetDatadisConsumptionService {
     List<SupplyHourlyConsumptionBucket> getHourlySeriesBySupply(@NotNull SupplyId supplyId,
                                                                 @NotNull OffsetDateTime startDate,
                                                                 @NotNull OffsetDateTime endDate);
+
+    /**
+     * As {@link #getDailySeriesBySupply(SupplyId, OffsetDateTime, OffsetDateTime)}, counting the supply only while it
+     * is in its community (ENM-010): a day without an active hour is a gap, whatever its records, and the publication
+     * threshold of a day is a share of its active hours inside the range.
+     *
+     * @param activity the supply's activity over a range holding the period, already resolved by the caller
+     */
+    List<SupplyConsumptionBucket> getDailySeriesBySupply(@NotNull SupplyId supplyId,
+                                                          @NotNull OffsetDateTime startDate,
+                                                          @NotNull OffsetDateTime endDate,
+                                                          @NotNull SupplyActivity activity);
+
+    /**
+     * As {@link #getMonthlySeriesBySupply(SupplyId, OffsetDateTime, OffsetDateTime)}, counting the supply only while
+     * it is in its community (ENM-010): its records in out days are ignored, a month's publication threshold is a
+     * share of its active hours inside the period, each month is priced over those hours alone, and a month without
+     * an active hour is omitted.
+     *
+     * @param activity the supply's activity over a range holding the period, already resolved by the caller
+     */
+    List<SupplyConsumptionBucket> getMonthlySeriesBySupply(@NotNull SupplyId supplyId,
+                                                            @NotNull OffsetDateTime startDate,
+                                                            @NotNull OffsetDateTime endDate,
+                                                            @NotNull SupplyActivity activity);
+
+    /**
+     * As {@link #getHourlySeriesBySupply(SupplyId, OffsetDateTime, OffsetDateTime)}, counting the supply only while it
+     * is in its community (ENM-010): an out hour is emitted as a gap, whatever its record.
+     *
+     * @param activity the supply's activity over a range holding the period, already resolved by the caller
+     */
+    List<SupplyHourlyConsumptionBucket> getHourlySeriesBySupply(@NotNull SupplyId supplyId,
+                                                                @NotNull OffsetDateTime startDate,
+                                                                @NotNull OffsetDateTime endDate,
+                                                                @NotNull SupplyActivity activity);
 
     /**
      * Retrieves yearly consumption data for a specific supply within a date range.

@@ -1,5 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.datadis.metrics;
 
+import org.lucoenergia.conluz.infrastructure.admin.supply.status.AlwaysActiveSupplyActivityResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -51,6 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -102,7 +104,8 @@ class GetSupplyEnergyMetricsServiceTest {
             aggregateRepository, getSupplyRepository, getPlantRepository, new DateConverter(timeConfiguration),
             new SupplySavingsCalculatorImpl(aggregateRepository, tariffResolver, zoneResolver,
                     CONFIGURED_ESTIMATE),
-            referenceMonthResolver, plantSupplyPublishedMonthResolver, zoneResolver, CLOCK);
+            referenceMonthResolver, plantSupplyPublishedMonthResolver, new AlwaysActiveSupplyActivityResolver(),
+            zoneResolver, CLOCK);
 
     private final Supply supply = SupplyMother.random().build();
     private final SupplyId supplyId = SupplyId.of(supply.getId());
@@ -561,14 +564,14 @@ class GetSupplyEnergyMetricsServiceTest {
     @DisplayName("SEM-001 EPR-001 AC7 the month is resolved from this supply alone, in the supply's zone, half-open")
     void theLatestPublishedMonthIsResolvedFromThisSupplyAloneInItsZone() {
         givenSupplyExists();
-        when(referenceMonthResolver.resolveLatestPublishedMonth(List.of(supply), ZONE))
+        when(referenceMonthResolver.resolveLatestPublishedMonth(eq(List.of(supply)), anyMap(), eq(ZONE)))
                 .thenReturn(Optional.of(YearMonth.of(2026, 8)));
         givenAggregate(new DatadisConsumptionAggregate(3d, 4d, 1d, 744L));
 
         SupplyEnergyMetrics metrics = service.getEnergyMetrics(supplyId, null, null,
                 EnergyMetricsReferencePeriod.LATEST_PUBLISHED_MONTH);
 
-        verify(referenceMonthResolver).resolveLatestPublishedMonth(List.of(supply), ZONE);
+        verify(referenceMonthResolver).resolveLatestPublishedMonth(eq(List.of(supply)), anyMap(), eq(ZONE));
         OffsetDateTime monthStart = OffsetDateTime.parse("2026-08-01T00:00:00+02:00");
         OffsetDateTime monthEnd = OffsetDateTime.parse("2026-09-01T00:00:00+02:00");
         verify(aggregateRepository).aggregateByRangeOfDates(supply, monthStart, monthEnd);
@@ -601,7 +604,7 @@ class GetSupplyEnergyMetricsServiceTest {
     @DisplayName("ENM-009 a supply no plant uses keeps its month from its self-consumption")
     void aRegularSupplysMonthIsNotResolvedFromProduction() {
         givenSupplyExists();
-        when(referenceMonthResolver.resolveLatestPublishedMonth(List.of(supply), ZONE))
+        when(referenceMonthResolver.resolveLatestPublishedMonth(eq(List.of(supply)), anyMap(), eq(ZONE)))
                 .thenReturn(Optional.of(YearMonth.of(2026, 8)));
         givenAggregate(new DatadisConsumptionAggregate(3d, 4d, 1d, 744L));
 
@@ -614,7 +617,7 @@ class GetSupplyEnergyMetricsServiceTest {
     @DisplayName("SEM-001 AC3 no published month yields an empty result without aggregating")
     void noPublishedMonthYieldsAnEmptyResultWithoutAggregating() {
         givenSupplyExists();
-        when(referenceMonthResolver.resolveLatestPublishedMonth(List.of(supply), ZONE))
+        when(referenceMonthResolver.resolveLatestPublishedMonth(eq(List.of(supply)), anyMap(), eq(ZONE)))
                 .thenReturn(Optional.empty());
 
         SupplyEnergyMetrics metrics = service.getEnergyMetrics(supplyId, null, null,

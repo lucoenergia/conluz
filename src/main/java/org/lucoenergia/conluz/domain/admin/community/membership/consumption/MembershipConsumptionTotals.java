@@ -55,7 +55,8 @@ public class MembershipConsumptionTotals {
     /**
      * Folds the buckets of every supply that stored data in this bucket.
      *
-     * @param supplyCount           the number of supplies the membership currently has in the community
+     * @param supplyCount           the number of the membership's supplies in their community during the
+     *                              bucket (ENM-010)
      * @param contributionsBySupply the buckets, keyed by the supply that stored them; a supply that
      *                              stored nothing in this bucket is absent
      */

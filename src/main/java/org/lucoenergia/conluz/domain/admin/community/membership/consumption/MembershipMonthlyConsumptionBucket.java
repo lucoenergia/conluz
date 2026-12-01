@@ -28,7 +28,8 @@ public class MembershipMonthlyConsumptionBucket {
     /**
      * Folds the month's buckets of every supply that stored a record that month.
      *
-     * @param supplyCount           the number of supplies the membership currently has in the community
+     * @param supplyCount           the number of the membership's supplies in their community during the
+     *                              bucket (ENM-010)
      * @param contributionsBySupply the month's buckets, keyed by the supply that stored them; a
      *                              supply without a record that month is absent
      */

@@ -108,6 +108,7 @@ public class GetPlantSurplusClaimServiceImpl implements GetPlantSurplusClaimServ
                 .min(Comparator.naturalOrder())
                 .map(validFrom -> YearMonth.from(validFrom.atZone(zone)))
                 .orElse(null);
+        // Never cut by activity: the claim sums every supply the agreements held, out periods included (ADR-0007 §4).
         YearMonth latestPublishedMonth = referenceMonthResolver.resolveLatestPublishedMonth(everHeld, zone)
                 .orElse(null);
         YearMonth month = requestedMonth != null

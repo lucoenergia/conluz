@@ -1,5 +1,7 @@
 package org.lucoenergia.conluz.domain.consumption;
 
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivity;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.time.YearMonth;
@@ -24,6 +26,32 @@ public final class MonthlyPublication {
      */
     public static YearMonth firstCandidate(YearMonth currentMonth) {
         return currentMonth.minusMonths(ReferenceMonthResolver.SEARCH_WINDOW_MONTHS);
+    }
+
+    /**
+     * The months searched when {@code currentMonth} is the current one, as a period read in {@code zone}: from the
+     * first candidate's first hour to the current month's, which is never a candidate.
+     */
+    public static EnergyMetricsPeriod searchWindow(YearMonth currentMonth, ZoneId zone) {
+        return new EnergyMetricsPeriod(
+                firstCandidate(currentMonth).atDay(1).atStartOfDay(zone).toOffsetDateTime(),
+                currentMonth.atDay(1).atStartOfDay(zone).toOffsetDateTime());
+    }
+
+    /**
+     * As {@link #isPublished(YearMonth, Instant, long, ZoneId)}, with the hours the supply could hold counted only
+     * while it is in its community (ENM-010): its active hours from the later of the month's first hour and its first
+     * record to the end of the month. For a supply active the whole month the two agree.
+     *
+     * @param activity the supply's activity over a period that holds the month
+     */
+    public static boolean isPublished(YearMonth month, Instant firstRecord, long hours, SupplyActivity activity,
+                                      ZoneId zone) {
+        Instant monthStart = startOf(month, zone);
+        Instant monthEnd = startOf(month.plusMonths(1), zone);
+        Instant firstPossibleHour = firstRecord.isAfter(monthStart) ? firstRecord : monthStart;
+        long possibleHours = activity.activeHours(firstPossibleHour, monthEnd);
+        return possibleHours > 0 && PublicationThreshold.isReached(hours, possibleHours);
     }
 
     /**

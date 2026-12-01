@@ -1,6 +1,7 @@
 package org.lucoenergia.conluz.infrastructure.datadis.get;
 
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivity;
 import org.lucoenergia.conluz.domain.consumption.EnergyMetricsPeriod;
 import org.lucoenergia.conluz.domain.consumption.SupplyConsumptionBucket;
 import org.lucoenergia.conluz.domain.consumption.SupplySavings;
@@ -11,6 +12,7 @@ import org.lucoenergia.conluz.domain.consumption.datadis.metrics.DailyPublishedA
 import org.lucoenergia.conluz.domain.consumption.datadis.metrics.GetDatadisConsumptionAggregateRepository;
 import org.lucoenergia.conluz.domain.consumption.datadis.metrics.MonthlyPublishedAggregate;
 import org.lucoenergia.conluz.domain.consumption.savings.SupplySavingsCalculator;
+import org.lucoenergia.conluz.domain.shared.SupplyId;
 import org.lucoenergia.conluz.infrastructure.shared.time.DateConverter;
 import org.springframework.stereotype.Component;
 
@@ -59,7 +61,8 @@ public class PublishedMonthlyConsumptionReaderImpl implements PublishedMonthlyCo
 
     @Override
     public Map<UUID, List<SupplyConsumptionBucket>> getPublishedMonths(List<Supply> supplies,
-                                                                       EnergyMetricsPeriod period, ZoneId zone) {
+                                                                       EnergyMetricsPeriod period, ZoneId zone,
+                                                                       Map<SupplyId, SupplyActivity> activities) {
         Instant from = period.getStartDate().toInstant();
         Instant toExclusive = period.getEndDate().toInstant();
         List<YearMonth> months = period.monthsStartingIn(zone);
@@ -69,14 +72,24 @@ public class PublishedMonthlyConsumptionReaderImpl implements PublishedMonthlyCo
 
         Map<UUID, List<SupplyConsumptionBucket>> bucketsBySupply = new HashMap<>();
         for (Supply supply : supplies) {
-            Map<YearMonth, MonthlyPublishedAggregate> foldedMonths = MonthlyPublishedAggregate.foldIntoMonths(
-                    daysBySupplyCode.getOrDefault(supply.getCode(), List.of()));
+            SupplyActivity activity = activities.get(SupplyId.of(supply.getId())).within(from, toExclusive);
+            // A day in an out period is ignored, as if it had no record: out periods start at local midnight.
+            List<DailyPublishedAggregate> days = daysBySupplyCode.getOrDefault(supply.getCode(), List.of()).stream()
+                    .filter(day -> activity.isActiveAt(day.day().atStartOfDay(zone).toInstant()))
+                    .toList();
+            Map<YearMonth, MonthlyPublishedAggregate> foldedMonths = MonthlyPublishedAggregate.foldIntoMonths(days);
             List<SupplyConsumptionBucket> buckets = new ArrayList<>();
             // The selected months, in order: a day before the first of them belongs to no bucket.
             for (YearMonth month : months) {
                 MonthlyPublishedAggregate totals = foldedMonths.get(month);
-                if (totals != null && totals.isPublishedWithin(period, zone)) {
-                    buckets.add(price(supply, totals, period, zone));
+                if (totals == null) {
+                    continue;
+                }
+                EnergyMetricsPeriod inPeriod = monthInside(month, period, zone);
+                SupplyActivity inMonth = activity.within(inPeriod.getStartDate().toInstant(),
+                        inPeriod.getEndDate().toInstant());
+                if (inMonth.isActiveInPeriod() && totals.isPublishedOver(inMonth.activeHours())) {
+                    buckets.add(price(supply, totals, inPeriod.activeParts(activity, zone), days, zone));
                 }
             }
             if (!buckets.isEmpty()) {
@@ -87,24 +100,46 @@ public class PublishedMonthlyConsumptionReaderImpl implements PublishedMonthlyCo
     }
 
     /**
-     * Prices the month over its hours inside the period -- the same interval its energy totals --
-     * handing the calculator the month's self-consumption as the bucket reports it, as the daily
-     * series does for a day.
-     * A selected month starts inside the period, so only its end can need clipping.
+     * Prices the month over its active hours inside the period alone (ENM-010) -- the same hours its energy
+     * totals. A month active over a single stretch hands the calculator the month's self-consumption as the bucket
+     * reports it, as the daily series does for a day; one the supply left and rejoined is priced stretch by
+     * stretch, each with the self-consumption of its own days.
      */
     private SupplyConsumptionBucket price(Supply supply, MonthlyPublishedAggregate totals,
-                                          EnergyMetricsPeriod period, ZoneId zone) {
-        EnergyMetricsPeriod month = EnergyMetricsPeriod.ofMonth(totals.month(), zone);
-        Instant from = month.getStartDate().toInstant();
-        Instant monthEnd = month.getEndDate().toInstant();
-        Instant periodEnd = period.getEndDate().toInstant();
-        Instant toExclusive = monthEnd.isBefore(periodEnd) ? monthEnd : periodEnd;
-
+                                          List<EnergyMetricsPeriod> activeParts,
+                                          List<DailyPublishedAggregate> activeDays, ZoneId zone) {
         DatadisConsumption consumption = toConsumption(supply, totals);
-        // The figure reported beside the savings, read exactly as reported, as the daily series prices.
-        SupplySavings savings = supplySavingsCalculator.estimate(supply, from, toExclusive,
-                DatadisEnergyValues.exactlyAsReported(consumption.getSelfConsumptionEnergyKWh()).doubleValue());
-        return SupplyConsumptionBucket.of(consumption, savings, true);
+        if (activeParts.size() == 1) {
+            EnergyMetricsPeriod part = activeParts.get(0);
+            return SupplyConsumptionBucket.of(consumption, supplySavingsCalculator.estimate(supply,
+                    part.getStartDate().toInstant(), part.getEndDate().toInstant(),
+                    DatadisEnergyValues.exactlyAsReported(consumption.getSelfConsumptionEnergyKWh()).doubleValue()),
+                    true);
+        }
+        List<SupplySavings> parts = new ArrayList<>();
+        for (EnergyMetricsPeriod part : activeParts) {
+            Instant partFrom = part.getStartDate().toInstant();
+            Instant partTo = part.getEndDate().toInstant();
+            double selfConsumptionKWh = activeDays.stream()
+                    .filter(day -> {
+                        Instant dayStart = day.day().atStartOfDay(zone).toInstant();
+                        return !dayStart.isBefore(partFrom) && dayStart.isBefore(partTo);
+                    })
+                    .mapToDouble(DailyPublishedAggregate::selfConsumptionKWh)
+                    .sum();
+            parts.add(supplySavingsCalculator.estimate(supply, partFrom, partTo, selfConsumptionKWh));
+        }
+        return SupplyConsumptionBucket.of(consumption, SupplySavings.total(parts), true);
+    }
+
+    /**
+     * The month's hours inside the period. A selected month starts inside the period, so only its end can need
+     * clipping.
+     */
+    private static EnergyMetricsPeriod monthInside(YearMonth month, EnergyMetricsPeriod period, ZoneId zone) {
+        EnergyMetricsPeriod whole = EnergyMetricsPeriod.ofMonth(month, zone);
+        return whole.getEndDate().toInstant().isBefore(period.getEndDate().toInstant()) ? whole
+                : new EnergyMetricsPeriod(whole.getStartDate(), period.getEndDate());
     }
 
     /**

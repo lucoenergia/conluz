@@ -47,7 +47,9 @@ public class GetMembershipPaybackController {
                     each at the rate in force on the day the energy was consumed: the power term,
                     access tolls and charges are excluded. It is computed on each request and
                     never stored, so it reflects both new consumption and any later correction.
-                    Supplies in the member's other communities are not counted.
+                    Supplies in the member's other communities are not counted, and a supply counts
+                    only while it is in its community: the energy it consumed from the day it left to
+                    the day it rejoined is not priced, even when records were stored for it.
 
                     `startDate` is the civil date the community first activated a partition
                     coefficient, and is therefore **community-wide rather than per member**. A

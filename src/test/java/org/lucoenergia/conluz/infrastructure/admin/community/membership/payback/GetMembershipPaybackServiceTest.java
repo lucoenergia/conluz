@@ -1,5 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.admin.community.membership.payback;
 
+import org.lucoenergia.conluz.infrastructure.admin.supply.status.AlwaysActiveSupplyActivityResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.community.CommunityMembership;
@@ -77,7 +78,7 @@ class GetMembershipPaybackServiceTest {
 
     private final GetMembershipPaybackService service = new GetMembershipPaybackServiceImpl(
             getMembershipsRepository, coefficientRepository, getSupplyRepository, savingsCalculator,
-            zoneResolver, clock);
+            new AlwaysActiveSupplyActivityResolver(), zoneResolver, clock);
 
     @BeforeEach
     void givenAFixedClockAndZone() {

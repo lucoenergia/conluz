@@ -10,10 +10,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @Schema(requiredProperties = {"hoursWithData", "expectedHours"})
 public class SupplyEnergyMetricsCoverageResponse {
 
-    @Schema(description = "Number of hourly consumption records found in the period", example = "3721")
+    @Schema(description = "Number of hourly consumption records found in the period while the supply was in its " +
+            "community", example = "3721")
     private final long hoursWithData;
-    @Schema(description = "Number of hours the period spans. Accounts for daylight saving " +
-            "transitions, so a transition day contributes 23 or 25 hours rather than 24.",
+    @Schema(description = "Number of hours of the period the supply was in its community: every hour the period " +
+            "spans for a supply never out of it. Accounts for daylight saving transitions, so a transition day " +
+            "contributes 23 or 25 hours rather than 24.",
             example = "3744")
     private final long expectedHours;
 

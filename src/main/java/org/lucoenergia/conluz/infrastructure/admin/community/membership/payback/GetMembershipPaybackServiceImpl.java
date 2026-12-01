@@ -8,9 +8,13 @@ import org.lucoenergia.conluz.domain.admin.community.membership.payback.Membersh
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.GetSupplyPartitionCoefficientRepository;
+import org.lucoenergia.conluz.domain.admin.supply.status.ActiveInterval;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivity;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivityResolver;
 import org.lucoenergia.conluz.domain.admin.supply.tariff.TariffSource;
 import org.lucoenergia.conluz.domain.consumption.SupplySavings;
 import org.lucoenergia.conluz.domain.consumption.savings.SupplySavingsCalculator;
+import org.lucoenergia.conluz.domain.shared.SupplyId;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.time.ZoneResolver;
 import org.springframework.stereotype.Service;
@@ -21,7 +25,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -47,10 +53,11 @@ import java.util.UUID;
  *
  * <h2>Query cost</h2>
  *
- * <p>One coefficient query, one supply query, and then one pricing pass per supply -- each of
- * which issues one aggregate query per tariff segment covering the period. With the single-segment
- * resolver shipping today that is one query per supply, so a member with three supplies costs five
- * queries. Accepted for the MVP: the figure is read by one member at a time, not in a list.
+ * <p>One coefficient query, one supply query, one query for the supplies' histories, and then one
+ * pricing pass per supply and stretch of the period it was in its community -- each of which issues
+ * one aggregate query per tariff segment covering it. With the single-segment resolver shipping
+ * today that is one query per supply never out of its community, so a member with three such
+ * supplies costs six queries. Accepted for the MVP: the figure is read by one member at a time, not in a list.
  */
 @Service
 @Transactional(readOnly = true)
@@ -60,6 +67,7 @@ public class GetMembershipPaybackServiceImpl implements GetMembershipPaybackServ
     private final GetSupplyPartitionCoefficientRepository getSupplyPartitionCoefficientRepository;
     private final GetSupplyRepository getSupplyRepository;
     private final SupplySavingsCalculator supplySavingsCalculator;
+    private final SupplyActivityResolver supplyActivityResolver;
     private final ZoneResolver zoneResolver;
     private final Clock clock;
 
@@ -68,12 +76,14 @@ public class GetMembershipPaybackServiceImpl implements GetMembershipPaybackServ
             GetSupplyPartitionCoefficientRepository getSupplyPartitionCoefficientRepository,
             GetSupplyRepository getSupplyRepository,
             SupplySavingsCalculator supplySavingsCalculator,
+            SupplyActivityResolver supplyActivityResolver,
             ZoneResolver zoneResolver,
             Clock clock) {
         this.getMembershipsRepository = getMembershipsRepository;
         this.getSupplyPartitionCoefficientRepository = getSupplyPartitionCoefficientRepository;
         this.getSupplyRepository = getSupplyRepository;
         this.supplySavingsCalculator = supplySavingsCalculator;
+        this.supplyActivityResolver = supplyActivityResolver;
         this.zoneResolver = zoneResolver;
         this.clock = clock;
     }
@@ -104,7 +114,7 @@ public class GetMembershipPaybackServiceImpl implements GetMembershipPaybackServ
         List<Supply> supplies = getSupplyRepository
                 .findAllByOwnerAndCommunityId(UserId.of(userId), communityId);
 
-        SupplySavings total = sumSavings(supplies, startInstant.get(), now);
+        SupplySavings total = sumSavings(supplies, startInstant.get(), now, zone);
 
         return MembershipPayback.of(
                 membership.getInvestmentEur(),
@@ -117,18 +127,26 @@ public class GetMembershipPaybackServiceImpl implements GetMembershipPaybackServ
 
     /**
      * The member's savings over {@code [from, now)}, summed across their supplies by
-     * {@link SupplySavings#total(List)}. A member with no supplies has saved zero, not an unknown
-     * amount: the period exists and they took nothing from it.
+     * {@link SupplySavings#total(List)}, each supply priced only over the hours it was in its
+     * community (ENM-010): a supply out of it during the whole period is left out, as if the member
+     * did not own it. A member with no such supply has saved zero, not an unknown amount: the
+     * period exists and they took nothing from it.
      */
-    private SupplySavings sumSavings(List<Supply> supplies, Instant from, Instant now) {
+    private SupplySavings sumSavings(List<Supply> supplies, Instant from, Instant now, ZoneId zone) {
         if (!from.isBefore(now)) {
             // The community's first activation is in the future, or exactly now: a period with no
             // instants in it, which the calculator cannot be asked to price.
             return SupplySavings.of(BigDecimal.ZERO, TariffSource.ESTIMATE, null);
         }
 
-        return SupplySavings.total(supplies.stream()
-                .map(supply -> supplySavingsCalculator.estimate(supply, from, now))
-                .toList());
+        Map<SupplyId, SupplyActivity> activities = supplyActivityResolver.activity(
+                supplies.stream().map(supply -> SupplyId.of(supply.getId())).toList(), from, now, zone);
+        List<SupplySavings> parts = new ArrayList<>();
+        for (Supply supply : supplies) {
+            for (ActiveInterval interval : activities.get(SupplyId.of(supply.getId())).intervals()) {
+                parts.add(supplySavingsCalculator.estimate(supply, interval.from(), interval.toExclusive()));
+            }
+        }
+        return SupplySavings.total(parts);
     }
 }

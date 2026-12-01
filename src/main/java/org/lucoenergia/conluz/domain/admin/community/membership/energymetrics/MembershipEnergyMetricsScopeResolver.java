@@ -17,8 +17,14 @@ public interface MembershipEnergyMetricsScopeResolver {
      *
      * <p>The period is resolved in one of three ways: the explicit {@code startDate}, inclusive,
      * and {@code endDate}, exclusive; the {@code referencePeriod}; or, when neither is supplied,
-     * from the earliest to the latest record stored for any of the member's supplies. An explicit
-     * period always resolves, even for a membership without supplies.</p>
+     * from the earliest to the latest record stored for any of the member's supplies, each read only
+     * in its active hours. An explicit period always resolves, even for a membership without
+     * supplies.</p>
+     *
+     * <p>Each supply counts only while it is in its community (ENM-010): the scope keeps only the
+     * supplies with an active hour in the period, or, when no period resolves, in the range searched
+     * for one, and carries each one's activity over the period. The supplies' histories are read
+     * once.</p>
      *
      * @param referencePeriod the reference period to resolve, or null when none is requested
      * @throws org.lucoenergia.conluz.domain.consumption.InvalidEnergyMetricsPeriodException when a

@@ -31,6 +31,16 @@ public class DatadisConsumptionAggregate {
         return new DatadisConsumptionAggregate(0d, 0d, 0d, 0L);
     }
 
+    /**
+     * The totals of this aggregate's records and {@code other}'s together, as when two disjoint periods are summed.
+     */
+    public DatadisConsumptionAggregate plus(DatadisConsumptionAggregate other) {
+        return new DatadisConsumptionAggregate(consumptionKWh + other.consumptionKWh,
+                selfConsumptionEnergyKWh + other.selfConsumptionEnergyKWh,
+                surplusEnergyKWh + other.surplusEnergyKWh,
+                hoursWithData + other.hoursWithData);
+    }
+
     public double getConsumptionKWh() {
         return consumptionKWh;
     }

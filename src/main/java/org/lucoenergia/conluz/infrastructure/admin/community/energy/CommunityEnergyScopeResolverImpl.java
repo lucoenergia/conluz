@@ -93,6 +93,7 @@ public class CommunityEnergyScopeResolverImpl implements CommunityEnergyScopeRes
             return Optional.of(new EnergyMetricsPeriod(startDate, endDate).endingNoLaterThan(startOfCurrentHour));
         }
         if (referencePeriod == EnergyMetricsReferencePeriod.LATEST_PUBLISHED_MONTH) {
+            // Not cut by activity yet: the community figures switch to the activity overload under #646.
             return referenceMonthResolver.resolveLatestPublishedMonth(supplies, zone)
                     .map(month -> EnergyMetricsPeriod.ofMonth(month, zone));
         }

@@ -60,7 +60,8 @@ public class GetMembershipMonthlyConsumptionController {
                     Datadis publishes a month's self-consumption around the 10th of the following
                     month; until then the supply's records carry consumption but no
                     self-consumption. A supply has data in a month only when its records carrying
-                    self-consumption cover at least 90 % of the month's hours inside the period. A
+                    self-consumption cover at least 90 % of the month's hours inside the period that
+                    it was in its community. A
                     supply below that does not contribute to the month at all, so an unpublished
                     month is never summed as zero self-consumption.
 
@@ -81,14 +82,17 @@ public class GetMembershipMonthlyConsumptionController {
                     """ + EnergyPeriodApiDocs.RANGE_BOUNDS + """
 
                     **Completeness:**
-                    `supplyCount` is the number of supplies the member **currently** owns in the
-                    community, and `suppliesWithData` how many of them have data that month, as
-                    defined above. A month with `suppliesWithData` below `supplyCount` is
-                    incomplete. The model records no date a supply joined its community, so the
-                    count is the same for every month, and the months before a supply started
-                    reporting show as incomplete. `suppliesWithData` is measured month by month; the
-                    aggregated energy metrics measure theirs over the whole period, so the two are
-                    not comparable.
+                    `supplyCount` is the number of supplies the member owns in the community that
+                    were in their community during at least one day of that month, and
+                    `suppliesWithData` how many of them have data that month, as defined above. A
+                    month with `suppliesWithData` below `supplyCount` is incomplete. A supply counts
+                    only while it is in its community: a month sums and prices only its days in it,
+                    its records stored after it left and before it rejoined are ignored, a month it
+                    was out of entirely neither counts it nor finds it with data, and a supply that
+                    is not in its community during any day of the period is left out of the series;
+                    the months before a supply started reporting show as incomplete.
+                    `suppliesWithData` is measured month by month; the aggregated energy metrics
+                    measure theirs over the whole period, so the two are not comparable.
 
                     **Savings:**
                     `savingsEur` is an **estimate** of what the month's self-consumed energy was

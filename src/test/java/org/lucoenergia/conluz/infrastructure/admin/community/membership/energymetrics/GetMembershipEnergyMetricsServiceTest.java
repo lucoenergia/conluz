@@ -1,8 +1,10 @@
 package org.lucoenergia.conluz.infrastructure.admin.community.membership.energymetrics;
 
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.lucoenergia.conluz.infrastructure.admin.supply.status.AlwaysActiveSupplyActivityResolver;
 import org.lucoenergia.conluz.domain.admin.community.CommunityMembership;
 import org.lucoenergia.conluz.domain.admin.community.CommunityMembershipMother;
 import org.lucoenergia.conluz.domain.admin.community.CommunityMother;
@@ -47,6 +49,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -86,7 +89,8 @@ class GetMembershipEnergyMetricsServiceTest {
 
     private final GetMembershipEnergyMetricsService service = new GetMembershipEnergyMetricsServiceImpl(
             new MembershipEnergyMetricsScopeResolverImpl(getMembershipsRepository, getSupplyRepository,
-                    aggregateRepository, referenceMonthResolver, zoneResolver, new DateConverter(timeConfiguration),
+                    aggregateRepository, referenceMonthResolver, new AlwaysActiveSupplyActivityResolver(), zoneResolver,
+                    new DateConverter(timeConfiguration),
                     CLOCK),
             supplyMetricsService, getPlantRepository);
 
@@ -148,7 +152,7 @@ class GetMembershipEnergyMetricsServiceTest {
     void theReferencePeriodIsTheResolvedMonthToTheFollowingMidnight() {
         givenMembership();
         givenSupplies(first, second);
-        when(referenceMonthResolver.resolveLatestPublishedMonth(List.of(first, second), ZONE))
+        when(referenceMonthResolver.resolveLatestPublishedMonth(eq(List.of(first, second)), anyMap(), eq(ZONE)))
                 .thenReturn(Optional.of(YearMonth.of(2026, 7)));
         OffsetDateTime julyStart = OffsetDateTime.parse("2026-07-01T00:00:00+02:00");
         OffsetDateTime julyEnd = OffsetDateTime.parse("2026-08-01T00:00:00+02:00");
@@ -160,8 +164,10 @@ class GetMembershipEnergyMetricsServiceTest {
 
         assertEquals(julyStart, metrics.getStartDate());
         assertEquals(julyEnd, metrics.getEndDate());
-        verify(supplyMetricsService).getEnergyMetrics(SupplyId.of(first.getId()), julyStart, julyEnd);
-        verify(supplyMetricsService).getEnergyMetrics(SupplyId.of(second.getId()), julyStart, julyEnd);
+        verify(supplyMetricsService).getEnergyMetricsOverActiveHours(eq(SupplyId.of(first.getId())), eq(julyStart),
+                eq(julyEnd), any(SupplyActivity.class));
+        verify(supplyMetricsService).getEnergyMetricsOverActiveHours(eq(SupplyId.of(second.getId())), eq(julyStart),
+                eq(julyEnd), any(SupplyActivity.class));
     }
 
     /**
@@ -173,7 +179,7 @@ class GetMembershipEnergyMetricsServiceTest {
     void eachBoundOfTheReferenceMonthCarriesTheOffsetInForceAtIt() {
         givenMembership();
         givenSupplies(first);
-        when(referenceMonthResolver.resolveLatestPublishedMonth(List.of(first), ZONE))
+        when(referenceMonthResolver.resolveLatestPublishedMonth(eq(List.of(first)), anyMap(), eq(ZONE)))
                 .thenReturn(Optional.of(YearMonth.of(2026, 10)));
         OffsetDateTime octoberStart = OffsetDateTime.parse("2026-10-01T00:00:00+02:00");
         OffsetDateTime octoberEnd = OffsetDateTime.parse("2026-11-01T00:00:00+01:00");
@@ -190,7 +196,7 @@ class GetMembershipEnergyMetricsServiceTest {
     void noPublishedMonthInTheWindowResolvesNoPeriodAndComputesNothing() {
         givenMembership();
         givenSupplies(first, second);
-        when(referenceMonthResolver.resolveLatestPublishedMonth(List.of(first, second), ZONE))
+        when(referenceMonthResolver.resolveLatestPublishedMonth(eq(List.of(first, second)), anyMap(), eq(ZONE)))
                 .thenReturn(Optional.empty());
 
         MembershipEnergyMetrics metrics = service.getEnergyMetrics(COMMUNITY_ID, USER_ID, null, null,
@@ -228,8 +234,10 @@ class GetMembershipEnergyMetricsServiceTest {
 
         assertEquals(rangeStart.toInstant(), metrics.getStartDate().toInstant());
         assertEquals(rangeEnd.toInstant(), metrics.getEndDate().toInstant());
-        verify(supplyMetricsService).getEnergyMetrics(eq(SupplyId.of(first.getId())), eq(rangeStart), eq(rangeEnd));
-        verify(supplyMetricsService).getEnergyMetrics(eq(SupplyId.of(second.getId())), eq(rangeStart), eq(rangeEnd));
+        verify(supplyMetricsService).getEnergyMetricsOverActiveHours(eq(SupplyId.of(first.getId())), eq(rangeStart),
+                eq(rangeEnd), any(SupplyActivity.class));
+        verify(supplyMetricsService).getEnergyMetricsOverActiveHours(eq(SupplyId.of(second.getId())), eq(rangeStart),
+                eq(rangeEnd), any(SupplyActivity.class));
     }
 
     @Test
@@ -262,14 +270,14 @@ class GetMembershipEnergyMetricsServiceTest {
     void aMembershipWithoutSuppliesResolvesNoReferencePeriod() {
         givenMembership();
         givenSupplies();
-        when(referenceMonthResolver.resolveLatestPublishedMonth(List.of(), ZONE)).thenReturn(Optional.empty());
+        when(referenceMonthResolver.resolveLatestPublishedMonth(eq(List.of()), anyMap(), eq(ZONE))).thenReturn(Optional.empty());
 
         MembershipEnergyMetrics metrics = service.getEnergyMetrics(COMMUNITY_ID, USER_ID, null, null,
                 EnergyMetricsReferencePeriod.LATEST_PUBLISHED_MONTH);
 
         assertNull(metrics.getStartDate());
         assertNull(metrics.getSavings().getAmountEur());
-        verify(supplyMetricsService, never()).getEnergyMetrics(any(), any(), any());
+        verify(supplyMetricsService, never()).getEnergyMetricsOverActiveHours(any(), any(), any(), any());
     }
 
     // --- helpers ---
@@ -301,7 +309,8 @@ class GetMembershipEnergyMetricsServiceTest {
     private void givenSupplyMetrics(Supply supply, OffsetDateTime startDate, OffsetDateTime endDate,
                                     long hoursWithData, double gridImportKWh, double selfConsumptionKWh,
                                     double surplusKWh) {
-        when(supplyMetricsService.getEnergyMetrics(SupplyId.of(supply.getId()), startDate, endDate))
+        when(supplyMetricsService.getEnergyMetricsOverActiveHours(eq(SupplyId.of(supply.getId())), eq(startDate),
+                eq(endDate), any(SupplyActivity.class)))
                 .thenReturn(new SupplyEnergyMetrics(supply, startDate, endDate, hoursWithData, 24L,
                         gridImportKWh, selfConsumptionKWh, surplusKWh,
                         SupplySavings.of(BigDecimal.ONE, TariffSource.ESTIMATE, null), false));
