@@ -54,6 +54,9 @@ public class CoefficientActivationErrorMapper {
         register(CoefficientActivationErrorCode.NO_COEFFICIENT_TO_CLOSE,
                 RestErrorCode.SHARING_AGREEMENT_NO_COEFFICIENT_TO_CLOSE,
                 "error.sharing.agreement.no.coefficient.to.close", "supplyId", "cups");
+        register(CoefficientActivationErrorCode.SUPPLY_OUT_OF_COMMUNITY,
+                RestErrorCode.SUPPLY_OUT_OF_COMMUNITY,
+                "error.sharing.agreement.supply.out.of.community", "coefficientId", "cups", "outFrom", "outTo");
     }
 
     private static void register(CoefficientActivationErrorCode code, RestErrorCode restErrorCode, String messageKey,

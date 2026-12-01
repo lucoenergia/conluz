@@ -9,17 +9,20 @@ import org.lucoenergia.conluz.domain.production.plant.lock.LockPlantRepository;
 import org.lucoenergia.conluz.domain.production.sharingagreement.RecomputeSharingAgreementStatusRepository;
 import org.lucoenergia.conluz.domain.production.sharingagreement.SharingAgreement;
 import org.lucoenergia.conluz.domain.production.sharingagreement.SharingAgreementStatus;
-import org.lucoenergia.conluz.domain.production.sharingagreement.dates.CoefficientDatesEffects;
+import org.lucoenergia.conluz.domain.production.sharingagreement.activation.CoefficientActivationError;
+import org.lucoenergia.conluz.domain.production.sharingagreement.activation.CoefficientActivationException;
 import org.lucoenergia.conluz.domain.production.sharingagreement.dates.CoefficientDatesEffects.AgreementStatusChange;
 import org.lucoenergia.conluz.domain.production.sharingagreement.dates.CoefficientDatesEffects.CoefficientPeriodChange;
 import org.lucoenergia.conluz.domain.production.sharingagreement.dates.CoefficientDatesEffects.CommunityStartChange;
 import org.lucoenergia.conluz.domain.production.sharingagreement.dates.CoefficientDatesEffects.LeavingClosureChange;
 import org.lucoenergia.conluz.domain.production.sharingagreement.dates.CoefficientDatesEffects.NeighbourChange;
+import org.lucoenergia.conluz.domain.production.sharingagreement.dates.CoefficientDatesEffects;
 import org.lucoenergia.conluz.domain.production.sharingagreement.dates.CoefficientDatesOutcome;
 import org.lucoenergia.conluz.domain.production.sharingagreement.dates.CoefficientDatesRequest;
 import org.lucoenergia.conluz.domain.production.sharingagreement.dates.SetCoefficientDatesService;
 import org.lucoenergia.conluz.domain.production.sharingagreement.get.GetSharingAgreementRepository;
 import org.lucoenergia.conluz.domain.shared.PlantId;
+import org.lucoenergia.conluz.infrastructure.production.sharingagreement.activation.CoefficientOutPeriodCheck;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +45,7 @@ public class SetCoefficientDatesServiceImpl implements SetCoefficientDatesServic
     private final RecomputeSharingAgreementStatusRepository recomputeStatusRepository;
     private final GetSharingAgreementRepository getSharingAgreementRepository;
     private final GetSupplyPartitionCoefficientRepository getCoefficientRepository;
+    private final CoefficientOutPeriodCheck outPeriodCheck;
 
     public SetCoefficientDatesServiceImpl(LockPlantRepository lockPlantRepository,
                                           CoefficientDatesPlanner planner,
@@ -49,7 +53,8 @@ public class SetCoefficientDatesServiceImpl implements SetCoefficientDatesServic
                                           CoefficientOverlapCheckRepository overlapCheckRepository,
                                           RecomputeSharingAgreementStatusRepository recomputeStatusRepository,
                                           GetSharingAgreementRepository getSharingAgreementRepository,
-                                          GetSupplyPartitionCoefficientRepository getCoefficientRepository) {
+                                          GetSupplyPartitionCoefficientRepository getCoefficientRepository,
+                                          CoefficientOutPeriodCheck outPeriodCheck) {
         this.lockPlantRepository = lockPlantRepository;
         this.planner = planner;
         this.saveCoefficientRepository = saveCoefficientRepository;
@@ -57,6 +62,7 @@ public class SetCoefficientDatesServiceImpl implements SetCoefficientDatesServic
         this.recomputeStatusRepository = recomputeStatusRepository;
         this.getSharingAgreementRepository = getSharingAgreementRepository;
         this.getCoefficientRepository = getCoefficientRepository;
+        this.outPeriodCheck = outPeriodCheck;
     }
 
     @Override
@@ -66,6 +72,13 @@ public class SetCoefficientDatesServiceImpl implements SetCoefficientDatesServic
             throw new PlantNotFoundException(PlantId.of(plantId));
         }
         CoefficientDatesPlanner.Prepared prepared = planner.plan(plantId, sharingAgreementId, request);
+        // On the plan's complete effects, after locking the supplies it checks (SHA-021, SUP-021). The plan reads no
+        // supply's status, so the supplies to lock are known once it is made.
+        List<CoefficientActivationError> outOfCommunity = outPeriodCheck.lockAndCheck(prepared.before(),
+                prepared.planned().writes());
+        if (!outOfCommunity.isEmpty()) {
+            throw new CoefficientActivationException(outOfCommunity);
+        }
         CoefficientDatesEffects planned = prepared.planned().effects();
 
         Map<UUID, SupplyPartitionCoefficient> written = new LinkedHashMap<>();

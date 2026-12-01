@@ -2,6 +2,7 @@ package org.lucoenergia.conluz.infrastructure.production.sharingagreement.close;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -77,6 +78,14 @@ public class CloseCoefficientsController {
                     plant, or the caller is not a member of its community, to avoid leaking existence.
                     Returns 409 if the agreement is DRAFT, or if any coefficient fails validation.
 
+                    Once every other item is valid, each coefficient above 0 whose period the request places or
+                    extends, named in it or not (such as a predecessor a join extends, or a leaving closure), is
+                    refused with the per-item error `SUPPLY_OUT_OF_COMMUNITY` when that period overlaps a period
+                    during which its supply is out of its community. Its params are `coefficientId`, `cups`,
+                    `outFrom` and `outTo`: the out period's first day, null when the supply was out from the start
+                    of its history, and the day it rejoined, null while it is still out. A write that only shortens
+                    a period, and a coefficient of 0, are never refused for this.
+
                     Authentication is required using a Bearer token.
                     """,
             tags = ApiTag.SHARING_AGREEMENTS,
@@ -92,7 +101,33 @@ public class CloseCoefficientsController {
             @ApiResponse(
                     responseCode = "409",
                     description = "The agreement is DRAFT, or one or more coefficients failed validation.",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RestError.class))
+                    content = @Content(
+                            mediaType = MediaType.APPLICATION_JSON_VALUE,
+                            schema = @Schema(implementation = RestError.class),
+                            examples = @ExampleObject(
+                                    name = "Supply out of the community",
+                                    value = """
+                                            {
+                                               "timestamp": "2026-12-01T10:10:25.534035352+01:00",
+                                               "status": 409,
+                                               "message": "The batch contains 1 invalid item(s).",
+                                               "traceId": "6e602860-80f7-4802-b20f-8b53fb011013",
+                                               "errors": [
+                                                 {
+                                                   "message": "The supply is out of the community during part of that period, so it cannot receive a coefficient above 0.",
+                                                   "code": "SUPPLY_OUT_OF_COMMUNITY",
+                                                   "params": {
+                                                     "coefficientId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                                                     "cups": "ES0000000000000000XX0F",
+                                                     "outFrom": "2026-07-01",
+                                                     "outTo": null
+                                                   }
+                                                 }
+                                               ]
+                                            }
+                                            """
+                            )
+                    )
             )
     })
     @BadRequestErrorResponse

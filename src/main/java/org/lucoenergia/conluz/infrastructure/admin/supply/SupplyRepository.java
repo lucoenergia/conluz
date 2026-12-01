@@ -64,6 +64,14 @@ public interface SupplyRepository extends JpaRepository<SupplyEntity, UUID>, Jpa
     Optional<UUID> lockAsReferencedById(@Param("supplyId") UUID supplyId);
 
     /**
+     * The {@code FOR KEY SHARE} of {@link #lockAsReferencedById} on several supplies in one statement. PostgreSQL locks
+     * the rows after sorting them, so they are locked in ascending order of their ids, which for a {@code uuid} is the
+     * order of their text.
+     */
+    @Query(value = "SELECT id FROM supplies WHERE id IN (:supplyIds) ORDER BY id FOR KEY SHARE", nativeQuery = true)
+    List<UUID> lockAllAsReferencedByIdIn(@Param("supplyIds") Collection<UUID> supplyIds);
+
+    /**
      * The only write of a supply's owner: {@code SupplyEntity.user} is not updatable, so no save of the entity writes
      * it (#585). A bulk update, so it reaches the database when it is called; {@code flushAutomatically} writes anything
      * already pending first, and {@code clearAutomatically} then drops the supply loaded with its previous owner from

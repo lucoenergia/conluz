@@ -3,6 +3,7 @@ package org.lucoenergia.conluz.infrastructure.production.sharingagreement.activa
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.SupplyPartitionCoefficient;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyOutPeriod;
 import org.lucoenergia.conluz.domain.production.sharingagreement.activation.CoefficientActivationError;
 import org.lucoenergia.conluz.domain.production.sharingagreement.activation.CoefficientActivationErrorCode;
 import org.lucoenergia.conluz.domain.production.sharingagreement.dates.CoefficientDatesPlan;
@@ -72,6 +73,22 @@ public class CoefficientActivationErrors {
             params.put("conflictingCoefficientId", rowError.conflictingCoefficientId().toString());
         }
         return new CoefficientActivationError(rowError.code(), params);
+    }
+
+    /**
+     * A coefficient whose new period overlaps an out period of its supply (SHA-021). An unbounded side of the out period
+     * is sent as null.
+     */
+    public CoefficientActivationError outOfCommunity(SupplyPartitionCoefficient coefficient, SupplyOutPeriod outPeriod) {
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("coefficientId", coefficient.getId().toString());
+        String cups = resolveCups(coefficient.getSupplyId());
+        if (cups != null) {
+            params.put("cups", cups);
+        }
+        params.put("outFrom", outPeriod.from() == null ? null : outPeriod.from().toString());
+        params.put("outTo", outPeriod.to() == null ? null : outPeriod.to().toString());
+        return new CoefficientActivationError(CoefficientActivationErrorCode.SUPPLY_OUT_OF_COMMUNITY, params);
     }
 
     private String resolveCups(UUID supplyId) {

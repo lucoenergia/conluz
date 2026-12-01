@@ -51,6 +51,7 @@ public class CoefficientActivationServiceImpl implements CoefficientActivationSe
     private final ZoneResolver zoneResolver;
     private final CoefficientOverlapCheckRepository overlapCheckRepository;
     private final LockPlantRepository lockPlantRepository;
+    private final CoefficientOutPeriodCheck outPeriodCheck;
     private final Clock clock;
 
     public CoefficientActivationServiceImpl(GetSharingAgreementService getSharingAgreementService,
@@ -61,6 +62,7 @@ public class CoefficientActivationServiceImpl implements CoefficientActivationSe
                                              ZoneResolver zoneResolver,
                                              CoefficientOverlapCheckRepository overlapCheckRepository,
                                              LockPlantRepository lockPlantRepository,
+                                             CoefficientOutPeriodCheck outPeriodCheck,
                                              Clock clock) {
         this.getSharingAgreementService = getSharingAgreementService;
         this.getCoefficientRepository = getCoefficientRepository;
@@ -70,6 +72,7 @@ public class CoefficientActivationServiceImpl implements CoefficientActivationSe
         this.zoneResolver = zoneResolver;
         this.overlapCheckRepository = overlapCheckRepository;
         this.lockPlantRepository = lockPlantRepository;
+        this.outPeriodCheck = outPeriodCheck;
         this.clock = clock;
     }
 
@@ -89,6 +92,9 @@ public class CoefficientActivationServiceImpl implements CoefficientActivationSe
         // writes staged so far leave it, so every item is validated against the projected result.
         Map<UUID, SupplyPartitionCoefficient> timeline = newValidFrom == null
                 ? new LinkedHashMap<>() : loadTimeline(plantId);
+        // Every row a write may touch, as it stands before the request, for the out-period check (SHA-021)
+        Map<UUID, SupplyPartitionCoefficient> before = new LinkedHashMap<>(timeline);
+        before.putAll(foundById);
         // Read from the timeline as it stood before this request. A placement only writes rows of the supplies the
         // agreement holds, so it never touches the row of a leaving supply.
         List<SupplyPartitionCoefficient> leavingClosures = newValidFrom == null
@@ -115,6 +121,7 @@ public class CoefficientActivationServiceImpl implements CoefficientActivationSe
                 Optional<SupplyPartitionCoefficient> predecessor = getCoefficientRepository.findPredecessor(
                         plantId, coefficient.getSupplyId(), coefficient.getId(), coefficient.getValidFrom());
                 writes.add(withValidFromTo(coefficient, null, null));
+                predecessor.ifPresent(p -> before.put(p.getId(), p));
                 predecessor.ifPresent(p -> writes.add(withValidFromTo(p, p.getValidFrom(), coefficient.getValidTo())));
                 continue;
             }
@@ -140,6 +147,7 @@ public class CoefficientActivationServiceImpl implements CoefficientActivationSe
         }
 
         checkNoProjectedOverlap(writes, errors);
+        checkOutPeriods(before, writes, errors);
 
         if (!errors.isEmpty()) {
             throw new CoefficientActivationException(errors);
@@ -216,6 +224,7 @@ public class CoefficientActivationServiceImpl implements CoefficientActivationSe
         }
 
         checkNoProjectedOverlap(writes, errors);
+        checkOutPeriods(foundById, writes, errors);
 
         if (!errors.isEmpty()) {
             throw new CoefficientActivationException(errors);
@@ -301,6 +310,18 @@ public class CoefficientActivationServiceImpl implements CoefficientActivationSe
             if (writesById.containsKey(overlap.second().getId())) {
                 errors.add(activationErrors.errorWithConflict(overlap.second(), overlap.first()));
             }
+        }
+    }
+
+    /**
+     * Run last, once every other check has passed, so it sees the write's complete effects: refuses a coefficient
+     * above 0 the write places or extends into an out period of its supply (SHA-021), after locking those supplies
+     * against their status actions (SUP-021).
+     */
+    private void checkOutPeriods(Map<UUID, SupplyPartitionCoefficient> before, List<SupplyPartitionCoefficient> writes,
+                                 List<CoefficientActivationError> errors) {
+        if (errors.isEmpty()) {
+            errors.addAll(outPeriodCheck.lockAndCheck(before, writes));
         }
     }
 

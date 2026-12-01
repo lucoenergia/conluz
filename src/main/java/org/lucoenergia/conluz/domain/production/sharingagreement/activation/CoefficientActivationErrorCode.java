@@ -36,5 +36,11 @@ public enum CoefficientActivationErrorCode {
     /** set dates: a supply listed among the leaving closures has no activated coefficient starting before the
      * agreement's earliest validFrom, or the agreement has none, so there is no row to close (SHA-013). Params:
      * supplyId, cups. */
-    NO_COEFFICIENT_TO_CLOSE
+    NO_COEFFICIENT_TO_CLOSE,
+    /** A coefficient above 0 that the write places or extends would be in force while its supply is out of its
+     * community (SHA-021): its new period overlaps an out period of the supply. Reported on that coefficient, named by
+     * the request or not, such as a predecessor a join extends. Params: coefficientId, cups, outFrom (the first day of
+     * the out period, or null when the supply was out from the start of its history), outTo (the day it rejoined, or
+     * null when it is still out). */
+    SUPPLY_OUT_OF_COMMUNITY
 }

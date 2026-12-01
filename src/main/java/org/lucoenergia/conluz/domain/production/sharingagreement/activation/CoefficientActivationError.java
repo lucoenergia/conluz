@@ -1,5 +1,7 @@
 package org.lucoenergia.conluz.domain.production.sharingagreement.activation;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -14,7 +16,8 @@ public class CoefficientActivationError {
 
     public CoefficientActivationError(CoefficientActivationErrorCode code, Map<String, String> params) {
         this.code = Objects.requireNonNull(code);
-        this.params = Map.copyOf(params);
+        // Not Map.copyOf: a param may be null, such as the open end of a period
+        this.params = Collections.unmodifiableMap(new LinkedHashMap<>(params));
     }
 
     public CoefficientActivationErrorCode getCode() {
