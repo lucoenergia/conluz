@@ -101,7 +101,7 @@ class SupplyOutPeriodCoefficientControllerTest extends BaseControllerTest {
     }
 
     @Test
-    @DisplayName("SHA-021 AC9 setPartitionCoefficientDates placing a coefficient of 25 % into its supply's out period "
+    @DisplayName("SHA-021 SHA-015 AC9 setPartitionCoefficientDates placing a coefficient of 25 % into its supply's out period "
             + "is refused on that coefficient, and nothing is written")
     void settingADateIntoAnOutPeriodIsRefused() throws Exception {
         SupplyPartitionCoefficient refused = fixture.coefficient(agreement, out, QUARTER, null, null);

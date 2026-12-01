@@ -111,7 +111,7 @@ class CoefficientOutPeriodCheckTest {
     }
 
     @Test
-    @DisplayName("SUP-021 the write locks the supplies of the rows it checks, all in one call, before it reads their "
+    @DisplayName("SHA-007 SUP-021 the write locks the supplies of the rows it checks, all in one call, before it reads their "
             + "status changes")
     void theSuppliesAreLockedBeforeTheirChangesAreRead() {
         UUID first = outSince(JULY_1);
