@@ -37,7 +37,7 @@ public class DisableSupplyRepositoryDatabase implements DisableSupplyRepository 
             // idempotent: already disabled
             return mapper.map(entity);
         }
-        entity.setEnabled(false);
-        return mapper.map(repository.save(entity));
+        repository.updateEnabled(supplyUuid, false);
+        return repository.findById(supplyUuid).map(mapper::map).orElseThrow(() -> new SupplyNotFoundException(id));
     }
 }

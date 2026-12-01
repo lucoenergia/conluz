@@ -32,21 +32,18 @@ class DisableSupplyRepositoryDatabaseTest {
         supplyEntity.setId(uuid);
         supplyEntity.setEnabled(true);
 
-        when(supplyRepository.findById(uuid)).thenReturn(Optional.of(supplyEntity));
         SupplyEntity disabledEntity = new SupplyEntity();
         disabledEntity.setId(uuid);
         disabledEntity.setEnabled(false);
-        when(supplyRepository.save(supplyEntity)).thenReturn(disabledEntity);
+        when(supplyRepository.findById(uuid)).thenReturn(Optional.of(supplyEntity), Optional.of(disabledEntity));
         Supply mockSupply = mock(Supply.class);
         when(supplyEntityMapper.map(disabledEntity)).thenReturn(mockSupply);
 
         Supply result = repositoryDatabase.disable(supplyId);
 
-        assertNotNull(result);
         assertEquals(mockSupply, result);
-        assertFalse(supplyEntity.getEnabled());
-        verify(supplyRepository, times(1)).findById(uuid);
-        verify(supplyRepository, times(1)).save(supplyEntity);
+        verify(supplyRepository, times(1)).updateEnabled(uuid, false);
+        verify(supplyRepository, never()).save(any(SupplyEntity.class));
         verify(supplyEntityMapper, times(1)).map(disabledEntity);
     }
 

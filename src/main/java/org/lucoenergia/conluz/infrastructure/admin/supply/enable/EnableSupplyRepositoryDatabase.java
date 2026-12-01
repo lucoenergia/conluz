@@ -37,7 +37,7 @@ public class EnableSupplyRepositoryDatabase implements EnableSupplyRepository {
             // idempotent: already enabled
             return mapper.map(entity);
         }
-        entity.setEnabled(true);
-        return mapper.map(repository.save(entity));
+        repository.updateEnabled(supplyUuid, true);
+        return repository.findById(supplyUuid).map(mapper::map).orElseThrow(() -> new SupplyNotFoundException(id));
     }
 }

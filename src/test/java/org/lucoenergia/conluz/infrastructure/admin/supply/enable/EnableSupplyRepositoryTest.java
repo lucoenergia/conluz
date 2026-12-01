@@ -30,19 +30,19 @@ class EnableSupplyRepositoryTest {
         SupplyEntity supplyEntity = new SupplyEntity();
         supplyEntity.setId(supplyUuid);
         supplyEntity.setEnabled(false);
-        when(repository.findById(supplyUuid)).thenReturn(Optional.of(supplyEntity));
+        SupplyEntity enabledEntity = new SupplyEntity();
+        enabledEntity.setId(supplyUuid);
+        enabledEntity.setEnabled(true);
+        when(repository.findById(supplyUuid)).thenReturn(Optional.of(supplyEntity), Optional.of(enabledEntity));
         Supply mappedSupply = mock(Supply.class);
-        when(repository.save(supplyEntity)).thenReturn(supplyEntity);
-        when(mapper.map(supplyEntity)).thenReturn(mappedSupply);
+        when(mapper.map(enabledEntity)).thenReturn(mappedSupply);
 
         Supply result = enableSupplyRepositoryDatabase.enable(supplyId);
 
-        assertNotNull(result);
         assertEquals(mappedSupply, result);
-        assertTrue(supplyEntity.getEnabled());
-        verify(repository).findById(supplyUuid);
-        verify(repository).save(supplyEntity);
-        verify(mapper).map(supplyEntity);
+        verify(repository).updateEnabled(supplyUuid, true);
+        verify(repository, never()).save(any(SupplyEntity.class));
+        verify(mapper).map(enabledEntity);
     }
 
     @Test

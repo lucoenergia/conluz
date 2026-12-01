@@ -75,6 +75,18 @@ public interface SupplyRepository extends JpaRepository<SupplyEntity, UUID>, Jpa
     @Query(value = "UPDATE supplies SET user_id = :userId WHERE id = :supplyId", nativeQuery = true)
     int updateOwner(@Param("supplyId") UUID supplyId, @Param("userId") UUID userId);
 
+    /**
+     * The only write of a supply's status: {@code SupplyEntity.enabled} is not updatable, so no save of the entity
+     * writes it (#647). A bulk update, so it reaches the database when it is called; {@code flushAutomatically} writes
+     * anything already pending first, and {@code clearAutomatically} then drops the supply loaded with its previous
+     * status from the persistence context.
+     *
+     * @return the number of supplies updated: 1, or 0 if there is no such supply
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "UPDATE supplies SET enabled = :enabled WHERE id = :supplyId", nativeQuery = true)
+    int updateEnabled(@Param("supplyId") UUID supplyId, @Param("enabled") boolean enabled);
+
     @EntityGraph(attributePaths = {"user", "community", "contract", "distributor", "shelly"})
     List<SupplyEntity> findByUserId(UUID userId);
 
