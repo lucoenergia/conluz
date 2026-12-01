@@ -17,6 +17,9 @@ import org.lucoenergia.conluz.domain.admin.supply.create.CreateSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.UserMother;
 import org.lucoenergia.conluz.domain.admin.user.create.CreateUserRepository;
+import org.lucoenergia.conluz.domain.production.plant.Plant;
+import org.lucoenergia.conluz.domain.production.sharingagreement.SharingAgreement;
+import org.lucoenergia.conluz.domain.production.sharingagreement.SharingAgreementStatus;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.infrastructure.admin.supply.status.SupplyOutPeriodTestFixture;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisConsumptionInfluxFixture;
@@ -403,6 +406,61 @@ class MembershipFiguresActivityControllerTest extends BaseControllerTest {
                 .andExpect(jsonPath("$[2].selfConsumptionKWh").value(0.5));
     }
 
+    // --- Payback ---
+
+    /**
+     * The community has shared energy since 1 June. A's 4393 hours up to 1 December, and B's 1056 before its exit,
+     * each self-consume 0.5 kWh: 2724.5 kWh, 408.675 EUR. Counting B's records after its exit would add 50 kWh an
+     * hour.
+     */
+    @Test
+    @DisplayName("ENM-010 AC8 AC3 payback prices B's savings only until 14 July, whatever was stored after")
+    void paybackPricesBOnlyUntilItsExit() throws Exception {
+        givenAAlwaysActiveAndBOutSince15July();
+        givenTheCommunitySharesEnergySince1June();
+
+        String body = payback()
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.savedEur").value(closeTo(408.675, 0.006)))
+                .andReturn().getResponse().getContentAsString();
+        assertMatchesContract(mockMvc, objectMapper, "MembershipPaybackResponse", body);
+    }
+
+    /**
+     * B self-consumes 0.5 kWh in each of its 1056 hours before its exit and its 2185 after its return, and A in its
+     * 4393: 3817 kWh, 572.55 EUR.
+     */
+    @Test
+    @DisplayName("ENM-010 AC9 payback prices a supply that rejoined again from its return")
+    void paybackPricesASupplyThatRejoinedFromItsReturn() throws Exception {
+        Supply a = supply();
+        Supply b = supply();
+        LocalDate back = LocalDate.of(2026, 9, 1);
+        outPeriods.disable(b, EXIT);
+        outPeriods.enable(b, back);
+        writeHours(a, FIRST_DAY, LAST_DAY, 1f, 0.5f, 0.25f);
+        writeHours(b, FIRST_DAY, EXIT.minusDays(1), 1f, 0.5f, 0.25f);
+        writeHours(b, EXIT, back.minusDays(1), 100f, 50f, 25f);
+        writeHours(b, back, LAST_DAY, 1f, 0.5f, 0.25f);
+        givenTheCommunitySharesEnergySince1June();
+
+        payback()
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.savedEur").value(closeTo(572.55, 0.006)));
+    }
+
+    @Test
+    @DisplayName("ENM-010 SUP-016 AC10 payback prices nothing of a legacy disabled supply")
+    void paybackPricesNothingOfALegacyDisabledSupply() throws Exception {
+        Supply legacy = legacyDisabledSupply();
+        writeHours(legacy, FIRST_DAY, LAST_DAY, 100f, 50f, 25f);
+        givenTheCommunitySharesEnergySince1June();
+
+        payback()
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.savedEur").value(0.0));
+    }
+
     // --- Query count ---
 
     @Test
@@ -425,6 +483,9 @@ class MembershipFiguresActivityControllerTest extends BaseControllerTest {
                 "2026-08-01T00:00:00+02:00", token)));
         assertEquals(1, historyReads(() -> request("/consumption/hourly", "2026-07-14T00:00:00+02:00",
                 "2026-07-17T00:00:00+02:00", token)));
+        givenTheCommunitySharesEnergySince1June();
+        assertEquals(1, historyReads(() -> mockMvc.perform(get(BASE + "/payback", community.getId(), member.getId())
+                .header(HttpHeaders.AUTHORIZATION, token))));
     }
 
     // --- Helpers ---
@@ -440,6 +501,21 @@ class MembershipFiguresActivityControllerTest extends BaseControllerTest {
         writeHours(a, FIRST_DAY, LAST_DAY, 1f, 0.5f, 0.25f);
         writeHours(b, FIRST_DAY, EXIT.minusDays(1), 1f, 0.5f, 0.25f);
         writeHours(b, EXIT, LAST_DAY, 100f, 50f, 25f);
+    }
+
+    /**
+     * A coefficient of a plant of the community in force since 1 June, which is when payback starts counting.
+     */
+    private void givenTheCommunitySharesEnergySince1June() {
+        Plant plant = outPeriods.plant(community);
+        SharingAgreement agreement = outPeriods.agreement(plant, SharingAgreementStatus.PUBLISHED);
+        outPeriods.coefficient(agreement, outPeriods.supply(community), SupplyOutPeriodTestFixture.QUARTER, FIRST_DAY,
+                null);
+    }
+
+    private ResultActions payback() throws Exception {
+        return mockMvc.perform(get(BASE + "/payback", community.getId(), member.getId())
+                .header(HttpHeaders.AUTHORIZATION, loginUser(member)));
     }
 
     private Supply supply() {
