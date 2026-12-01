@@ -76,12 +76,14 @@ class CoefficientActivationServiceImplTest {
     private CoefficientOverlapCheckRepository overlapCheckRepository;
     @Mock
     private LockPlantRepository lockPlantRepository;
+    @Mock
+    private CoefficientOutPeriodCheck outPeriodCheck;
 
     private CoefficientActivationServiceImpl service() {
         when(lockPlantRepository.lockForCoefficientDates(PlantId.of(PLANT_ID))).thenReturn(true);
         return new CoefficientActivationServiceImpl(getSharingAgreementService, getCoefficientRepository,
                 saveCoefficientRepository, recomputeStatusRepository, new CoefficientActivationErrors(getSupplyRepository), zoneResolver,
-                overlapCheckRepository, lockPlantRepository, CLOCK);
+                overlapCheckRepository, lockPlantRepository, outPeriodCheck, CLOCK);
     }
 
     private static final UUID PLANT_ID = UUID.randomUUID();
@@ -165,7 +167,7 @@ class CoefficientActivationServiceImplTest {
         when(lockPlantRepository.lockForCoefficientDates(PlantId.of(PLANT_ID))).thenReturn(false);
         CoefficientActivationServiceImpl serviceUnderTest = new CoefficientActivationServiceImpl(getSharingAgreementService,
                 getCoefficientRepository, saveCoefficientRepository, recomputeStatusRepository, new CoefficientActivationErrors(getSupplyRepository),
-                zoneResolver, overlapCheckRepository, lockPlantRepository, CLOCK);
+                zoneResolver, overlapCheckRepository, lockPlantRepository, outPeriodCheck, CLOCK);
 
         assertThrows(PlantNotFoundException.class,
                 () -> serviceUnderTest.setValidFrom(PLANT_ID, agreementId, LocalDate.now(CLOCK), List.of(UUID.randomUUID())));
@@ -876,7 +878,7 @@ class CoefficientActivationServiceImplTest {
         when(lockPlantRepository.lockForCoefficientDates(PlantId.of(PLANT_ID))).thenReturn(true);
         CoefficientActivationServiceImpl serviceUnderTest = new CoefficientActivationServiceImpl(
                 agreementService, coefficientRepository, saveRepository, recomputeStatusRepository, new CoefficientActivationErrors(getSupplyRepository),
-                resolver, overlapCheckRepository, lockPlantRepository, CLOCK);
+                resolver, overlapCheckRepository, lockPlantRepository, outPeriodCheck, CLOCK);
         serviceUnderTest.setValidFrom(PLANT_ID, agreementId, appliedOn, List.of(coefficientId));
 
         return captor.getValue().getValidFrom();

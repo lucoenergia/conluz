@@ -38,7 +38,7 @@ public class DeleteSupplyController {
                     Deletes the supply with its contract, distributor and Shelly details.
                     **Required: Community Admin of the supply's community.** A platform admin who does not administer it is answered 404, as for any other access to a supply.
 
-                    A supply that a plant is attached to, or for which a sharing agreement holds partition coefficients, is not deleted: the request is answered 409 with `SUPPLY_HAS_PLANTS` or `SUPPLY_HAS_PARTITION_COEFFICIENTS`, and nothing is deleted. To stop using such a supply, disable it instead (`POST /api/v1/supplies/{supplyId}/disable`).
+                    A supply that a plant is attached to, or for which a sharing agreement holds partition coefficients, is not deleted: the request is answered 409 with `SUPPLY_HAS_PLANTS` or `SUPPLY_HAS_PARTITION_COEFFICIENTS`, and nothing is deleted. To stop using a supply that a plant is attached to, move the plant to another supply or delete it first; to stop using one with partition coefficients, disable it instead (`POST /api/v1/supplies/{supplyId}/disable`).
 
                     The supply's consumption and production series are not deleted.
                     """,
@@ -64,11 +64,11 @@ public class DeleteSupplyController {
                                                     {
                                                        "timestamp": "2026-10-17T10:10:25.534035352+02:00",
                                                        "status": 409,
-                                                       "message": "A plant is attached to the supply with ID '3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b', so it cannot be deleted. To stop using it, disable the supply instead.",
+                                                       "message": "A plant is attached to the supply with ID '3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b', so it cannot be deleted. Move the plant to another supply or delete it first.",
                                                        "traceId": "6e602860-80f7-4802-b20f-8b53fb011013",
                                                        "errors": [
                                                          {
-                                                           "message": "A plant is attached to the supply with ID '3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b', so it cannot be deleted. To stop using it, disable the supply instead.",
+                                                           "message": "A plant is attached to the supply with ID '3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b', so it cannot be deleted. Move the plant to another supply or delete it first.",
                                                            "code": "SUPPLY_HAS_PLANTS",
                                                            "params": {
                                                              "supplyId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b"

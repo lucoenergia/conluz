@@ -1,5 +1,7 @@
 package org.lucoenergia.conluz.domain.production.plant;
 
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
@@ -7,6 +9,8 @@ import org.lucoenergia.conluz.domain.admin.supply.SupplyMother;
 import org.lucoenergia.conluz.domain.admin.supply.SupplyNotFoundException;
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.supply.lock.LockSupplyRepository;
+import org.lucoenergia.conluz.domain.admin.supply.status.GetSupplyStatusChangeRepository;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusHistory;
 import org.lucoenergia.conluz.domain.production.plant.get.GetPlantRepository;
 import org.lucoenergia.conluz.domain.production.plant.update.UpdatePlantRepository;
 import org.lucoenergia.conluz.domain.production.plant.update.UpdatePlantService;
@@ -18,7 +22,13 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -35,10 +45,25 @@ class UpdatePlantServiceTest {
     private GetSupplyRepository getSupplyRepository;
     @Mock
     private LockSupplyRepository lockSupplyRepository;
+    @Mock
+    private GetSupplyStatusChangeRepository getStatusChangeRepository;
+
+    /**
+     * Every supply is enabled unless a test says otherwise.
+     */
+    @BeforeEach
+    void everySupplyIsEnabled() {
+        lenient().when(getStatusChangeRepository.findHistories(any())).thenAnswer(invocation -> {
+            Map<SupplyId, SupplyStatusHistory> histories = new HashMap<>();
+            invocation.<Collection<SupplyId>>getArgument(0)
+                    .forEach(id -> histories.put(id, new SupplyStatusHistory(id, true, List.of())));
+            return histories;
+        });
+    }
 
     private UpdatePlantService service() {
         return new UpdatePlantServiceImpl(updatePlantRepository, getPlantRepository, getSupplyRepository,
-                lockSupplyRepository);
+                lockSupplyRepository, getStatusChangeRepository);
     }
 
     @Test
@@ -93,5 +118,24 @@ class UpdatePlantServiceTest {
         Plant current = PlantMother.random(SupplyMother.random().build()).build();
         when(getPlantRepository.findById(PlantId.of(current.getId()))).thenReturn(Optional.of(current));
         return PlantMother.random(target).withId(current.getId()).build();
+    }
+    @Test
+    @DisplayName("PLT-006 SUP-021 moving a plant reads the new supply's status after its lock, and refuses a supply "
+            + "disabled today")
+    void plt006_update_movingThePlant_refusesASupplyDisabledToday() {
+        Supply target = SupplyMother.random().build();
+        SupplyId id = SupplyId.of(target.getId());
+        Plant update = movedTo(target);
+        when(getSupplyRepository.findByCode(SupplyCode.of(target.getCode()))).thenReturn(Optional.of(target));
+        when(lockSupplyRepository.lockAsReferenced(id)).thenReturn(true);
+        when(getStatusChangeRepository.findHistories(Set.of(id)))
+                .thenReturn(Map.of(id, new SupplyStatusHistory(id, false, List.of())));
+
+        assertThrows(SupplyDisabledException.class, () -> service().update(update));
+
+        InOrder order = inOrder(lockSupplyRepository, getStatusChangeRepository);
+        order.verify(lockSupplyRepository).lockAsReferenced(id);
+        order.verify(getStatusChangeRepository).findHistories(Set.of(id));
+        verify(updatePlantRepository, never()).update(any());
     }
 }

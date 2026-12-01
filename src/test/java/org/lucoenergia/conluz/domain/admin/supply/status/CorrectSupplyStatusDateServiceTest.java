@@ -12,6 +12,9 @@ import org.lucoenergia.conluz.domain.admin.supply.disable.DisableSupplyRepositor
 import org.lucoenergia.conluz.domain.admin.supply.enable.EnableSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.supply.lock.LockSupplyRepository;
+import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.GetSupplyPartitionCoefficientRepository;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusHistory;
+import org.lucoenergia.conluz.domain.production.plant.get.GetPlantRepository;
 import org.lucoenergia.conluz.domain.shared.SupplyId;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.time.ZoneResolver;
@@ -29,7 +32,9 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -67,6 +72,10 @@ class CorrectSupplyStatusDateServiceTest {
     @Mock
     private EnableSupplyRepository enableSupplyRepository;
     @Mock
+    private GetPlantRepository getPlantRepository;
+    @Mock
+    private GetSupplyPartitionCoefficientRepository getCoefficientRepository;
+    @Mock
     private ZoneResolver zoneResolver;
 
     private SupplyId supplyId;
@@ -85,6 +94,9 @@ class CorrectSupplyStatusDateServiceTest {
         enabled = change(true, SEPTEMBER_1);
         when(zoneResolver.resolveZoneIdForCommunity(communityId)).thenReturn(MADRID);
         when(lockSupplyRepository.lock(supplyId)).thenReturn(true);
+        when(zoneResolver.resolveApplicationZoneId()).thenReturn(MADRID);
+        when(getStatusChangeRepository.findHistories(Set.of(supplyId)))
+                .thenAnswer(invocation -> Map.of(supplyId, new SupplyStatusHistory(supplyId, true, List.of(disabled, enabled))));
         when(getSupplyRepository.findById(supplyId)).thenReturn(Optional.of(supply));
         when(getStatusChangeRepository.findLatest(supplyId, 2)).thenReturn(List.of(enabled, disabled));
     }
@@ -183,7 +195,8 @@ class CorrectSupplyStatusDateServiceTest {
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
         return new CorrectSupplyStatusDateServiceImpl(new SupplyStatusChanges(lockSupplyRepository,
                 getSupplyRepository, getStatusChangeRepository, createStatusChangeRepository,
-                disableSupplyRepository, enableSupplyRepository, zoneResolver, clock),
+                disableSupplyRepository, enableSupplyRepository, getPlantRepository, getCoefficientRepository,
+                zoneResolver, clock),
                 getStatusChangeRepository, correctStatusChangeRepository, clock);
     }
 }

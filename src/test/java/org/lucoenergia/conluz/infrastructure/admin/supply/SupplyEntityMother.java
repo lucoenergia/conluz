@@ -9,7 +9,6 @@ import org.lucoenergia.conluz.infrastructure.admin.supply.shelly.SupplyShellyEnt
 import org.lucoenergia.conluz.infrastructure.admin.user.UserEntity;
 
 import java.time.LocalDate;
-import java.util.Random;
 import java.util.UUID;
 
 public class SupplyEntityMother {
@@ -23,7 +22,9 @@ public class SupplyEntityMother {
                 .withId(UUID.randomUUID())
                 .withCode(RandomStringUtils.random(20, true, true))
                 .withAddress(RandomStringUtils.random(20, true, true))
-                .withEnabled(new Random().nextBoolean())
+                // Enabled: a disabled supply is out of its community for its whole history (SUP-016), so a test
+                // that needs one says so
+                .withEnabled(true)
                 .withUser(user)
                 .withCommunity(community)
                 .withName(RandomStringUtils.random(10, true, false))

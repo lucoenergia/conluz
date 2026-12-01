@@ -15,6 +15,7 @@ import org.lucoenergia.conluz.domain.production.sharingagreement.activation.Coef
 import org.lucoenergia.conluz.domain.production.sharingagreement.dates.CoefficientDatesRequest;
 import org.lucoenergia.conluz.domain.production.sharingagreement.get.GetSharingAgreementRepository;
 import org.lucoenergia.conluz.domain.shared.PlantId;
+import org.lucoenergia.conluz.infrastructure.production.sharingagreement.activation.CoefficientOutPeriodCheck;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -49,11 +50,13 @@ class SetCoefficientDatesServiceTest {
     private GetSharingAgreementRepository getSharingAgreementRepository;
     @Mock
     private GetSupplyPartitionCoefficientRepository getCoefficientRepository;
+    @Mock
+    private CoefficientOutPeriodCheck outPeriodCheck;
 
     private SetCoefficientDatesServiceImpl service() {
         return new SetCoefficientDatesServiceImpl(lockPlantRepository, planner, saveCoefficientRepository,
                 overlapCheckRepository, recomputeStatusRepository, getSharingAgreementRepository,
-                getCoefficientRepository);
+                getCoefficientRepository, outPeriodCheck);
     }
 
     @Test

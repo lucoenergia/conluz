@@ -4,6 +4,7 @@ import org.lucoenergia.conluz.domain.production.plant.PlantAlreadyExistsExceptio
 import org.lucoenergia.conluz.domain.production.plant.PlantCilAlreadyInUseException;
 import org.lucoenergia.conluz.domain.production.plant.PlantCilInvalidException;
 import org.lucoenergia.conluz.domain.production.plant.SupplyAlreadyHasPlantException;
+import org.lucoenergia.conluz.domain.production.plant.SupplyDisabledException;
 import org.lucoenergia.conluz.domain.production.plant.PlantMissingRegulatoryCodeException;
 import org.lucoenergia.conluz.domain.production.plant.PlantNotFoundException;
 import org.lucoenergia.conluz.domain.production.plant.delete.PlantHasPartitionCoefficientsException;
@@ -112,6 +113,16 @@ public class PlantExceptionHandler {
         );
         return errorBuilder.build(message, RestErrorCode.SUPPLY_ALREADY_HAS_PLANT, Map.of("supplyId", supplyId),
                 HttpStatus.CONFLICT);
+    }
+
+    /**
+     * A 409: the supply a plant is created on, or moved to, is disabled today (PLT-006).
+     */
+    @ExceptionHandler(SupplyDisabledException.class)
+    public ResponseEntity<RestError> handleException(SupplyDisabledException e) {
+        String message = messageSource.getMessage("error.supply.disabled", null, LocaleContextHolder.getLocale());
+        return errorBuilder.build(message, RestErrorCode.SUPPLY_DISABLED,
+                Map.of("supplyId", e.getSupplyId().getId().toString()), HttpStatus.CONFLICT);
     }
 
     /**

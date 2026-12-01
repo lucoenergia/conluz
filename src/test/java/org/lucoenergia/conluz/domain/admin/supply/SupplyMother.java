@@ -23,7 +23,9 @@ public class SupplyMother {
                 .withId(UUID.randomUUID())
                 .withCode(RandomStringUtils.random(20, true, true))
                 .withAddress(RandomStringUtils.random(20, true, true))
-                .withEnabled(new Random().nextBoolean())
+                // Enabled: a disabled supply is out of its community for its whole history (SUP-016), so a test
+                // that needs one says so
+                .withEnabled(true)
                 .withUser(UserMother.randomUserEntity())
                 .withName(RandomStringUtils.random(10, true, false))
                 .withShelly(new org.lucoenergia.conluz.infrastructure.admin.supply.shelly.SupplyShellyEntity.Builder()
@@ -53,7 +55,9 @@ public class SupplyMother {
                 .withId(UUID.randomUUID())
                 .withCode(randomCups())
                 .withAddress(RandomStringUtils.random(20, true, true))
-                .withEnabled(new Random().nextBoolean())
+                // Enabled: a disabled supply is out of its community for its whole history (SUP-016), so a test
+                // that needs one says so
+                .withEnabled(true)
                 .withUser(user)
                 .withName(RandomStringUtils.random(10, true, false))
                 .withShelly(new SupplyShelly.Builder()

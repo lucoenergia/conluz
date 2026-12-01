@@ -3,6 +3,7 @@ package org.lucoenergia.conluz.infrastructure.production.sharingagreement.dates;
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.GetSupplyPartitionCoefficientRepository;
+import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.SupplyPartitionCoefficient;
 import org.lucoenergia.conluz.domain.production.plant.Plant;
 import org.lucoenergia.conluz.domain.production.plant.PlantNotFoundException;
 import org.lucoenergia.conluz.domain.production.plant.get.GetPlantRepository;
@@ -25,6 +26,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -71,9 +73,10 @@ public class CoefficientDatesPlanner {
      * A plan that passed validation, with what the write needs to re-read its effects once written.
      *
      * @param agreements every agreement of the plant, by id, as it stood before the request
+     * @param before     every coefficient of the plant, by id, as it stood before the request
      */
     public record Prepared(CoefficientDatesPlan.Planned planned, UUID communityId,
-                           Map<UUID, SharingAgreement> agreements) {
+                           Map<UUID, SharingAgreement> agreements, Map<UUID, SupplyPartitionCoefficient> before) {
     }
 
     /**
@@ -94,9 +97,10 @@ public class CoefficientDatesPlanner {
         Map<UUID, SharingAgreement> agreements = getSharingAgreementRepository.findByPlantId(plantId, null).stream()
                 .collect(Collectors.toMap(SharingAgreement::getId, Function.identity(), (a, b) -> a, LinkedHashMap::new));
 
+        List<SupplyPartitionCoefficient> timeline = getCoefficientRepository.findAllByPlantId(plantId);
         CoefficientDatesPlan.Result result = CoefficientDatesPlan.plan(new CoefficientDatesPlan.Input(
                 sharingAgreementId,
-                getCoefficientRepository.findAllByPlantId(plantId),
+                timeline,
                 agreements.values(),
                 LocalDate.now(clock.withZone(zoneId)),
                 zoneId,
@@ -107,7 +111,10 @@ public class CoefficientDatesPlanner {
         if (result instanceof CoefficientDatesPlan.Refused refused) {
             throw new CoefficientActivationException(refused.errors().stream().map(activationErrors::error).toList());
         }
-        return new Prepared((CoefficientDatesPlan.Planned) result, communityId, agreements);
+        Map<UUID, SupplyPartitionCoefficient> before = timeline.stream()
+                .collect(Collectors.toMap(SupplyPartitionCoefficient::getId, Function.identity(), (a, b) -> a,
+                        LinkedHashMap::new));
+        return new Prepared((CoefficientDatesPlan.Planned) result, communityId, agreements, before);
     }
 
     /**

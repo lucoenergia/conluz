@@ -9,8 +9,10 @@ import org.lucoenergia.conluz.domain.admin.supply.create.SupplyImportFileRefused
 import org.lucoenergia.conluz.domain.admin.supply.SupplyNotFoundException;
 import org.lucoenergia.conluz.domain.admin.supply.delete.SupplyHasPartitionCoefficientsException;
 import org.lucoenergia.conluz.domain.admin.supply.delete.SupplyHasPlantsException;
+import org.lucoenergia.conluz.domain.admin.supply.disable.SupplyWithPlantCannotBeDisabledException;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyAlreadyDisabledException;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyAlreadyEnabledException;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyOutPeriodOverlapsPartitionCoefficientException;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusChangeNotFoundException;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusDateBeforePreviousException;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusDateInFutureException;
@@ -32,6 +34,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.Period;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -210,6 +213,35 @@ public class SupplyExceptionHandler {
     @ExceptionHandler(SupplyStatusChangeNotFoundException.class)
     public ResponseEntity<RestError> handleException(SupplyStatusChangeNotFoundException e) {
         return refused("error.supply.status.change.not.found", RestErrorCode.SUPPLY_STATUS_CHANGE_NOT_FOUND,
+                HttpStatus.CONFLICT);
+    }
+
+    /**
+     * A 409: a plant is attached to the supply, so it is not disabled (SUP-020). Same code as the deletion's refusal,
+     * with a message about disabling.
+     */
+    @ExceptionHandler(SupplyWithPlantCannotBeDisabledException.class)
+    public ResponseEntity<RestError> handleException(SupplyWithPlantCannotBeDisabledException e) {
+        String message = messageSource.getMessage("error.supply.has.plants.disable", null,
+                LocaleContextHolder.getLocale());
+        return errorBuilder.build(message, RestErrorCode.SUPPLY_HAS_PLANTS,
+                Map.of("supplyId", e.getSupplyId().getId().toString()), HttpStatus.CONFLICT);
+    }
+
+    /**
+     * A 409: the status action would leave the supply out of its community during an activated partition coefficient
+     * above 0 of it (SUP-019). The params name the earliest such coefficient; {@code validTo} is null when it is open.
+     */
+    @ExceptionHandler(SupplyOutPeriodOverlapsPartitionCoefficientException.class)
+    public ResponseEntity<RestError> handleException(SupplyOutPeriodOverlapsPartitionCoefficientException e) {
+        String message = messageSource.getMessage("error.supply.out.period.overlaps.partition.coefficient", null,
+                LocaleContextHolder.getLocale());
+        // A HashMap, since an open coefficient's validTo is sent as null
+        Map<String, String> params = new HashMap<>();
+        params.put("sharingAgreementId", e.getSharingAgreementId().toString());
+        params.put("validFrom", e.getValidFrom().toString());
+        params.put("validTo", e.getValidTo() == null ? null : e.getValidTo().toString());
+        return errorBuilder.build(message, RestErrorCode.SUPPLY_OUT_PERIOD_OVERLAPS_PARTITION_COEFFICIENT, params,
                 HttpStatus.CONFLICT);
     }
 

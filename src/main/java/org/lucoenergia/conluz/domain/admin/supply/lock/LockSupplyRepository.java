@@ -2,6 +2,9 @@ package org.lucoenergia.conluz.domain.admin.supply.lock;
 
 import org.lucoenergia.conluz.domain.shared.SupplyId;
 
+import java.util.Collection;
+import java.util.Set;
+
 /**
  * Locks a supply row for the rest of the caller's transaction, either to delete it or to write a row that references
  * it. It must be called inside a transaction: outside one, the lock would be released at once.
@@ -28,4 +31,12 @@ public interface LockSupplyRepository {
      * @return {@code true} if the supply exists and is now locked, {@code false} if there is no such supply
      */
     boolean lockAsReferenced(SupplyId supplyId);
+
+    /**
+     * {@link #lockAsReferenced} on several supplies, in ascending order of their ids as text, so that two callers
+     * locking overlapping sets take the locks they share in the same order.
+     *
+     * @return the supplies that exist and are now locked; one that does not exist is missing from it
+     */
+    Set<SupplyId> lockAllAsReferenced(Collection<SupplyId> supplyIds);
 }

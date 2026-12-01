@@ -7,6 +7,7 @@ import org.lucoenergia.conluz.domain.production.sharingagreement.dates.Coefficie
 import org.lucoenergia.conluz.domain.production.sharingagreement.dates.CoefficientDatesOutcome;
 import org.lucoenergia.conluz.domain.production.sharingagreement.dates.CoefficientDatesPlan;
 import org.lucoenergia.conluz.domain.production.sharingagreement.dates.CoefficientDatesRequest;
+import org.lucoenergia.conluz.infrastructure.production.sharingagreement.activation.CoefficientOutPeriodCheck;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -28,6 +29,8 @@ class PreviewCoefficientDatesServiceTest {
 
     @Mock
     private CoefficientDatesPlanner planner;
+    @Mock
+    private CoefficientOutPeriodCheck outPeriodCheck;
 
     @Test
     @DisplayName("SHA-014 the preview returns the planned effects, and only plans: it neither locks nor writes")
@@ -35,14 +38,18 @@ class PreviewCoefficientDatesServiceTest {
         CoefficientDatesEffects effects = new CoefficientDatesEffects(List.of(), List.of(), List.of(), List.of(),
                 new CoefficientDatesEffects.CommunityStartChange(null, null));
         CoefficientDatesPlanner.Prepared prepared = new CoefficientDatesPlanner.Prepared(
-                new CoefficientDatesPlan.Planned(List.of(), effects), UUID.randomUUID(), Map.of());
+                new CoefficientDatesPlan.Planned(List.of(), effects), UUID.randomUUID(), Map.of(), Map.of());
         CoefficientDatesOutcome outcome = new CoefficientDatesOutcome(effects, Map.of(), Map.of());
         when(planner.plan(PLANT_ID, AGREEMENT_ID, REQUEST)).thenReturn(prepared);
         when(planner.outcome(effects, Map.of())).thenReturn(outcome);
 
-        // The service is built over the planner alone: it has no lock, no save and no recompute to call.
-        assertThat(new PreviewCoefficientDatesServiceImpl(planner).previewDates(PLANT_ID, AGREEMENT_ID, REQUEST))
+        // The service is built over the planner and the out-period check: it has no lock, no save and no recompute
+        // to call, and it runs the check without its locks.
+        assertThat(new PreviewCoefficientDatesServiceImpl(planner, outPeriodCheck)
+                .previewDates(PLANT_ID, AGREEMENT_ID, REQUEST))
                 .isSameAs(outcome);
+        verify(outPeriodCheck).check(Map.of(), List.of());
+        verifyNoMoreInteractions(outPeriodCheck);
         verify(planner).plan(PLANT_ID, AGREEMENT_ID, REQUEST);
         verify(planner).outcome(effects, Map.of());
         verifyNoMoreInteractions(planner);

@@ -7,6 +7,10 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 @Repository
 @Transactional(propagation = Propagation.MANDATORY)
 public class LockSupplyRepositoryDatabase implements LockSupplyRepository {
@@ -25,5 +29,15 @@ public class LockSupplyRepositoryDatabase implements LockSupplyRepository {
     @Override
     public boolean lockAsReferenced(SupplyId supplyId) {
         return repository.lockAsReferencedById(supplyId.getId()).isPresent();
+    }
+
+    @Override
+    public Set<SupplyId> lockAllAsReferenced(Collection<SupplyId> supplyIds) {
+        if (supplyIds.isEmpty()) {
+            return Set.of();
+        }
+        return repository.lockAllAsReferencedByIdIn(supplyIds.stream().map(SupplyId::getId).toList()).stream()
+                .map(SupplyId::of)
+                .collect(Collectors.toSet());
     }
 }
