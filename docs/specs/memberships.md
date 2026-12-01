@@ -420,7 +420,8 @@ lazily, as issues touch it.
   its top level, under the names `MemberResponse` gives them (`fullName`, `memberNumber`, `contactEmail`,
   `address`, `phoneNumber`), together with the member's `personalId`; its `user` MUST carry the account's id and
   nothing else. A supply (`getSupply`, `getAllSupplies`, `getSuppliesByUserId`, `createSupply`, `updateSupply`,
-  `enableSupply`, `disableSupply`) MUST carry its owner's member record in the supply's community as
+  `enableSupply`, `disableSupply`, `transferSupplyOwnership`, `correctSupplyStatusDate`) MUST carry its owner's
+  member record in the supply's community as
   `ownerRecord`, under the same names, whoever the caller is; its `user` MUST carry the owner's id and nothing
   else, and be null when the supply has no owner. When the supply has no owner, or its owner has no membership
   in the supply's community, `ownerRecord` MUST be null, never filled from the account. A community's admin names
@@ -443,7 +444,8 @@ lazily, as issues touch it.
   the account of any user it read. #447 removed `createMembership` and `updateUser`, which answered such a user
   too. #448 moved the record of a membership to its top level and the record of a supply's owner to
   `ownerRecord`, reduced their embedded user to its id, and replaced the blank fields of an owner without a
-  record with a null `ownerRecord`.
+  record with a null `ownerRecord`. #647 added `transferSupplyOwnership` and `correctSupplyStatusDate` to the
+  operations that answer a supply, which already carried the record.
 
 ### MEM-027 — A community admin enables and disables the memberships of their community's members
 

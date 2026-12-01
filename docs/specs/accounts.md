@@ -6,7 +6,7 @@
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tags `Authentication`, `Users`; operations `login`, `requestPasswordReset`, `resetPassword`, `acceptInvitation`, `getCurrentUser`, `updateProfile`, `init`, `registerMember`, `inviteCommunityAdmin`, `importMembers`, `enableUser`, `disableUser`, `deleteUser`, `getAllUsers`, `getUserById`, `getSuppliesByUserId`, `changePassword`, `getPlatformAdmins`, `revokePlatformAdmin`, `invitePlatformAdmin`, `resendPlatformAdminInvitation`, `revokePlatformAdminInvitation`, `inspectInvitation`, `acceptInvitationAsCurrentUser` |
 | **Related ADRs** | ADR-0003 (`docs/architecture/adr/0003-separate-person-accounts-from-community-member-records.md`), ADR-0004 (`docs/architecture/adr/0004-grant-platform-admin-only-through-an-accepted-invitation-confirmed-out-of-band.md`), ADR-0006 (`docs/architecture/adr/0006-lower-the-minimum-password-length-to-10-code-points-to-ease-access-for-non-technical-members.md`) |
-| **Last reviewed against code** | #614 |
+| **Last reviewed against code** | #647 |
 
 ## Purpose
 
@@ -157,17 +157,19 @@ existing paths treat them; the rest of the capability is specified lazily, as is
   delete a user is ACC-008's: since #446, nobody over the API, so these rules apply to the deletion itself, wherever
   it is started from. Memberships the user invited MUST be kept, with no inviter
   (MEM-003); sharing agreements and distributor files the user created, edited or uploaded MUST be kept, with no
-  creator, editor or uploader. The deletion MUST lock the user row before checking for supplies; supply creation
+  creator, editor or uploader; supply status changes and their corrections the user made MUST be kept, with no
+  author (SUP-013, SUP-015). The deletion MUST lock the user row before checking for supplies; supply creation
   locks the same row (SUP-002), so a supply created at the same time either refuses the deletion or finds the user
   gone. A deletion MUST never fail with an unhandled database error.
 - **Rationale:** A membership cannot exist without its account, and since #388 every registered user has one, so
   deleting the account alone always failed on the membership's foreign key. A supply carries the community's
   energy data and its sharing agreements, so it is removed deliberately (SUP-001), never as a side effect of
   deleting its owner; a supply owner's access is withdrawn by disabling the account (`disableUser`). Who invited a
-  member, or created, edited or uploaded an agreement's records, is a historical detail; the records themselves
-  belong to the community and must outlive the person.
+  member, or created, edited or uploaded an agreement's records, or changed a supply's status, is a historical
+  detail; the records themselves belong to the community and must outlive the person.
 - **Source:** #412, ADR-0003 §1. #452 applied ACC-013's last-platform-admin rule, which until then refused any
-  platform admin while at most one was enabled, whoever the target was. #480 applied it under ACC-013's lock.
+  platform admin while at most one was enabled, whoever the target was. #480 applied it under ACC-013's lock. #647
+  kept supply status changes and their corrections, with no author.
 
 ### ACC-010 — Member registration, admin invitations and the member import accept only a valid DNI, NIE or NIF
 
