@@ -5,8 +5,8 @@
 | **Prefix** | `ENM` |
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tag `Memberships`; operations `getMembershipEnergyMetrics`, `getMembershipHourlyProfile` |
-| **Related ADRs** | — |
-| **Last reviewed against code** | #604 |
+| **Related ADRs** | ADR-0007 |
+| **Last reviewed against code** | #652 |
 
 ## Purpose
 
@@ -20,9 +20,10 @@ the rest of the capability is specified lazily, as issues touch it.
 | Term | Meaning |
 | --- | --- |
 | Published record | An hourly record that carries self-consumed energy, zero included. Datadis sends a month's consumption and the surplus the meter measured as the days go by, but self-consumed energy only once it publishes the month. |
-| Published month (of a supply) | A complete calendar month, in the community's time zone, in which the supply's published records cover at least 90 % of the hours it could have published (ENM-001). |
+| Active hours (of a supply) | Its hours outside every one of its out periods (SUP-013, SUP-016): the hours it is in its community. An out period starts and ends at local midnight in the community's time zone (ENM-010). |
+| Published month (of a supply) | A complete calendar month, in the community's time zone, in which the supply's published records cover at least 90 % of the hours it could have published, which are its active hours (ENM-001). |
 | Reference month | The month `LATEST_PUBLISHED_MONTH` resolves to, and the only month the hourly profile reports on (ENM-002). |
-| Coverage | The hourly consumption records found against the hours the period spans times the supplies of the membership. It measures consumption records, not publication. |
+| Coverage | The hourly consumption records found in each supply's active hours against those active hours, added up across the supplies of the membership: the hours the period spans times the supplies when none of them was out. It measures consumption records, not publication. |
 | Plant's own supply | As defined in SEM: the supply a plant is attached to, whose Datadis surplus is stored as 0. |
 
 ## Rules
@@ -30,10 +31,12 @@ the rest of the capability is specified lazily, as issues touch it.
 ### ENM-001 — A month is published for a supply when 90 % of its possible hours are published
 
 - **Status:** Active
-- **Rule:** A month MUST count as published for a supply when its published records number at least
-  90 % of the hours from the later of the month's first hour and the supply's first published record
-  to the end of the month, counted in the community's time zone. A record carrying surplus but no
-  self-consumed energy MUST NOT count as published, however large the surplus.
+- **Rule:** A month MUST count as published for a supply when its published records in its active
+  hours number at least 90 % of its active hours from the later of the month's first hour and the
+  supply's first published record in its active hours to the end of the month, counted in the
+  community's time zone (ENM-010). A month without an active hour of the supply MUST NOT count as
+  published for it. A record carrying surplus but no self-consumed energy MUST NOT count as
+  published, however large the surplus.
 - **Rationale:** Before #382 a month counted as published as soon as one record carried
   self-consumed or surplus energy above zero. Datadis sends the measured surplus from the first day,
   so a month holding 0.198 kWh of surplus over its first twelve days was resolved and the member home
@@ -43,8 +46,10 @@ the rest of the capability is specified lazily, as issues touch it.
   Judging from the supply's first published record keeps a supply whose assigned production started
   mid-month from having its first month skipped for good. The threshold is a constant,
   `ReferenceMonthResolver.PUBLISHED_HOURS_MIN_PERCENT`, stated in both operation descriptions: a
-  change in Datadis's publication rhythm changes when a month reaches it, not what it means.
-- **Source:** #382
+  change in Datadis's publication rhythm changes when a month reaches it, not what it means. #652
+  counted a supply only in its active hours (ENM-010): a supply that left mid-month is judged over the
+  days it was in its community, and its records after the exit, an anomaly, publish nothing.
+- **Source:** #382; #652 counted only the supply's active hours
 
 **Scenarios**
 
@@ -56,6 +61,15 @@ Then August is resolved
 Given a supply whose first published record is on 15 August and every later August hour is published
 When the reference month is resolved
 Then August is resolved, although 408 of its 744 hours are published
+
+Given a supply out of its community since 15 July, every July hour of which is published
+And another supply of the member whose last published month is June
+When the reference month is resolved
+Then July is resolved, the first supply's 336 active hours being published
+
+Given the only supply with published records in November is out of its community since July
+When the reference month is resolved
+Then November is not resolved
 ```
 
 ### ENM-002 — The reference month is the latest month published for any supply in the window
@@ -94,10 +108,12 @@ Then August is resolved, although 408 of its 744 hours are published
 
 - **Status:** Active
 - **Rule:** Coverage MUST still be reported for the resolved month, including the hours without a
-  record of a month that qualified under ENM-001.
+  record of a month that qualified under ENM-001. The hours a supply is expected to have recorded
+  MUST be its active hours, and only its records in them MUST count (ENM-010).
 - **Rationale:** ENM-001 chooses the month; it does not replace the signal of scattered gaps within
-  it.
-- **Source:** #382
+  it. #652: an hour the supply was out of its community is not a gap; counting it would show a supply
+  that left as incomplete for good.
+- **Source:** #382; #652 expected only the supply's active hours
 
 ### ENM-006 — The membership self-consumption ratio is computed once over its regular supplies
 
@@ -179,6 +195,43 @@ Given a plant's own supply with surplus records for every hour of November and t
 And its December surplus stored as 0 for every hour
 When its latest published month is resolved in January
 Then November is resolved
+```
+
+### ENM-010 — A membership figure counts each supply only in its active hours
+
+- **Status:** Active
+- **Rule:** Every membership figure (`getMembershipEnergyMetrics`, `getMembershipHourlyProfile`, the
+  three membership series, the reference month, `getMembershipPayback`) MUST count each supply only
+  in its active hours: the hours outside its out periods (SUP-013, SUP-016). Records in out hours MUST
+  be ignored. A supply's possible hours in a bucket or period, for the publication threshold and the
+  coverage, MUST be its active hours. A supply MUST count in a bucket or period only when it has an
+  active hour there; a supply with no active hour in the whole period MUST be left out of the figure,
+  as if the member did not own it. When no period resolves, the supplies counted MUST be those with an
+  active hour in the range searched for one.
+- **Rationale:** ADR-0007 §4. A supply that left its community kept counting in every month after
+  its exit, as "1 de 2 puntos con datos", and weighed on the ratios, the coverage, the reference month
+  and the payback; data stored after an exit is a sharing anomaly and was added to the member's
+  figures.
+- **Source:** #652, ADR-0007
+
+**Scenarios**
+
+```gherkin
+Given a member with supply A, always in its community, and supply B, out since 15 July 2026
+When the membership energy metrics are read for July
+Then both supplies count and have data, and B contributes and is expected only from 1 to 14 July
+
+Given the same member
+When the membership energy metrics are read for August
+Then only A counts: one supply with data out of one, and coverage over A alone
+
+Given B stored records after 15 July
+When any membership figure is read
+Then none of those records adds energy, savings, coverage or publication
+
+Given a supply disabled before status changes were dated, with no recorded change
+When any membership figure is read
+Then the supply is left out of it
 ```
 
 ## Impossible states

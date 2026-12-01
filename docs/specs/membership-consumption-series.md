@@ -5,8 +5,8 @@
 | **Prefix** | `MCS` |
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tag `Memberships`; operations `getMembershipMonthlyConsumption`, `getMembershipDailyConsumption`, `getMembershipHourlyConsumption` |
-| **Related ADRs** | — |
-| **Last reviewed against code** | #569 |
+| **Related ADRs** | ADR-0007 |
+| **Last reviewed against code** | #652 |
 
 ## Purpose
 
@@ -23,11 +23,11 @@ issues touch it.
 
 | Term | Meaning |
 | --- | --- |
-| Membership's supplies | The supplies the member currently owns in the community, the same set the membership energy metrics read. |
+| Membership's supplies | The supplies the member owns in the community, each counted only in its active hours (ENM-010), the same set the membership energy metrics read. |
 | Published record | An hourly record that carries self-consumption, zero included. Datadis publishes a month's self-consumption around the 10th of the following month; until then the month's records carry consumption and surplus but no self-consumption. |
-| Supply with data (in a month) | A supply whose published records of that local month, inside the period, number at least 90 % of the month's hours inside the period (the threshold of ENM-001). |
-| Supply with data (on a day) | A supply whose published records of that local day, inside the period, number at least 90 % of the day's hours inside the period (the threshold of ENM-001). |
-| Supply with data (in an hour) | A supply whose hourly record of that hour is published. |
+| Supply with data (in a month) | A supply whose published records of that local month, inside the period and its active hours, number at least 90 % of its active hours of the month inside the period (the threshold of ENM-001). |
+| Supply with data (on a day) | A supply whose published records of that local day, inside the period and its active hours, number at least 90 % of its active hours of the day inside the period (the threshold of ENM-001). |
+| Supply with data (in an hour) | A supply in its community that hour whose hourly record of that hour is published. |
 | Gap | A month, a day or an hour in which no supply of the membership has data. |
 | Measured zero | A month, a day or an hour in which at least one supply has data, and its records carry no energy. |
 
@@ -74,14 +74,16 @@ Then 10 May reports zero energy, null savings and a null tariff source, and no s
 - **Status:** Active
 - **Rule:** Each bucket of the membership daily series MUST be the sum, computed on the server, of
   the figures of the membership's supplies with data that day, savings included, and MUST report
-  how many supplies the membership has and how many of them have data that day. The daily bucket
-  sums only the supplies with data under the criterion above: a supply's published records of the
-  day reach 90 % of the day's hours inside the period.
+  how many of the membership's supplies have an active hour that day and how many of them have data
+  that day. The daily bucket sums only the supplies with data under the criterion above: a supply's
+  published records of the day reach 90 % of its active hours of the day inside the period
+  (ENM-010).
 - **Rationale:** Aggregates are computed on the server, never in the client. The two counts make a
   partly reported day visible: a day where fewer supplies stored data than the membership has is
   incomplete, which its totals alone cannot show. Before publication a record carries no
-  self-consumption, and must not be read as 0.
-- **Source:** #410, #569
+  self-consumption, and must not be read as 0. #652: a day after a supply left its community is
+  neither complete nor incomplete for it, so the supply is not counted there (ENM-010).
+- **Source:** #410, #569; #652 counted a supply only on its active days
 
 **Scenarios**
 
@@ -94,6 +96,10 @@ And its energy and savings are that supply's
 Given a membership with two supplies whose records carry self-consumption at 9 and at 8 of the 10 hours from 00:00 to 10:00 on 10 June
 When its daily series is read over those 10 hours
 Then the day reports two supplies, one of them with data
+
+Given a membership with supply A, always in its community, and supply B, out since 15 July 2026
+When its daily series is read from 13 to 16 July
+Then 13 and 14 July report two supplies, both with data, and 15 and 16 July one
 ```
 
 ### MCS-003 — The hourly series emits every hour by its start instant, sums the supplies with data, and a gap has no savings
@@ -102,7 +108,8 @@ Then the day reports two supplies, one of them with data
 - **Rule:** The membership hourly series MUST emit every whole hour starting inside the clipped
   period, keyed by `startsAt`, under the same rule as the supply hourly series (SCS-001), whether or
   not any supply stored a record that hour. Each bucket MUST be the server-side sum of the figures of
-  the member's supplies with data that hour, with the supply counts, as MCS-002 states for a day. It
+  the member's supplies with data that hour, with the supply counts, as MCS-002 states for a day: a
+  supply counts in an hour only when the hour is one of its active hours (ENM-010). It
   MUST report `savingsEur` and `tariffSource` null when no supply has data that hour, and only
   then; a measured zero MUST report savings of zero, as MCS-001 states for a day. The hourly bucket
   sums only the supplies whose record carries self-consumption.
@@ -110,8 +117,9 @@ Then the day reports two supplies, one of them with data
   and a gap and a measured zero are different statements. An hour is matched across supplies by the
   instant it starts at, never by its local date and time, which two hours share on the day the
   clocks go back; summing by label would merge them. Before publication a record carries no
-  self-consumption, and must not be read as 0.
-- **Source:** #546, #569
+  self-consumption, and must not be read as 0. #652: an hour a supply is out of its community is not
+  one of its hours (ENM-010).
+- **Source:** #546, #569; #652 counted a supply only in its active hours
 
 **Scenarios**
 
@@ -125,6 +133,10 @@ And an hour in which neither supply stored a record has null savings and a null 
 Given a membership whose second supply's record at 12:00 on 10 June carries consumption but no self-consumption
 When its hourly series is read for that day
 Then 12:00 counts only the first supply as with data, and sums only its figures
+
+Given a membership with supply A, always in its community, and supply B, out since 15 July 2026
+When its hourly series is read from 22:00 on 14 July to 02:00 on 15 July, in Europe/Madrid
+Then 22:00 and 23:00 report two supplies, and 00:00 and 01:00 one
 
 Given a membership whose two supplies stored records at both 02:00 hours of 27 October 2024
 When its hourly series is read for that day
@@ -140,20 +152,29 @@ And the two 02:00 hours have the start instants 02:00+02:00 and 02:00+01:00, eac
   midnight on day 1, in the community's time zone, falls inside the period as clipped under EPR-002,
   in chronological order, whether or not any supply has data that month. Each bucket MUST be the
   server-side sum of the figures of the membership's supplies with data that month, counting only
-  each supply's records inside the period and pricing their savings over the same hours, with the
-  supply counts, as MCS-002 states for a day; a gap and a measured zero follow MCS-001.
+  each supply's records inside the period and its active hours and pricing their savings over the
+  same hours, with the supply counts, as MCS-002 states for a day; a gap and a measured zero follow
+  MCS-001. The threshold MUST be a share of the supply's active hours of the month inside the period,
+  and a supply MUST count in a month only when it has an active hour in it (ENM-010).
 - **Rationale:** The monthly pre-aggregates store missing self-consumption as 0. They also keep no
   count of the records carrying it, so they cannot tell a published month from one aggregated
   before publication; a supply published later than another was summed as zero and the month was
   not marked partial, while the daily view of the same month was. Building the month from the
   hourly records, with the threshold the community monthly series applies (#554), makes every
   membership series count the same supplies with data. A month the period ends inside is summed and
-  priced over its hours inside the period, as a day is, rather than as a whole calendar month.
-- **Source:** #569
+  priced over its hours inside the period, as a day is, rather than as a whole calendar month. #652:
+  a supply that left mid-month is judged, summed and priced over its days in its community, and a
+  month it was out of entirely does not count it (ENM-010).
+- **Source:** #569; #652 counted a supply only in its active hours
 
 **Scenarios**
 
 ```gherkin
+Given a membership with supply A, always in its community, and supply B, out since 15 July 2026
+When its monthly series is read from June to September
+Then June and July count two supplies, August and September one
+And July sums B only until 14 July, B passing the threshold over its 336 active hours
+
 Given a membership with two supplies, the first published for June 2024 and the second with records in June that carry no self-consumption
 When its monthly series is read for June
 Then June reports two supplies, one of them with data, and the first supply's energy and savings
@@ -178,6 +199,5 @@ Then June reports the sums of the hourly records
 
 | Exception | Reason | Expires when | Source |
 | --- | --- | --- | --- |
-| Disabled supplies are part of the membership's supplies: they count in the number of supplies and are summed when they have data. | The daily, hourly and monthly series reuse the supply set of the membership energy metrics, pending a decision on what a disabled supply means for a member's figures. | That decision is taken and applied to every membership series. | #410, #546, #569 |
-| Each supply's day is bucketed in the supply's time zone and folded into the community's day by date. | Both zones resolve to the application zone today, so the dates agree. | Supply or community time zones become configurable separately. | #410 |
+| Each supply's day is bucketed in the supply's time zone and folded into the community's day by date, and cut at its out periods' midnights in the community's time zone. | Both zones resolve to the application zone today, so the dates and the midnights agree. | Supply or community time zones become configurable separately. | #410 |
 | A period of the hourly series that holds no whole hour start (for example `[10:30, 10:45)`) returns no bucket. | EPR-001 only requires the start to be before the end, and every hour that starts inside such a period is emitted: there is none, as in the supply hourly series. | A minimum length or hour-aligned bounds are required. | #546 |
