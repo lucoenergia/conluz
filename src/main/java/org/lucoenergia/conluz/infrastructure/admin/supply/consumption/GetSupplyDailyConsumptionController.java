@@ -73,7 +73,8 @@ public class GetSupplyDailyConsumptionController {
                     10th of the following month; until then the supply's records carry consumption
                     but no self-consumption. A day has data only
                     when its records carrying self-consumption cover at least 90 % of the day's hours
-                    inside the range. A day without data -- below that, or without any record -- is
+                    inside the range. A day the supply was out of its community, from the day it left
+                    to the day it rejoined, has no data, whatever was stored for it. A day without data -- below that, or without any record -- is
                     returned with zero energy, a null `obtainMethod` and savings of `0.00`, even when
                     its consumption is already known, so that no false self-consumption or savings is
                     shown; its consumption appears once its self-consumption is published.

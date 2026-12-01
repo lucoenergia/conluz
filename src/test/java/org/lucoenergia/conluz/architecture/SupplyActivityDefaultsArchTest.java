@@ -14,7 +14,6 @@ import org.lucoenergia.conluz.domain.admin.community.membership.energymetrics.Me
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivity;
 import org.lucoenergia.conluz.domain.consumption.ReferenceMonthResolver;
 import org.lucoenergia.conluz.infrastructure.admin.community.energy.CommunityEnergyScopeResolverImpl;
-import org.lucoenergia.conluz.infrastructure.consumption.GetSupplyEnergyMetricsServiceImpl;
 import org.lucoenergia.conluz.infrastructure.consumption.ReferenceMonthResolverImpl;
 import org.lucoenergia.conluz.infrastructure.production.plant.surplusclaim.GetPlantSurplusClaimServiceImpl;
 
@@ -51,9 +50,7 @@ public class SupplyActivityDefaultsArchTest extends BaseArchTest {
             ReferenceMonthResolverImpl.class.getName(), Set.of("always"),
             MembershipEnergyMetricsScope.class.getName(), Set.of("always"),
             GetPlantSurplusClaimServiceImpl.class.getName(), Set.of("resolveLatestPublishedMonth"),
-            CommunityEnergyScopeResolverImpl.class.getName(), Set.of("resolveLatestPublishedMonth"),
-            // The single-supply figures, until #652 cuts them as well.
-            GetSupplyEnergyMetricsServiceImpl.class.getName(), Set.of("resolveLatestPublishedMonth"));
+            CommunityEnergyScopeResolverImpl.class.getName(), Set.of("resolveLatestPublishedMonth"));
 
     @Test
     void productionCodeNeverTreatsASupplyAsAlwaysActive() {

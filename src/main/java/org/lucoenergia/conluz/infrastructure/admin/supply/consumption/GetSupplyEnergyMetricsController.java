@@ -58,6 +58,11 @@ public class GetSupplyEnergyMetricsController {
                     different magnitude weigh differently. A ratio whose denominator is zero is returned as
                     `null`, never as `0`.
 
+                    The supply counts only while it is in its community: the hours from the day it left to
+                    the day it rejoined are not part of any figure, its records stored in them are ignored,
+                    and they are neither expected nor missing. Its figures are therefore its share of its
+                    owner's membership figures.
+
                     **Authorization Rules:**
                     - Community Admins can retrieve energy metrics for any supply they administer
                     - Supply owners can only retrieve energy metrics for their own supplies
@@ -76,14 +81,14 @@ public class GetSupplyEnergyMetricsController {
                       of the same owner is never chosen. An hourly record is published when it carries
                       self-consumed energy, zero included, and surplus alone does not count. A month is
                       published when at least 90% of the hours it could have published carry it: the hours
-                      of the month from the later of its first hour and the supply's first published
-                      record. An unpublished or partly published month is skipped and the search continues
+                      of the month it was in its community, from the later of its first hour and the
+                      supply's first published record. An unpublished or partly published month is skipped and the search continues
                       backwards through the 24 complete months before the current one. The current month is
                       never a candidate. The period runs from `00:00` of the first day of the month to
                       `00:00` of the first day of the next month. Combining it with `startDate` or
                       `endDate` is a bad request.
                     - Neither: from the supply's earliest stored record to the end of the hour of its
-                      latest.
+                      latest, counting only the records stored while it was in its community.
 
                     When no period can be resolved -- no published month in the search window, or no
                     stored record at all -- the response is still successful, with null period bounds,
@@ -92,8 +97,8 @@ public class GetSupplyEnergyMetricsController {
                     """ + EnergyPeriodApiDocs.RANGE_BOUNDS + """
 
                     The `coverage` object reports how many hourly records were found against how many hours
-                    the period spans, so a partially synchronised period can be told apart from a genuinely
-                    low ratio. Hours without a record are left out of the sums; they are never counted as
+                    of the period the supply was in its community, so a partially synchronised period can
+                    be told apart from a genuinely low ratio. Hours without a record are left out of the sums; they are never counted as
                     zero.
 
                     **Savings:**

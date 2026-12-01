@@ -61,22 +61,8 @@ public class PublishedMonthlyConsumptionReaderImpl implements PublishedMonthlyCo
 
     @Override
     public Map<UUID, List<SupplyConsumptionBucket>> getPublishedMonths(List<Supply> supplies,
-                                                                       EnergyMetricsPeriod period, ZoneId zone) {
-        return read(supplies, period, zone, null);
-    }
-
-    @Override
-    public Map<UUID, List<SupplyConsumptionBucket>> getPublishedMonths(List<Supply> supplies,
                                                                        EnergyMetricsPeriod period, ZoneId zone,
                                                                        Map<SupplyId, SupplyActivity> activities) {
-        return read(supplies, period, zone, activities);
-    }
-
-    /**
-     * @param activities the supplies' activity, or null to read every stored day
-     */
-    private Map<UUID, List<SupplyConsumptionBucket>> read(List<Supply> supplies, EnergyMetricsPeriod period,
-                                                          ZoneId zone, Map<SupplyId, SupplyActivity> activities) {
         Instant from = period.getStartDate().toInstant();
         Instant toExclusive = period.getEndDate().toInstant();
         List<YearMonth> months = period.monthsStartingIn(zone);
@@ -86,11 +72,10 @@ public class PublishedMonthlyConsumptionReaderImpl implements PublishedMonthlyCo
 
         Map<UUID, List<SupplyConsumptionBucket>> bucketsBySupply = new HashMap<>();
         for (Supply supply : supplies) {
-            SupplyActivity activity = activities == null ? null
-                    : activities.get(SupplyId.of(supply.getId())).within(from, toExclusive);
+            SupplyActivity activity = activities.get(SupplyId.of(supply.getId())).within(from, toExclusive);
             // A day in an out period is ignored, as if it had no record: out periods start at local midnight.
             List<DailyPublishedAggregate> days = daysBySupplyCode.getOrDefault(supply.getCode(), List.of()).stream()
-                    .filter(day -> activity == null || activity.isActiveAt(day.day().atStartOfDay(zone).toInstant()))
+                    .filter(day -> activity.isActiveAt(day.day().atStartOfDay(zone).toInstant()))
                     .toList();
             Map<YearMonth, MonthlyPublishedAggregate> foldedMonths = MonthlyPublishedAggregate.foldIntoMonths(days);
             List<SupplyConsumptionBucket> buckets = new ArrayList<>();
@@ -98,12 +83,6 @@ public class PublishedMonthlyConsumptionReaderImpl implements PublishedMonthlyCo
             for (YearMonth month : months) {
                 MonthlyPublishedAggregate totals = foldedMonths.get(month);
                 if (totals == null) {
-                    continue;
-                }
-                if (activity == null) {
-                    if (totals.isPublishedWithin(period, zone)) {
-                        buckets.add(price(supply, totals, period, zone));
-                    }
                     continue;
                 }
                 EnergyMetricsPeriod inPeriod = monthInside(month, period, zone);
@@ -121,27 +100,10 @@ public class PublishedMonthlyConsumptionReaderImpl implements PublishedMonthlyCo
     }
 
     /**
-     * Prices the month over its hours inside the period -- the same interval its energy totals --
-     * handing the calculator the month's self-consumption as the bucket reports it, as the daily
-     * series does for a day.
-     * A selected month starts inside the period, so only its end can need clipping.
-     */
-    private SupplyConsumptionBucket price(Supply supply, MonthlyPublishedAggregate totals,
-                                          EnergyMetricsPeriod period, ZoneId zone) {
-        EnergyMetricsPeriod inPeriod = monthInside(totals.month(), period, zone);
-        DatadisConsumption consumption = toConsumption(supply, totals);
-        // The figure reported beside the savings, read exactly as reported, as the daily series prices.
-        SupplySavings savings = supplySavingsCalculator.estimate(supply, inPeriod.getStartDate().toInstant(),
-                inPeriod.getEndDate().toInstant(),
-                DatadisEnergyValues.exactlyAsReported(consumption.getSelfConsumptionEnergyKWh()).doubleValue());
-        return SupplyConsumptionBucket.of(consumption, savings, true);
-    }
-
-    /**
-     * Prices the month over its active hours inside the period alone (ENM-010). A month active over a single
-     * stretch is priced as {@link #price(Supply, MonthlyPublishedAggregate, EnergyMetricsPeriod, ZoneId)} prices
-     * one, over that stretch; one the supply left and rejoined is priced stretch by stretch, each with the
-     * self-consumption of its own days.
+     * Prices the month over its active hours inside the period alone (ENM-010) -- the same hours its energy
+     * totals. A month active over a single stretch hands the calculator the month's self-consumption as the bucket
+     * reports it, as the daily series does for a day; one the supply left and rejoined is priced stretch by
+     * stretch, each with the self-consumption of its own days.
      */
     private SupplyConsumptionBucket price(Supply supply, MonthlyPublishedAggregate totals,
                                           List<EnergyMetricsPeriod> activeParts,

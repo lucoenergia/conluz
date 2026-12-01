@@ -63,9 +63,12 @@ public class GetSupplyMonthlyConsumptionController {
                     **Months with data only:** Datadis publishes a month's self-consumption around the
                     10th of the following month; until then the supply's records carry consumption
                     but no self-consumption. A month is returned only when the records carrying
-                    self-consumption cover at least 90 % of the month's hours inside the period. A
-                    month below that is omitted, as is a month without any record, so an unpublished
-                    month never reads as zero self-consumption.
+                    self-consumption cover at least 90 % of the month's hours inside the period that
+                    the supply was in its community. A month below that is omitted, as is a month
+                    without any record, so an unpublished month never reads as zero self-consumption.
+                    A month sums and prices only the supply's days in its community, ignoring its
+                    records stored after it left and before it rejoined, and a month it was out of
+                    entirely is omitted.
 
                     **Time zone:** each month covers the local calendar month of the time zone the
                     application is configured with, not the UTC one, so its total includes the first
