@@ -33,6 +33,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -102,7 +103,7 @@ class GetSupplyDatadisConsumptionHourlyCsvControllerTest extends BaseControllerT
         owner.enable();
         createUserRepository.create(owner);
         createMembershipRepository.create(community.getId(), owner.getId(), CommunityRole.COMMUNITY_MEMBER);
-        supply = createSupplyRepository.create(SupplyMother.random(owner).build(), UserId.of(owner.getId()),
+        supply = createSupplyRepository.create(SupplyMother.random(owner).withEnabled(true).build(), UserId.of(owner.getId()),
                 community.getId());
         cups = supply.getCode();
     }
@@ -290,7 +291,7 @@ class GetSupplyDatadisConsumptionHourlyCsvControllerTest extends BaseControllerT
     void aDisabledSupplyIsNotClipped() throws Exception {
         datadis.write(List.of(hourlyRecord(cups, "2026/09/10", "11:00", 1f, 0f, 0f),
                 hourlyRecord(cups, "2026/09/29", "11:00", 2f, 0f, 0f)));
-        disableSupplyService.disable(SupplyId.of(supply.getId()));
+        disableSupplyService.disable(SupplyId.of(supply.getId()), LocalDate.of(2026, 11, 1), UserId.of(owner.getId()));
 
         assertEquals(List.of(cups + ";2026/09/10;10:00;1;Real;0;;0", cups + ";2026/09/29;10:00;2;Real;0;;0"),
                 lines(csvBody(loginUser(owner), "2026-09")));

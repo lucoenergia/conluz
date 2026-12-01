@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!-- Supply status change corrections (#647): one row per correction of the effective date of a supply's last
+         status change, written by the correction and never updated. It keeps the date the change had before it was
+         corrected, so a correction loses no history (ADR-0007).
+
+         The foreign key to supply_status_changes is ON DELETE CASCADE: a correction belongs to its change, which is
+         deleted only with its supply. The foreign key to users is ON DELETE SET NULL: who made a correction is a
+         historical detail, and the correction outlives the account (ACC-009).
+
+         corrected_by NULL means the account of the user who made the correction has been deleted.
+
+         No backfill: no change could be corrected before this table existed. -->
+    <changeSet id="create_supply_status_change_corrections_table" author="Víctor Cañizares">
+        <preConditions onFail="HALT"
+                       onFailMessage="Cannot create supply_status_change_corrections: the table already exists.">
+            <not>
+                <tableExists tableName="supply_status_change_corrections"/>
+            </not>
+        </preConditions>
+        <createTable tableName="supply_status_change_corrections"
+                     remarks="Each correction of the effective date of a supply's last status change, as it was made. Rows are never updated.">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" primaryKeyName="supply_status_change_corrections_id_pk"/>
+            </column>
+            <column name="status_change_id" type="UUID" remarks="The status change whose effective date was corrected.">
+                <constraints nullable="false"
+                             foreignKeyName="supply_status_change_corrections_status_change_id_fk"
+                             referencedTableName="supply_status_changes" referencedColumnNames="id"
+                             deleteCascade="true"/>
+            </column>
+            <column name="previous_effective_date" type="DATE"
+                    remarks="The effective date of the change before the correction.">
+                <constraints nullable="false"/>
+            </column>
+            <column name="new_effective_date" type="DATE"
+                    remarks="The effective date of the change after the correction.">
+                <constraints nullable="false"/>
+            </column>
+            <column name="corrected_by" type="UUID"
+                    remarks="The user who made the correction. NULL if their account has been deleted.">
+                <constraints nullable="true"/>
+            </column>
+            <column name="corrected_at" type="TIMESTAMPTZ" remarks="The instant the correction was made.">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="supply_status_change_corrections" baseColumnNames="corrected_by"
+                                 constraintName="supply_status_change_corrections_corrected_by_fk"
+                                 referencedTableName="users" referencedColumnNames="id"
+                                 onDelete="SET NULL"/>
+        <createIndex tableName="supply_status_change_corrections"
+                     indexName="supply_status_change_corrections_status_change_id_idx">
+            <column name="status_change_id"/>
+        </createIndex>
+        <rollback>
+            <dropTable tableName="supply_status_change_corrections"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

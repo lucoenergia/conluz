@@ -19,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.lucoenergia.conluz.domain.admin.community.CommunityMother.DEFAULT_COMMUNITY_ID;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
@@ -152,7 +153,9 @@ class GetAllSuppliesControllerTest extends BaseControllerTest {
                 .andExpect(jsonPath("$.totalPages").value("1"))
                 .andExpect(jsonPath("$.number").value("0"))
                 .andExpect(jsonPath("$.items.size()").value(3))
-                .andExpect(jsonPath("$.items[0].id").value(supplyOne.getId().toString()));
+                // No sort is requested, so the listing's order is not defined: the supplies are found by id
+                .andExpect(jsonPath("$.items[*].id").value(containsInAnyOrder(supplyOne.getId().toString(),
+                        supplyTwo.getId().toString(), supplyThree.getId().toString())));
     }
 
     @Test

@@ -7,6 +7,7 @@ import org.lucoenergia.conluz.domain.admin.supply.Supply;
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyService;
 import org.lucoenergia.conluz.domain.shared.SupplyId;
 import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyPlantAssembler;
+import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyStatusDateAssembler;
 import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyResponse;
 import org.lucoenergia.conluz.infrastructure.shared.web.apidocs.ApiTag;
 import org.lucoenergia.conluz.infrastructure.shared.web.apidocs.response.*;
@@ -33,15 +34,18 @@ public class GetSupplyByIdController {
     private final SupplyCapabilitiesAssembler capabilitiesAssembler;
     private final MemberDataAssembler memberDataAssembler;
     private final SupplyPlantAssembler supplyPlantAssembler;
+    private final SupplyStatusDateAssembler supplyStatusDateAssembler;
 
     public GetSupplyByIdController(GetSupplyService service,
                                    SupplyCapabilitiesAssembler capabilitiesAssembler,
                                   MemberDataAssembler memberDataAssembler,
-            SupplyPlantAssembler supplyPlantAssembler) {
+            SupplyPlantAssembler supplyPlantAssembler,
+            SupplyStatusDateAssembler supplyStatusDateAssembler) {
         this.service = service;
         this.capabilitiesAssembler = capabilitiesAssembler;
         this.memberDataAssembler = memberDataAssembler;
         this.supplyPlantAssembler = supplyPlantAssembler;
+        this.supplyStatusDateAssembler = supplyStatusDateAssembler;
     }
 
     @GetMapping("/{supplyId}")
@@ -71,6 +75,7 @@ public class GetSupplyByIdController {
                                    @PathVariable("supplyId") UUID supplyId) {
         Supply supply = service.getById(SupplyId.of(supplyId));
         return new SupplyResponse(supply, capabilitiesAssembler.assemble(currentUser, supply),
-                memberDataAssembler.recordOfSupplyOwner(supply), supplyPlantAssembler.plantOf(supply));
+                memberDataAssembler.recordOfSupplyOwner(supply), supplyPlantAssembler.plantOf(supply),
+                supplyStatusDateAssembler.statusDateOf(supply));
     }
 }

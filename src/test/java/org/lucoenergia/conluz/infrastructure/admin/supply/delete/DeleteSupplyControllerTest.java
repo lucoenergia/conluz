@@ -2,6 +2,9 @@ package org.lucoenergia.conluz.infrastructure.admin.supply.delete;
 
 import java.time.LocalDate;
 import org.lucoenergia.conluz.domain.admin.supply.transfer.TransferSupplyOwnershipService;
+import org.lucoenergia.conluz.domain.admin.supply.disable.DisableSupplyService;
+import org.lucoenergia.conluz.domain.admin.supply.enable.EnableSupplyService;
+import org.lucoenergia.conluz.domain.admin.supply.status.CorrectSupplyStatusDateService;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -73,6 +76,12 @@ class DeleteSupplyControllerTest extends BaseControllerTest {
     private DeleteUserService deleteUserService;
     @Autowired
     private TransferSupplyOwnershipService transferSupplyOwnershipService;
+    @Autowired
+    private DisableSupplyService disableSupplyService;
+    @Autowired
+    private EnableSupplyService enableSupplyService;
+    @Autowired
+    private CorrectSupplyStatusDateService correctSupplyStatusDateService;
 
     @Test
     @DisplayName("SUP-001 deleting a supply deletes it with its contract, distributor and Shelly details, and keeps its "
@@ -118,6 +127,36 @@ class DeleteSupplyControllerTest extends BaseControllerTest {
         assertEquals(0, count("SELECT count(*) FROM supplies WHERE id = ?", supply.getId()));
         assertEquals(0, count("SELECT count(*) FROM supply_ownership_transfers WHERE supply_id = ?", supply.getId()));
         assertEquals(1, count("SELECT count(*) FROM supply_ownership_transfers WHERE supply_id = ?", other.getId()));
+    }
+
+    @Test
+    @DisplayName("SUP-001 AC14 deleting a supply deletes its status changes and their corrections, and no other "
+            + "supply's")
+    void deletingASupplyDeletesItsStatusChangesAndCorrections() throws Exception {
+        Community community = newCommunity();
+        User admin = newMemberOf(community);
+        Supply supply = createSupply(newMemberOf(community), community);
+        Supply other = createSupply(newMemberOf(community), community);
+        for (Supply each : new Supply[]{supply, other}) {
+            disableSupplyService.disable(SupplyId.of(each.getId()), LocalDate.of(2025, 7, 1), UserId.of(admin.getId()));
+            enableSupplyService.enable(SupplyId.of(each.getId()), LocalDate.of(2025, 9, 1), UserId.of(admin.getId()));
+            correctSupplyStatusDateService.correct(SupplyId.of(each.getId()), LocalDate.of(2025, 8, 1),
+                    UserId.of(admin.getId()));
+        }
+
+        mockMvc.perform(delete(PATH, supply.getId())
+                        .header(HttpHeaders.AUTHORIZATION, loginAsCommunityAdmin(community.getId())))
+                .andExpect(status().isOk());
+
+        assertEquals(0, count("SELECT count(*) FROM supplies WHERE id = ?", supply.getId()));
+        assertEquals(0, count("SELECT count(*) FROM supply_status_changes WHERE supply_id = ?", supply.getId()));
+        assertEquals(0, count("SELECT count(*) FROM supply_status_change_corrections c JOIN supply_status_changes s "
+                + "ON s.id = c.status_change_id WHERE s.supply_id = ?", supply.getId()));
+        assertEquals(0, count("SELECT count(*) FROM supply_status_change_corrections c WHERE NOT EXISTS "
+                + "(SELECT 1 FROM supply_status_changes s WHERE s.id = c.status_change_id)"));
+        assertEquals(2, count("SELECT count(*) FROM supply_status_changes WHERE supply_id = ?", other.getId()));
+        assertEquals(1, count("SELECT count(*) FROM supply_status_change_corrections c JOIN supply_status_changes s "
+                + "ON s.id = c.status_change_id WHERE s.supply_id = ?", other.getId()));
     }
 
     private void transfer(Supply supply, User next, LocalDate effectiveDate, User admin) {

@@ -4,14 +4,10 @@ import org.lucoenergia.conluz.domain.admin.supply.Supply;
 import org.lucoenergia.conluz.domain.admin.supply.SupplyNotFoundException;
 import org.lucoenergia.conluz.domain.admin.supply.disable.DisableSupplyRepository;
 import org.lucoenergia.conluz.domain.shared.SupplyId;
-import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyEntity;
 import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyEntityMapper;
 import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyRepository;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.Optional;
-import java.util.UUID;
 
 @Transactional
 @Repository
@@ -27,17 +23,9 @@ public class DisableSupplyRepositoryDatabase implements DisableSupplyRepository 
 
     @Override
     public Supply disable(SupplyId id) {
-        UUID supplyUuid = id.getId();
-        Optional<SupplyEntity> result = repository.findById(supplyUuid);
-        if (result.isEmpty()) {
+        if (repository.updateEnabled(id.getId(), false) == 0) {
             throw new SupplyNotFoundException(id);
         }
-        SupplyEntity entity = result.get();
-        if (Boolean.FALSE.equals(entity.getEnabled())) {
-            // idempotent: already disabled
-            return mapper.map(entity);
-        }
-        entity.setEnabled(false);
-        return mapper.map(repository.save(entity));
+        return repository.findById(id.getId()).map(mapper::map).orElseThrow(() -> new SupplyNotFoundException(id));
     }
 }

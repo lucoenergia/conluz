@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.community.CommunityRole;
 import org.lucoenergia.conluz.domain.admin.community.membership.CreateMembershipRepository;
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
+import org.lucoenergia.conluz.domain.admin.supply.status.CreateSupplyStatusChangeRepository;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusChange;
 import org.lucoenergia.conluz.domain.admin.supply.SupplyMother;
 import org.lucoenergia.conluz.domain.admin.supply.create.CreateSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.SaveSupplyPartitionCoefficientRepository;
@@ -42,6 +44,7 @@ import org.lucoenergia.conluz.domain.production.sharingagreement.create.CreateSh
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -71,6 +74,8 @@ class ListEndpointQueryCountTest extends BaseControllerTest {
     private CreateUserRepository createUserRepository;
     @Autowired
     private CreateSupplyRepository createSupplyRepository;
+    @Autowired
+    private CreateSupplyStatusChangeRepository createStatusChangeRepository;
     @Autowired
     private CreatePlantRepository createPlantRepository;
     @Autowired
@@ -131,6 +136,38 @@ class ListEndpointQueryCountTest extends BaseControllerTest {
         long forFive = statementsFor(url, adminToken);
 
         assertEquals(forOne, forFive, "listing a user's supplies must not read a plant per supply");
+    }
+
+    @Test
+    @DisplayName("SUP-004 listing a community's supplies reads the status date of every supply in one query")
+    void listingACommunitysSuppliesWithStatusChangesCostsTheSameForOneAndForFive() throws Exception {
+        String adminToken = loginAsCommunityAdmin(DEFAULT_COMMUNITY_ID);
+        String url = "/api/v1/communities/" + DEFAULT_COMMUNITY_ID + "/supplies";
+        User owner = persistUser();
+
+        persistSuppliesWithAStatusChangeOwnedBy(owner, 1);
+        long forOne = statementsFor(url, adminToken);
+
+        persistSuppliesWithAStatusChangeOwnedBy(owner, 4);
+        long forFive = statementsFor(url, adminToken);
+
+        assertEquals(forOne, forFive, "listing supplies must not read a status date per supply");
+    }
+
+    @Test
+    @DisplayName("SUP-004 listing a user's supplies reads the status date of every supply in one query")
+    void listingAUsersSuppliesWithStatusChangesCostsTheSameForOneAndForFive() throws Exception {
+        String adminToken = loginAsCommunityAdmin(DEFAULT_COMMUNITY_ID);
+        User owner = persistMember();
+        String url = "/api/v1/users/" + owner.getId() + "/supplies";
+
+        persistSuppliesWithAStatusChangeOwnedBy(owner, 1);
+        long forOne = statementsFor(url, adminToken);
+
+        persistSuppliesWithAStatusChangeOwnedBy(owner, 4);
+        long forFive = statementsFor(url, adminToken);
+
+        assertEquals(forOne, forFive, "listing a user's supplies must not read a status date per supply");
     }
 
     @Test
@@ -455,6 +492,21 @@ class ListEndpointQueryCountTest extends BaseControllerTest {
     private void persistSuppliesOwnedBy(User owner, int count) {
         for (int i = 0; i < count; i++) {
             createSupplyRepository.create(SupplyMother.random().build(), UserId.of(owner.getId()), DEFAULT_COMMUNITY_ID);
+        }
+    }
+
+    private void persistSuppliesWithAStatusChangeOwnedBy(User owner, int count) {
+        for (int i = 0; i < count; i++) {
+            Supply supply = createSupplyRepository.create(SupplyMother.random().withEnabled(false).build(),
+                    UserId.of(owner.getId()), DEFAULT_COMMUNITY_ID);
+            createStatusChangeRepository.create(new SupplyStatusChange.Builder()
+                    .withId(UUID.randomUUID())
+                    .withSupplyId(SupplyId.of(supply.getId()))
+                    .withEnabled(false)
+                    .withEffectiveDate(LocalDate.of(2025, 7, 1))
+                    .withChangedBy(UserId.of(owner.getId()))
+                    .withChangedAt(ACTIVATED)
+                    .build());
         }
     }
 

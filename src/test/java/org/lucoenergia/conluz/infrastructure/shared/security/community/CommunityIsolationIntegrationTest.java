@@ -160,6 +160,9 @@ class CommunityIsolationIntegrationTest extends BaseControllerTest {
         String tokenAdminA = loginUser(adminA);
 
         mockMvc.perform(post("/api/v1/supplies/" + supplyA.getId() + "/disable")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        // Before the test clock's today, 2026-01-01
+                        .content("{\"effectiveDate\": \"2025-12-01\"}")
                         .header("Authorization", tokenAdminA)
                         .header(COMMUNITY_ID_HEADER, communityB.getId().toString()))
                 .andDo(print())

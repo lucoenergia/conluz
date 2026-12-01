@@ -4,16 +4,16 @@
 | --- | --- |
 | **Prefix** | `SUP` |
 | **Status** | Active |
-| **Contract** | OpenAPI snapshot → tag `Supplies`; operations `createSupply`, `importSupplies`, `deleteSupply`, `getSupply`, `getAllSupplies`, `getSuppliesByUserId`, `updateSupply`, `enableSupply`, `disableSupply`, `transferSupplyOwnership` |
-| **Related ADRs** | — |
-| **Last reviewed against code** | #585 |
+| **Contract** | OpenAPI snapshot → tag `Supplies`; operations `createSupply`, `importSupplies`, `deleteSupply`, `getSupply`, `getAllSupplies`, `getSuppliesByUserId`, `updateSupply`, `enableSupply`, `disableSupply`, `transferSupplyOwnership`, `correctSupplyStatusDate` |
+| **Related ADRs** | ADR-0007 (`docs/architecture/adr/0007-disable-a-supply-as-a-dated-exit-from-its-community-and-count-it-only-while-active.md`), ADR-0008 (`docs/architecture/adr/0008-purge-a-deleted-supplys-time-series-after-commit.md`) |
+| **Last reviewed against code** | #647 |
 
 ## Purpose
 
 A supply is a member's point of consumption (CUPS) in a community. This spec covers the rules that keep a supply
 tied to a member of its community, what deleting one does, who reads one, how it references its plant, how
-supplies are imported from a file, which codes a supply may have, and how a supply is transferred to another owner. It
-covers only the rules #412, #411, #532 and #585 touched.
+supplies are imported from a file, which codes a supply may have, how a supply is transferred to another owner, and
+how its status changes are dated and recorded. It covers only the rules #412, #411, #532, #585 and #647 touched.
 
 ## Glossary
 
@@ -21,6 +21,7 @@ covers only the rules #412, #411, #532 and #585 touched.
 | --- | --- |
 | Supply | A point of consumption, identified by its CUPS code, owned by one user at a time and belonging to one community. |
 | Transfer | A change of a supply's owner to another member of its community, made by a community admin from an effective date (`transferSupplyOwnership`), and recorded. |
+| Status change | A disable or an enable of a supply, from an effective date: disabling records that the supply left its community, enabling that it rejoined it (ADR-0007). Recorded by `disableSupply` and `enableSupply`; the date of the last one may be corrected (`correctSupplyStatusDate`). |
 | Plant | A generation installation attached to a supply. |
 | Partition coefficient | The share of a plant's production a sharing agreement assigns to a supply. |
 | CUPS | The code of a point of consumption, 22 characters long. It may be written with its first 20 characters only, which stand for the 22 obtained by adding `0F`. |
@@ -33,7 +34,8 @@ covers only the rules #412, #411, #532 and #585 touched.
 - **Rule:** Deleting a supply (`deleteSupply`) MUST be refused with 409 `SUPPLY_HAS_PLANTS` when a plant is
   attached to it, and with 409 `SUPPLY_HAS_PARTITION_COEFFICIENTS` when a sharing agreement, in any status, holds a
   partition coefficient for it; nothing MUST be deleted. Otherwise the supply MUST be deleted with its contract,
-  distributor and Shelly details, and its owner and the owner's memberships MUST be kept. Only a community admin of
+  distributor and Shelly details, its transfer records (SUP-011), and its status changes and their corrections
+  (SUP-013, SUP-015), and its owner and the owner's memberships MUST be kept. Only a community admin of
   the supply's community MAY delete it: anyone else who can see the supply MUST be refused with 403, and anyone who
   cannot, a platform admin included, MUST be answered 404. The deletion MUST lock the supply row exclusively before
   checking, so a plant or coefficient being inserted at the same time is waited for and then refuses it. Every
@@ -47,7 +49,8 @@ covers only the rules #412, #411, #532 and #585 touched.
   what lets its owner's membership (MEM-029) and account (ACC-009) be deleted. The writer's lock conflicts only with
   the deletion's, so writers never wait for each other or for an update of the supply (ADR-0003 §11).
 - **Source:** #412. #480 made the writers lock the supply, which removed the accepted exception for a writer racing
-  the deletion.
+  the deletion. #647 deleted the status changes and their corrections with the supply, the same treatment as the
+  transfer records (SUP-011).
 
 ### SUP-002 — A supply is created only for a member of its community
 
@@ -81,15 +84,21 @@ covers only the rules #412, #411, #532 and #585 touched.
 
 - **Status:** Active
 - **Rule:** Every operation that answers a supply (`getSupply`, `getAllSupplies`,
-  `getSuppliesByUserId`, `createSupply`, `updateSupply`, `enableSupply`, `disableSupply`) MUST
-  reference the plant whose own supply it is, and MUST answer no plant for any other supply. A
-  listing MUST read those plants with one query for the whole page, never one per supply. The plant
-  is shown to whoever may read the supply (SUP-003).
+  `getSuppliesByUserId`, `createSupply`, `updateSupply`, `enableSupply`, `disableSupply`,
+  `transferSupplyOwnership`, `correctSupplyStatusDate`) MUST reference the plant whose own supply it
+  is, and MUST answer no plant for any other supply. Every one of them MUST also carry the effective
+  date of the supply's current status, the date of its last status change (SUP-013), and no date for a
+  supply without recorded changes. A listing MUST read those plants, and those dates, with one query
+  each for the whole page, never one per supply. The plant is shown to whoever may read the supply
+  (SUP-003).
 - **Rationale:** Only a plant pointed at its supply, so a client could not label a supply as a plant's
   supply, nor explain why its self-consumption ratio does not apply (SEM-003). A supply is the supply
   of at most one plant (PLT-002), so the reference is a single plant. Every caller who may read a
-  supply is an active member of its community, who may also read its plants.
-- **Source:** #411
+  supply is an active member of its community, who may also read its plants. The status date tells a
+  client since when a supply is out of its community, or back in it (ADR-0007). The list is kept
+  exhaustive, so that no operation answering a supply is left without either.
+- **Source:** #411. #647 added `transferSupplyOwnership` and `correctSupplyStatusDate` to the list, and the status
+  date.
 
 ### SUP-005 — A community admin imports supplies from a CSV file, each row created as `createSupply` does
 
@@ -183,10 +192,83 @@ covers only the rules #412, #411, #532 and #585 touched.
   sync's, must not undo it.
 - **Source:** #585
 
+### SUP-013 — Disabling a supply records that it left its community from a date, and enabling it that it rejoined
+
+- **Status:** Active
+- **Rule:** Disabling a supply (`disableSupply`) MUST record that it left its community from an effective date, and
+  enabling it (`enableSupply`) MUST record that it rejoined. Every change MUST be recorded with the supply, the new
+  status, the effective date, who made it and when, and MUST update the supply's status in the same transaction. A
+  change to the status the supply already has MUST be refused with 409 (`SUPPLY_ALREADY_DISABLED` /
+  `SUPPLY_ALREADY_ENABLED`), and nothing MUST be recorded or changed. Changes MUST be deleted only with their
+  supply. Only a community admin of the supply's community MAY change its status: its owner MUST be refused with
+  403, and anyone who cannot see the supply, a platform admin included, MUST be answered 404.
+- **Rationale:** A disabled supply is one that left its community from a date, and every later figure depends on
+  that date (ADR-0007 §1–§2). With a date, an idempotent repeat would be ambiguous: the same action with a
+  different date could mean a correction or a mistake.
+- **Source:** #647, ADR-0007
+
+### SUP-014 — A status change's effective date is given, not in the future, and not before the previous change's
+
+- **Status:** Active
+- **Rule:** The effective date MUST be given (400 when it is missing). It MUST NOT be after today in the community's
+  time zone (400 `SUPPLY_STATUS_DATE_IN_FUTURE`). It MUST NOT be before the effective date of the supply's previous
+  change (409 `SUPPLY_STATUS_DATE_BEFORE_PREVIOUS`); it MAY be equal to it. Only the changes of the same supply
+  count. Changes with the same effective date MUST be ordered by when they were recorded.
+- **Rationale:** Same shape as SUP-010, except that an equal date is allowed. A silent default would write a false
+  history, because the exit is usually recorded days or weeks after it happened. An equal date lets an admin undo a
+  mistaken change the same day without leaving a day out: the half-open period between two changes with the same
+  date is empty (EPR-001).
+- **Source:** #647, ADR-0007 §2, EPR-001
+
+### SUP-015 — Only the date of a supply's last status change may be corrected, and every correction is recorded
+
+- **Status:** Active
+- **Rule:** Only the effective date of a supply's last status change MAY be corrected
+  (`correctSupplyStatusDate`), under SUP-014 against the change before it, if any. Correcting a supply with no
+  change MUST be refused with 409 `SUPPLY_STATUS_CHANGE_NOT_FOUND`. Every correction MUST be recorded with the
+  previous date, the new one, who made it and when; the change keeps its original author. A correction to the
+  change's current date is a no-op and is not recorded. Correction records MUST NOT be updated; the corrected date
+  is the only update ever made to a change. Who may correct is SUP-013's.
+- **Rationale:** It fixes the typical mistake, a wrong day, without losing the audit trail of what was recorded
+  (ADR-0007 §2). Earlier changes are bounded by the ones after them, so only the last one can move without
+  reordering the history.
+- **Source:** #647, ADR-0007
+
+### SUP-016 — A supply with no recorded status change keeps its current status for its whole history
+
+- **Status:** Active
+- **Rule:** A supply with no recorded status change MUST be treated as having its current status for its whole
+  history, and has no status date (SUP-004). A legacy disabled supply MAY be enabled with any date allowed by
+  SUP-014, and then disabled with its real exit date.
+- **Rationale:** No reliable date exists to backfill the supplies disabled before #647 (ADR-0007 §1). Enabling one
+  with a past date and disabling it with its real exit date gives it a history.
+- **Source:** #647, ADR-0007
+
+### SUP-017 — Only the status actions write a supply's status
+
+- **Status:** Active
+- **Rule:** Only the status actions (`disableSupply`, `enableSupply`) MAY write a supply's status. Any other writer of
+  a supply (`updateSupply`, the Datadis supply sync, `transferSupplyOwnership`) MUST leave it as stored.
+- **Rationale:** A write of a supply loaded before a status change must not undo it, for the same reason as SUP-012.
+- **Source:** #647, ADR-0007
+
+### SUP-018 — The status actions on a supply run one after the other, and with its deletion
+
+- **Status:** Active
+- **Rule:** Disabling, enabling and correcting the status date of a supply MUST lock it before reading it or its
+  status changes, so that they run one after the other and wait for, or are waited for by, its deletion, in the lock
+  order of ADR-0003 §11. An action that comes after the deletion MUST be answered the supply's 404, never a
+  foreign-key error; a deletion that comes after an action MUST delete the supply with its changes.
+- **Rationale:** Two actions reading the same last change could both pass SUP-013 and SUP-014, and record a duplicate
+  change or one dated before the change recorded before it.
+- **Source:** #647, ADR-0003 §11
+
 ## Impossible states
 
 - A supply whose owner has no membership in its community, created or transferred after #412 — prevented by
   SUP-002, SUP-009 and MEM-029.
+- A supply whose status differs from that of its last recorded status change — prevented by SUP-013 and SUP-017.
+- Two status changes of a supply recorded out of date order — prevented by SUP-014, SUP-015 and SUP-018.
 
 ## Accepted exceptions
 

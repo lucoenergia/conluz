@@ -11,6 +11,7 @@ import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.PlantRefe
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyService;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyPlantAssembler;
+import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyStatusDateAssembler;
 import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyResponse;
 import org.lucoenergia.conluz.infrastructure.shared.web.apidocs.ApiTag;
 import org.lucoenergia.conluz.infrastructure.shared.web.apidocs.response.BadRequestErrorResponse;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -44,17 +46,20 @@ public class GetSuppliesByUserIdController {
     private final SupplyCapabilitiesAssembler capabilitiesAssembler;
     private final MemberDataAssembler memberDataAssembler;
     private final SupplyPlantAssembler supplyPlantAssembler;
+    private final SupplyStatusDateAssembler supplyStatusDateAssembler;
 
     public GetSuppliesByUserIdController(GetSupplyService supplyService,
                                          CommunityAccessGuard communityAccessGuard,
                                          SupplyCapabilitiesAssembler capabilitiesAssembler,
                                          MemberDataAssembler memberDataAssembler,
-            SupplyPlantAssembler supplyPlantAssembler) {
+            SupplyPlantAssembler supplyPlantAssembler,
+            SupplyStatusDateAssembler supplyStatusDateAssembler) {
         this.supplyService = supplyService;
         this.communityAccessGuard = communityAccessGuard;
         this.capabilitiesAssembler = capabilitiesAssembler;
         this.memberDataAssembler = memberDataAssembler;
         this.supplyPlantAssembler = supplyPlantAssembler;
+        this.supplyStatusDateAssembler = supplyStatusDateAssembler;
     }
 
     @GetMapping("/{userId}/supplies")
@@ -102,10 +107,11 @@ public class GetSuppliesByUserIdController {
         // One query for the member records of every owner on this page, not one per supply.
         Function<Supply, CommunityMembership> ownerRecords = memberDataAssembler.recordsOfSupplyOwners(supplies);
         Function<Supply, PlantReference> plants = supplyPlantAssembler.plantsOf(supplies);
+        Function<Supply, LocalDate> statusDates = supplyStatusDateAssembler.statusDatesOf(supplies);
 
         return supplies.stream()
                 .map(supply -> new SupplyResponse(supply, capabilitiesAssembler.assemble(currentUser, supply),
-                        ownerRecords.apply(supply), plants.apply(supply)))
+                        ownerRecords.apply(supply), plants.apply(supply), statusDates.apply(supply)))
                 .toList();
     }
 }

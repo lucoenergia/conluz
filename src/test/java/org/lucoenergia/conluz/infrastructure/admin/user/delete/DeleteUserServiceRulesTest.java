@@ -11,6 +11,9 @@ import org.lucoenergia.conluz.domain.admin.community.membership.CreateMembership
 import org.lucoenergia.conluz.domain.admin.community.membership.MemberRecord;
 import org.lucoenergia.conluz.domain.admin.community.membership.register.RegisterMemberService;
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
+import org.lucoenergia.conluz.domain.admin.supply.disable.DisableSupplyService;
+import org.lucoenergia.conluz.domain.admin.supply.enable.EnableSupplyService;
+import org.lucoenergia.conluz.domain.admin.supply.status.CorrectSupplyStatusDateService;
 import org.lucoenergia.conluz.domain.admin.supply.SupplyMother;
 import org.lucoenergia.conluz.domain.admin.supply.create.CreateSupplyService;
 import org.lucoenergia.conluz.domain.admin.user.User;
@@ -44,6 +47,7 @@ import jakarta.persistence.EntityManager;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -72,6 +76,12 @@ class DeleteUserServiceRulesTest extends BaseIntegrationTest {
     private CreateOneTimeTokenService createOneTimeTokenService;
     @Autowired
     private CreateSupplyService createSupplyService;
+    @Autowired
+    private DisableSupplyService disableSupplyService;
+    @Autowired
+    private EnableSupplyService enableSupplyService;
+    @Autowired
+    private CorrectSupplyStatusDateService correctSupplyStatusDateService;
     @Autowired
     private CreatePlantRepository createPlantRepository;
     @Autowired
@@ -259,6 +269,37 @@ class DeleteUserServiceRulesTest extends BaseIntegrationTest {
                 + "AND uploaded_by IS NULL", file.getId()));
         Assertions.assertNull(invitedBy(invited, community));
         Assertions.assertEquals(1, count("SELECT count(*) FROM supplies WHERE id = ?", supply.getId()));
+    }
+
+    @Test
+    @DisplayName("ACC-009 AC14b deleting a user who made and corrected supply status changes, and owns no supply, "
+            + "keeps the changes and corrections, with no author, and never fails with a database error")
+    void deletingTheAuthorOfSupplyStatusChangesKeepsThem() {
+        Community community = newCommunity();
+        User owner = UserMother.randomUser();
+        createUserRepository.create(owner);
+        createMembershipRepository.create(community.getId(), owner.getId(), CommunityRole.COMMUNITY_MEMBER);
+        Supply supply = createSupplyService.create(SupplyMother.random(owner).build(),
+                UserPersonalId.of(owner.getPersonalId()), community.getId());
+        // The user to delete: an admin of the community who owns no supply
+        User admin = UserMother.randomUser();
+        createUserRepository.create(admin);
+        createMembershipRepository.create(community.getId(), admin.getId(), CommunityRole.COMMUNITY_ADMIN);
+        UserId adminId = UserId.of(admin.getId());
+        disableSupplyService.disable(SupplyId.of(supply.getId()), LocalDate.of(2025, 7, 1), adminId);
+        enableSupplyService.enable(SupplyId.of(supply.getId()), LocalDate.of(2025, 9, 1), adminId);
+        correctSupplyStatusDateService.correct(SupplyId.of(supply.getId()), LocalDate.of(2025, 8, 1), adminId);
+        Assertions.assertEquals(2, count("SELECT count(*) FROM supply_status_changes WHERE supply_id = ? "
+                + "AND changed_by = ?", supply.getId(), admin.getId()));
+
+        Assertions.assertDoesNotThrow(() -> deleteUserService.delete(adminId));
+
+        Assertions.assertEquals(0, count("SELECT count(*) FROM users WHERE id = ?", admin.getId()));
+        Assertions.assertEquals(2, count("SELECT count(*) FROM supply_status_changes WHERE supply_id = ? "
+                + "AND changed_by IS NULL", supply.getId()));
+        Assertions.assertEquals(1, count("SELECT count(*) FROM supply_status_change_corrections c "
+                + "JOIN supply_status_changes s ON s.id = c.status_change_id WHERE s.supply_id = ? "
+                + "AND c.corrected_by IS NULL", supply.getId()));
     }
 
     private Community newCommunity() {

@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import org.lucoenergia.conluz.domain.admin.supply.update.UpdateSupplyService;
 import org.lucoenergia.conluz.domain.shared.SupplyId;
 import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyPlantAssembler;
+import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyStatusDateAssembler;
 import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyResponse;
 import org.lucoenergia.conluz.infrastructure.shared.web.apidocs.ApiTag;
 import org.lucoenergia.conluz.infrastructure.shared.web.apidocs.response.*;
@@ -33,15 +34,18 @@ public class UpdateSupplyController {
     private final SupplyCapabilitiesAssembler capabilitiesAssembler;
     private final MemberDataAssembler memberDataAssembler;
     private final SupplyPlantAssembler supplyPlantAssembler;
+    private final SupplyStatusDateAssembler supplyStatusDateAssembler;
 
     public UpdateSupplyController(UpdateSupplyService service,
                                   SupplyCapabilitiesAssembler capabilitiesAssembler,
                                   MemberDataAssembler memberDataAssembler,
-            SupplyPlantAssembler supplyPlantAssembler) {
+            SupplyPlantAssembler supplyPlantAssembler,
+            SupplyStatusDateAssembler supplyStatusDateAssembler) {
         this.service = service;
         this.capabilitiesAssembler = capabilitiesAssembler;
         this.memberDataAssembler = memberDataAssembler;
         this.supplyPlantAssembler = supplyPlantAssembler;
+        this.supplyStatusDateAssembler = supplyStatusDateAssembler;
     }
 
     @PutMapping("/supplies/{supplyId}")
@@ -81,6 +85,7 @@ public class UpdateSupplyController {
                                       @Valid @RequestBody UpdateSupplyBody body) {
         Supply updated = service.update(SupplyId.of(supplyId), body.mapToSupply());
         return new SupplyResponse(updated, capabilitiesAssembler.assemble(currentUser, updated),
-                memberDataAssembler.recordOfSupplyOwner(updated), supplyPlantAssembler.plantOf(updated));
+                memberDataAssembler.recordOfSupplyOwner(updated), supplyPlantAssembler.plantOf(updated),
+                supplyStatusDateAssembler.statusDateOf(updated));
     }
 }

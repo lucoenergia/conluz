@@ -28,6 +28,10 @@ public class SupplyEntity {
     private String name;
     private String address;
     private String addressRef;
+
+    // Never written by an update of the entity: only the status actions change it, through SupplyRepository's
+    // updateEnabled (#647), so a save of a supply loaded before a status change cannot undo it.
+    @Column(name = "enabled", updatable = false)
     private Boolean enabled;
 
     @OneToOne(mappedBy = "supply", cascade = CascadeType.ALL, orphanRemoval = true)
