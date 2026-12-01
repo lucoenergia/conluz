@@ -25808,11 +25808,11 @@
                       "errors" : [
                         {
                           "code" : "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
-                          "message" : "The date cannot be earlier than the date of the supply's last status change.",
+                          "message" : "The date cannot be earlier than the date of the supply's previous status change.",
                           "params" : { }
                         }
                       ],
-                      "message" : "The date cannot be earlier than the date of the supply's last status change.",
+                      "message" : "The date cannot be earlier than the date of the supply's previous status change.",
                       "status" : 409,
                       "timestamp" : "2026-12-01T10:10:25.534035352+01:00",
                       "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
@@ -25989,11 +25989,11 @@
                       "errors" : [
                         {
                           "code" : "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
-                          "message" : "The date cannot be earlier than the date of the supply's last status change.",
+                          "message" : "The date cannot be earlier than the date of the supply's previous status change.",
                           "params" : { }
                         }
                       ],
-                      "message" : "The date cannot be earlier than the date of the supply's last status change.",
+                      "message" : "The date cannot be earlier than the date of the supply's previous status change.",
                       "status" : 409,
                       "timestamp" : "2026-12-01T10:10:25.534035352+01:00",
                       "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
@@ -27452,11 +27452,11 @@
                       "errors" : [
                         {
                           "code" : "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
-                          "message" : "The date cannot be earlier than the date of the supply's last status change.",
+                          "message" : "The date cannot be earlier than the date of the supply's previous status change.",
                           "params" : { }
                         }
                       ],
-                      "message" : "The date cannot be earlier than the date of the supply's last status change.",
+                      "message" : "The date cannot be earlier than the date of the supply's previous status change.",
                       "status" : 409,
                       "timestamp" : "2026-12-01T10:10:25.534035352+01:00",
                       "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"

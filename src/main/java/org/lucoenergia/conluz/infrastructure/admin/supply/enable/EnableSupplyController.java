@@ -115,11 +115,11 @@ public class EnableSupplyController {
                                                     {
                                                        "timestamp": "2026-12-01T10:10:25.534035352+01:00",
                                                        "status": 409,
-                                                       "message": "The date cannot be earlier than the date of the supply's last status change.",
+                                                       "message": "The date cannot be earlier than the date of the supply's previous status change.",
                                                        "traceId": "6e602860-80f7-4802-b20f-8b53fb011013",
                                                        "errors": [
                                                          {
-                                                           "message": "The date cannot be earlier than the date of the supply's last status change.",
+                                                           "message": "The date cannot be earlier than the date of the supply's previous status change.",
                                                            "code": "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
                                                            "params": {}
                                                          }
