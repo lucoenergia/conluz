@@ -331,7 +331,8 @@ agreement's coefficients are ordered, and when a coefficient that drops to 0 is 
   `uploadSharingAgreementFile`) is never checked, and neither is a coefficient of 0 or a pending one.
 - **Rationale:** ADR-0007 §3, seen from the coefficient. Checking the effects, not the request, closes the paths the
   cascade opens. Checking only what a write places or extends never refuses a write that reduces an overlap already
-  in the data, so such data can be repaired.
+  in the data, so such data can be repaired. Its errors are reported only once every other row is valid, an accepted
+  exception to SHA-015 (see Accepted exceptions).
 - **Source:** #649, ADR-0007
 
 ## Impossible states
@@ -360,3 +361,4 @@ agreement's coefficients are ordered, and when a coefficient that drops to 0 is 
 | Exception | Reason | Expires when | Source |
 | --- | --- | --- | --- |
 | An authored close that exactly equals the next coefficient's validFrom is joined or replaced like a cascade-derived one when a coefficient is corrected (SHA-004) or deactivated. | Nothing records who wrote a validTo; adjacency is the only signal without a schema change. | A coefficient stores whether its validTo was authored. | #582 |
+| `SUPPLY_OUT_OF_COMMUNITY` (SHA-021) is reported only when no other row of the request is invalid; a request with other invalid rows reports them first, and the out-period errors on the next attempt. | The out-period check needs the final periods, which the planner only produces when every other row is valid. | The planner can produce final periods for the valid rows of a partly invalid request. | #649 |
