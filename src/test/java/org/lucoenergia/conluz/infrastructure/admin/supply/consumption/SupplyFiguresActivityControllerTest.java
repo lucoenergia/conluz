@@ -129,6 +129,33 @@ class SupplyFiguresActivityControllerTest extends BaseControllerTest {
                 .andExpect(jsonPath("$.savings.amountEur").value(0.0));
     }
 
+    /**
+     * With no active hour, every denominator is zero: the response has no coverage ratio of its own, and both ratios it
+     * reports are null, as for a period without data, never NaN, Infinity, 0 or an error.
+     */
+    @Test
+    @DisplayName("SEM-005 AC10 AC12 a supply with no active hour in the period answers every ratio as null")
+    void aSupplyWithNoActiveHourAnswersEveryRatioAsNull() throws Exception {
+        Supply legacy = createSupplyRepository.create(SupplyMother.random().withEnabled(false).build(),
+                UserId.of(member.getId()), community.getId());
+        writeHours(legacy, FIRST_DAY, LAST_DAY, 100f, 50f, 25f);
+
+        for (ResultActions response : List.of(supplyMetrics(b, AUGUST, "2026-09-01T00:00:00+02:00"),
+                supplyMetrics(legacy, JULY, AUGUST))) {
+            String body = response
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.coverage.expectedHours").value(0))
+                    .andExpect(jsonPath("$.coverage.hoursWithData").value(0))
+                    .andExpect(jsonPath("$.selfSufficiencyRatio").value(nullValue()))
+                    .andExpect(jsonPath("$.selfConsumptionRatio").value(nullValue()))
+                    .andExpect(jsonPath("$.selfConsumptionRatioStatus").value("NOTHING_ASSIGNED"))
+                    .andExpect(jsonPath("$.selfConsumptionRatioBasis.selfConsumptionKWh").value(0.0))
+                    .andExpect(jsonPath("$.selfConsumptionRatioBasis.assignedProductionKWh").value(0.0))
+                    .andReturn().getResponse().getContentAsString();
+            assertMatchesContract(mockMvc, objectMapper, "SupplyEnergyMetricsResponse", body);
+        }
+    }
+
     @Test
     @DisplayName("SEM-005 ENM-010 AC12 B's figures alone are its share of its member's figures")
     void theFiguresOfBAloneAreItsShareOfTheMembershipFigures() throws Exception {
