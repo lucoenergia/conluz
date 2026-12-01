@@ -10,11 +10,14 @@ import org.lucoenergia.conluz.domain.admin.supply.update.UpdateSupplyDto;
 import org.lucoenergia.conluz.domain.admin.supply.update.UpdateSupplyService;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.shared.SupplyId;
+import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.UserPersonalId;
 import org.lucoenergia.conluz.infrastructure.admin.supply.create.BaseSupplyCreationRaceTest;
 import org.lucoenergia.conluz.infrastructure.admin.supply.sync.DatadisSupplyUpdateStep;
 import org.lucoenergia.conluz.infrastructure.admin.supply.DatadisSupplyMother;
 import org.springframework.beans.factory.annotation.Autowired;
+
+import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -74,7 +77,8 @@ class SupplyStatusWriterRaceIntegrationTest extends BaseSupplyCreationRaceTest {
     }
 
     private void disable(Supply supply) {
-        disableSupplyService.disable(SupplyId.of(supply.getId()));
+        disableSupplyService.disable(SupplyId.of(supply.getId()), LocalDate.of(2025, 12, 1),
+                UserId.of(supply.getUser().getId()));
     }
 
     private boolean enabled(Supply supply) {

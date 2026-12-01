@@ -1,5 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.admin.supply.enable;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
 import org.lucoenergia.conluz.domain.admin.supply.SupplyNotFoundException;
@@ -13,8 +14,14 @@ import org.mockito.Mockito;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 class EnableSupplyRepositoryTest {
 
@@ -24,57 +31,49 @@ class EnableSupplyRepositoryTest {
     private final EnableSupplyRepository enableSupplyRepositoryDatabase = new EnableSupplyRepositoryDatabase(repository, mapper);
 
     @Test
-    void shouldEnableSupplyWhenDisabled() {
-        UUID supplyUuid = UUID.randomUUID();
-        SupplyId supplyId = SupplyId.of(supplyUuid);
-        SupplyEntity supplyEntity = new SupplyEntity();
-        supplyEntity.setId(supplyUuid);
-        supplyEntity.setEnabled(false);
-        SupplyEntity enabledEntity = new SupplyEntity();
-        enabledEntity.setId(supplyUuid);
-        enabledEntity.setEnabled(true);
-        when(repository.findById(supplyUuid)).thenReturn(Optional.of(supplyEntity), Optional.of(enabledEntity));
-        Supply mappedSupply = mock(Supply.class);
-        when(mapper.map(enabledEntity)).thenReturn(mappedSupply);
+    @DisplayName("SUP-017 the status is written with an update of the column alone, never with a save of the entity")
+    void shouldWriteTheStatusAlone() {
+        UUID uuid = UUID.randomUUID();
+        SupplyEntity stored = new SupplyEntity();
+        stored.setId(uuid);
+        stored.setEnabled(true);
+        when(repository.updateEnabled(uuid, true)).thenReturn(1);
+        when(repository.findById(uuid)).thenReturn(Optional.of(stored));
+        Supply mapped = mock(Supply.class);
+        when(mapper.map(stored)).thenReturn(mapped);
 
-        Supply result = enableSupplyRepositoryDatabase.enable(supplyId);
+        Supply result = enableSupplyRepositoryDatabase.enable(SupplyId.of(uuid));
 
-        assertEquals(mappedSupply, result);
-        verify(repository).updateEnabled(supplyUuid, true);
+        assertEquals(mapped, result);
+        verify(repository).updateEnabled(uuid, true);
         verify(repository, never()).save(any(SupplyEntity.class));
-        verify(mapper).map(enabledEntity);
     }
 
     @Test
-    void shouldReturnMappedSupplyWhenAlreadyEnabled() {
-        UUID supplyUuid = UUID.randomUUID();
-        SupplyId supplyId = SupplyId.of(supplyUuid);
-        SupplyEntity supplyEntity = new SupplyEntity();
-        supplyEntity.setId(supplyUuid);
-        supplyEntity.setEnabled(true);
-        when(repository.findById(supplyUuid)).thenReturn(Optional.of(supplyEntity));
-        Supply mappedSupply = mock(Supply.class);
-        when(mapper.map(supplyEntity)).thenReturn(mappedSupply);
+    @DisplayName("SUP-013 the repository writes the status whatever the stored one: refusing a change to the status "
+            + "the supply already has is the service's rule")
+    void shouldWriteTheStatusWithoutCheckingTheStoredOne() {
+        UUID uuid = UUID.randomUUID();
+        SupplyEntity stored = new SupplyEntity();
+        stored.setId(uuid);
+        stored.setEnabled(true);
+        when(repository.updateEnabled(uuid, true)).thenReturn(1);
+        when(repository.findById(uuid)).thenReturn(Optional.of(stored));
+        when(mapper.map(stored)).thenReturn(mock(Supply.class));
 
-        Supply result = enableSupplyRepositoryDatabase.enable(supplyId);
+        enableSupplyRepositoryDatabase.enable(SupplyId.of(uuid));
 
-        assertNotNull(result);
-        assertEquals(mappedSupply, result);
-        assertTrue(supplyEntity.getEnabled());
-        verify(repository).findById(supplyUuid);
-        verify(mapper).map(supplyEntity);
-        verify(repository, never()).save(supplyEntity);
+        verify(repository).updateEnabled(uuid, true);
     }
 
     @Test
-    void shouldThrowSupplyNotFoundExceptionWhenSupplyDoesNotExist() {
-        UUID supplyUuid = UUID.randomUUID();
-        SupplyId supplyId = SupplyId.of(supplyUuid);
-        when(repository.findById(supplyUuid)).thenReturn(Optional.empty());
+    void shouldThrowExceptionWhenSupplyNotFound() {
+        UUID uuid = UUID.randomUUID();
+        when(repository.updateEnabled(uuid, true)).thenReturn(0);
 
-        assertThrows(SupplyNotFoundException.class, () -> enableSupplyRepositoryDatabase.enable(supplyId));
+        assertThrows(SupplyNotFoundException.class, () -> enableSupplyRepositoryDatabase.enable(SupplyId.of(uuid)));
 
-        verify(repository).findById(supplyUuid);
+        verify(repository, never()).findById(uuid);
         verifyNoInteractions(mapper);
     }
 }

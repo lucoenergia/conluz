@@ -63,8 +63,8 @@ class MemberRecordInResponsesTest extends BaseInvitationAcceptanceTest {
         person = newUser();
         recordA = registerAndAccept(communityA, adminOfA, record("A", 101));
         recordB = registerAndAccept(communityB, adminOfB, record("B", 202));
-        supplyInA = createSupplyRepository.create(SupplyMother.random(person).build(), UserId.of(person.getId()),
-                communityA.getId());
+        supplyInA = createSupplyRepository.create(SupplyMother.random(person).withEnabled(true).build(),
+                UserId.of(person.getId()), communityA.getId());
         supplyInB = createSupplyRepository.create(SupplyMother.random(person).build(), UserId.of(person.getId()),
                 communityB.getId());
     }
@@ -121,10 +121,12 @@ class MemberRecordInResponsesTest extends BaseInvitationAcceptanceTest {
         Map<String, Object> body = Map.of("code", supplyInA.getCode(), "address", "Calle Suministro 9");
         assertShowsOwnerRecord(json(perform(adminOfA, put("/api/v1/supplies/{supplyId}", supplyInA.getId()), body)),
                 recordA);
+        // Before the test clock's today, 2026-01-01
+        Map<String, Object> statusChange = Map.of("effectiveDate", "2025-12-01");
         assertShowsOwnerRecord(json(perform(adminOfA, post("/api/v1/supplies/{supplyId}/disable",
-                supplyInA.getId()))), recordA);
+                supplyInA.getId()), statusChange)), recordA);
         assertShowsOwnerRecord(json(perform(adminOfA, post("/api/v1/supplies/{supplyId}/enable",
-                supplyInA.getId()))), recordA);
+                supplyInA.getId()), statusChange)), recordA);
     }
 
     @Test

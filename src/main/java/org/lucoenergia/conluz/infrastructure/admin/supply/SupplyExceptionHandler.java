@@ -9,6 +9,10 @@ import org.lucoenergia.conluz.domain.admin.supply.create.SupplyImportFileRefused
 import org.lucoenergia.conluz.domain.admin.supply.SupplyNotFoundException;
 import org.lucoenergia.conluz.domain.admin.supply.delete.SupplyHasPartitionCoefficientsException;
 import org.lucoenergia.conluz.domain.admin.supply.delete.SupplyHasPlantsException;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyAlreadyDisabledException;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyAlreadyEnabledException;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusDateBeforePreviousException;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusDateInFutureException;
 import org.lucoenergia.conluz.domain.admin.supply.transfer.SupplyAlreadyOwnedByUserException;
 import org.lucoenergia.conluz.domain.admin.supply.transfer.SupplyTransferDateInFutureException;
 import org.lucoenergia.conluz.domain.admin.supply.transfer.SupplyTransferDateNotAfterPreviousException;
@@ -163,6 +167,40 @@ public class SupplyExceptionHandler {
     public ResponseEntity<RestError> handleException(SupplyTransferDateNotAfterPreviousException e) {
         return refused("error.supply.transfer.date.not.after.previous",
                 RestErrorCode.SUPPLY_TRANSFER_DATE_NOT_AFTER_PREVIOUS, HttpStatus.CONFLICT);
+    }
+
+    /**
+     * A 409: the supply is being disabled while it is already disabled (SUP-013).
+     */
+    @ExceptionHandler(SupplyAlreadyDisabledException.class)
+    public ResponseEntity<RestError> handleException(SupplyAlreadyDisabledException e) {
+        return refused("error.supply.already.disabled", RestErrorCode.SUPPLY_ALREADY_DISABLED, HttpStatus.CONFLICT);
+    }
+
+    /**
+     * A 409: the supply is being enabled while it is already enabled (SUP-013).
+     */
+    @ExceptionHandler(SupplyAlreadyEnabledException.class)
+    public ResponseEntity<RestError> handleException(SupplyAlreadyEnabledException e) {
+        return refused("error.supply.already.enabled", RestErrorCode.SUPPLY_ALREADY_ENABLED, HttpStatus.CONFLICT);
+    }
+
+    /**
+     * A 400: the effective date of a status change, or of its correction, is after today (SUP-014).
+     */
+    @ExceptionHandler(SupplyStatusDateInFutureException.class)
+    public ResponseEntity<RestError> handleException(SupplyStatusDateInFutureException e) {
+        return refused("error.supply.status.date.in.future", RestErrorCode.SUPPLY_STATUS_DATE_IN_FUTURE,
+                HttpStatus.BAD_REQUEST);
+    }
+
+    /**
+     * A 409: the effective date of a status change, or of its correction, is before the previous change's (SUP-014).
+     */
+    @ExceptionHandler(SupplyStatusDateBeforePreviousException.class)
+    public ResponseEntity<RestError> handleException(SupplyStatusDateBeforePreviousException e) {
+        return refused("error.supply.status.date.before.previous", RestErrorCode.SUPPLY_STATUS_DATE_BEFORE_PREVIOUS,
+                HttpStatus.CONFLICT);
     }
 
     /**

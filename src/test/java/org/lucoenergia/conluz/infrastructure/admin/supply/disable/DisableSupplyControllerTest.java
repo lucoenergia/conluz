@@ -1,5 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.admin.supply.disable;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.community.Community;
 import org.lucoenergia.conluz.domain.admin.community.CommunityMother;
@@ -34,6 +35,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DisableSupplyControllerTest extends BaseControllerTest {
 
     private static final String PATH = "/api/v1/supplies";
+    /** Before the test clock's today, 2026-01-01. */
+    private static final String BODY = "{\"effectiveDate\": \"2025-12-01\"}";
 
     @Autowired
     private CreateUserRepository createUserRepository;
@@ -68,7 +71,8 @@ class DisableSupplyControllerTest extends BaseControllerTest {
 
         mockMvc.perform(post(String.format("%s/%s/disable", PATH, supply.getId()))
                         .header(HttpHeaders.AUTHORIZATION, authHeader)
-                        .contentType(MediaType.APPLICATION_JSON))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
                 .andDo(print())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(supply.getId().toString()))
@@ -79,7 +83,8 @@ class DisableSupplyControllerTest extends BaseControllerTest {
     }
 
     @Test
-    void testDisableSupply_idempotent_whenAlreadyDisabled() throws Exception {
+    @DisplayName("SUP-013 disabling a supply that is already disabled is refused with 409 SUPPLY_ALREADY_DISABLED, and it stays disabled")
+    void testDisableSupply_conflict_whenAlreadyDisabled() throws Exception {
         String authHeader = loginAsCommunityAdmin(DEFAULT_COMMUNITY_ID);
 
         User user = UserMother.randomUser();
@@ -102,10 +107,11 @@ class DisableSupplyControllerTest extends BaseControllerTest {
 
         mockMvc.perform(post(String.format("%s/%s/disable", PATH, supply.getId()))
                         .header(HttpHeaders.AUTHORIZATION, authHeader)
-                        .contentType(MediaType.APPLICATION_JSON))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
                 .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.enabled").value(false));
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errors[0].code").value("SUPPLY_ALREADY_DISABLED"));
 
         assertThat(getSupplyRepository.findById(SupplyId.of(supply.getId())).get().getEnabled()).isFalse();
     }
@@ -116,12 +122,13 @@ class DisableSupplyControllerTest extends BaseControllerTest {
         String authHeader = loginAsCommunityAdmin(community.getId());
 
         User user = createUserRepository.create(UserMother.randomUser());
-        Supply supply = createSupplyRepository.create(SupplyMother.random(user).build(),
+        Supply supply = createSupplyRepository.create(SupplyMother.random(user).withEnabled(true).build(),
                 UserId.of(user.getId()), community.getId());
 
         mockMvc.perform(post(String.format("%s/%s/disable", PATH, supply.getId()))
                         .header(HttpHeaders.AUTHORIZATION, authHeader)
-                        .contentType(MediaType.APPLICATION_JSON))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
                 .andDo(print())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.community.id").value(community.getId().toString()))
@@ -134,6 +141,8 @@ class DisableSupplyControllerTest extends BaseControllerTest {
         UUID randomId = UUID.randomUUID();
 
         mockMvc.perform(post(String.format("%s/%s/disable", PATH, randomId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY)
                         .header(HttpHeaders.AUTHORIZATION, authHeader))
                 .andDo(print())
                 .andExpect(status().isNotFound())
@@ -148,7 +157,8 @@ class DisableSupplyControllerTest extends BaseControllerTest {
         UUID randomId = UUID.randomUUID();
 
         mockMvc.perform(post(String.format("%s/%s/disable", PATH, randomId))
-                        .contentType(MediaType.APPLICATION_JSON))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
                 .andDo(print())
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.timestamp").isNotEmpty())
@@ -163,6 +173,8 @@ class DisableSupplyControllerTest extends BaseControllerTest {
         final String wrongToken = JwtAuthenticationFilter.AUTHORIZATION_HEADER_PREFIX + "wrong";
 
         mockMvc.perform(post(String.format("%s/%s/disable", PATH, randomId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY)
                         .header(HttpHeaders.AUTHORIZATION, wrongToken))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.timestamp").isNotEmpty())
@@ -177,8 +189,9 @@ class DisableSupplyControllerTest extends BaseControllerTest {
         UUID randomId = UUID.randomUUID();
 
         mockMvc.perform(post(String.format("%s/%s/disable", PATH, randomId))
-                        .header(HttpHeaders.AUTHORIZATION, partnerAuth)
-                        .contentType(MediaType.APPLICATION_JSON))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY)
+                        .header(HttpHeaders.AUTHORIZATION, partnerAuth))
                 .andDo(print())
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(HttpStatus.NOT_FOUND.value()));

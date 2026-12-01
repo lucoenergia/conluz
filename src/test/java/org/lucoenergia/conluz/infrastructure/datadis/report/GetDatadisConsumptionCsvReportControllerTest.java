@@ -33,6 +33,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -280,7 +281,7 @@ class GetDatadisConsumptionCsvReportControllerTest extends BaseControllerTest {
                 hourlyRecord(second, "2026/09/10", "11:00", 2f, 0f, 0f),
                 hourlyRecord(third, "2026/09/10", "11:00", 3f, 0f, 0f),
                 hourlyRecord(foreign.getCode(), "2026/09/10", "11:00", 4f, 0f, 0f)));
-        disableSupplyService.disable(SupplyId.of(secondSupply.getId()));
+        disableSupplyService.disable(SupplyId.of(secondSupply.getId()), LocalDate.of(2026, 11, 1), UserId.of(owner.getId()));
 
         assertEquals(List.of(first + ";2026/09/10;10:00;1;Real;0;;0", second + ";2026/09/10;10:00;2;Real;0;;0",
                         third + ";2026/09/10;10:00;3;Real;0;;0"),
@@ -402,7 +403,7 @@ class GetDatadisConsumptionCsvReportControllerTest extends BaseControllerTest {
     }
 
     private Supply createSupply(String cups, Community target, User supplyOwner) {
-        Supply supply = createSupplyRepository.create(SupplyMother.random(supplyOwner).withCode(cups).build(),
+        Supply supply = createSupplyRepository.create(SupplyMother.random(supplyOwner).withCode(cups).withEnabled(true).build(),
                 UserId.of(supplyOwner.getId()), target.getId());
         created.add(supply);
         return supply;

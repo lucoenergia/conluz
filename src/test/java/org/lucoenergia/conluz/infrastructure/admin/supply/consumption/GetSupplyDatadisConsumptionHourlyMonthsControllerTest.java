@@ -30,6 +30,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -95,7 +96,7 @@ class GetSupplyDatadisConsumptionHourlyMonthsControllerTest extends BaseControll
         owner.enable();
         createUserRepository.create(owner);
         createMembershipRepository.create(community.getId(), owner.getId(), CommunityRole.COMMUNITY_MEMBER);
-        supply = createSupplyRepository.create(SupplyMother.random(owner).build(), UserId.of(owner.getId()),
+        supply = createSupplyRepository.create(SupplyMother.random(owner).withEnabled(true).build(), UserId.of(owner.getId()),
                 community.getId());
         cups = supply.getCode();
     }
@@ -223,7 +224,7 @@ class GetSupplyDatadisConsumptionHourlyMonthsControllerTest extends BaseControll
     void aDisabledSupplyIsListed() throws Exception {
         datadis.writeAt(cups, hoursFrom("2026-09-10T10:00", 2), 1f, 0f, 0f);
         datadis.writeAt(cups, hoursFrom("2026-07-10T10:00", 1), 1f, 0f, 0f);
-        disableSupplyService.disable(SupplyId.of(supply.getId()));
+        disableSupplyService.disable(SupplyId.of(supply.getId()), LocalDate.of(2026, 11, 1), UserId.of(owner.getId()));
 
         assertEquals(List.of("2026-09 2/720", "2026-07 1/744"), months(loginUser(owner)));
     }

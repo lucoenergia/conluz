@@ -1915,6 +1915,10 @@
               "SUPPLY_ALREADY_OWNED_BY_USER",
               "SUPPLY_TRANSFER_DATE_IN_FUTURE",
               "SUPPLY_TRANSFER_DATE_NOT_AFTER_PREVIOUS",
+              "SUPPLY_ALREADY_DISABLED",
+              "SUPPLY_ALREADY_ENABLED",
+              "SUPPLY_STATUS_DATE_IN_FUTURE",
+              "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
               "SHARING_AGREEMENT_NOT_FOUND",
               "SHARING_AGREEMENT_NOT_DRAFT",
               "SHARING_AGREEMENT_HAS_NO_COEFFICIENTS",
@@ -2172,6 +2176,10 @@
               "SUPPLY_ALREADY_OWNED_BY_USER",
               "SUPPLY_TRANSFER_DATE_IN_FUTURE",
               "SUPPLY_TRANSFER_DATE_NOT_AFTER_PREVIOUS",
+              "SUPPLY_ALREADY_DISABLED",
+              "SUPPLY_ALREADY_ENABLED",
+              "SUPPLY_STATUS_DATE_IN_FUTURE",
+              "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
               "SHARING_AGREEMENT_NOT_FOUND",
               "SHARING_AGREEMENT_NOT_DRAFT",
               "SHARING_AGREEMENT_HAS_NO_COEFFICIENTS",
@@ -5230,6 +5238,10 @@
               "SUPPLY_ALREADY_OWNED_BY_USER",
               "SUPPLY_TRANSFER_DATE_IN_FUTURE",
               "SUPPLY_TRANSFER_DATE_NOT_AFTER_PREVIOUS",
+              "SUPPLY_ALREADY_DISABLED",
+              "SUPPLY_ALREADY_ENABLED",
+              "SUPPLY_STATUS_DATE_IN_FUTURE",
+              "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
               "SHARING_AGREEMENT_NOT_FOUND",
               "SHARING_AGREEMENT_NOT_DRAFT",
               "SHARING_AGREEMENT_HAS_NO_COEFFICIENTS",
@@ -5433,6 +5445,10 @@
               "SUPPLY_ALREADY_OWNED_BY_USER",
               "SUPPLY_TRANSFER_DATE_IN_FUTURE",
               "SUPPLY_TRANSFER_DATE_NOT_AFTER_PREVIOUS",
+              "SUPPLY_ALREADY_DISABLED",
+              "SUPPLY_ALREADY_ENABLED",
+              "SUPPLY_STATUS_DATE_IN_FUTURE",
+              "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
               "SHARING_AGREEMENT_NOT_FOUND",
               "SHARING_AGREEMENT_NOT_DRAFT",
               "SHARING_AGREEMENT_HAS_NO_COEFFICIENTS",
@@ -7051,6 +7067,20 @@
           "id",
           "macAddress",
           "mqttPrefix"
+        ],
+        "type" : "object"
+      },
+      "SupplyStatusChangeBody" : {
+        "properties" : {
+          "effectiveDate" : {
+            "description" : "The first day of the supply's new status: the day it left its community, or the day it rejoined it. It cannot be later than today in the community's time zone, nor earlier than the date of the supply's last status change.",
+            "example" : "2026-07-01",
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "effectiveDate"
         ],
         "type" : "object"
       },
@@ -25628,7 +25658,7 @@
     },
     "/api/v1/supplies/{supplyId}/disable" : {
       "post" : {
-        "description" : "This endpoint disables a supply by its unique identifier.\n\nAuthentication via bearer token is required.\nRequired: Community Admin\n\nThe operation is idempotent: disabling an already disabled supply will not fail and will return the current state.\n",
+        "description" : "Records that the supply left its community from `effectiveDate`, its first day out, and disables it. Up to the day before, the supply's history is still its owner's. Disabling does not delete the supply or its data, and does not change its owner's membership. Every status change is recorded with the new status, the effective date, who made it and when.\n\n**Required: Community Admin of the supply's community.** The supply's owner is answered 403. Anyone who cannot see the supply, a platform admin included, is answered 404.\n\nDisabling a supply that is already disabled is answered 409 `SUPPLY_ALREADY_DISABLED`. The `effectiveDate` cannot be later than today in the community's time zone (400 `SUPPLY_STATUS_DATE_IN_FUTURE`), nor earlier than the effective date of the supply's last status change (409 `SUPPLY_STATUS_DATE_BEFORE_PREVIOUS`). It may be equal to it: a mistaken enable is undone with the same date, and leaves no day in between. When the request is refused, nothing is changed.\n",
         "operationId" : "disableSupply",
         "parameters" : [
           {
@@ -25641,6 +25671,16 @@
             }
           }
         ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupplyStatusChangeBody"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {
@@ -25650,7 +25690,7 @@
                 }
               }
             },
-            "description" : "Supply disabled successfully"
+            "description" : "Supply disabled successfully. The response is the supply with its new status."
           },
           "400" : {
             "content" : {
@@ -25728,6 +25768,50 @@
             },
             "description" : "The requested data can not be found. Please check you are authorised or this content exists."
           },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "Already disabled" : {
+                    "description" : "Already disabled",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "SUPPLY_ALREADY_DISABLED",
+                          "message" : "The supply is already disabled.",
+                          "params" : { }
+                        }
+                      ],
+                      "message" : "The supply is already disabled.",
+                      "status" : 409,
+                      "timestamp" : "2026-12-01T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  },
+                  "Date before the last status change" : {
+                    "description" : "Date before the last status change",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
+                          "message" : "The date cannot be earlier than the date of the supply's last status change.",
+                          "params" : { }
+                        }
+                      ],
+                      "message" : "The date cannot be earlier than the date of the supply's last status change.",
+                      "status" : 409,
+                      "timestamp" : "2026-12-01T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestError"
+                }
+              }
+            },
+            "description" : "The supply is already disabled, or the effective date is earlier than the date of the supply's last status change. Nothing is changed."
+          },
           "500" : {
             "content" : {
               "application/json" : {
@@ -25747,7 +25831,7 @@
             "bearerToken" : [ ]
           }
         ],
-        "summary" : "Disables a supply by ID",
+        "summary" : "Disables a supply: records that it left its community from a date",
         "tags" : [
           "Supplies"
         ]
@@ -25755,7 +25839,7 @@
     },
     "/api/v1/supplies/{supplyId}/enable" : {
       "post" : {
-        "description" : "This endpoint enables a supply by its unique identifier.\n\nAuthentication via bearer token is required.\nRequired: Community Admin\n\nThe operation is idempotent: enabling an already enabled supply will not fail and will return the current state.\n",
+        "description" : "Records that the supply rejoined its community from `effectiveDate`, its first day back, and enables it. A supply disabled before status changes were dated, which has no recorded change, may be enabled with any date allowed below, so that it can then be disabled with its real exit date. Every status change is recorded with the new status, the effective date, who made it and when.\n\n**Required: Community Admin of the supply's community.** The supply's owner is answered 403. Anyone who cannot see the supply, a platform admin included, is answered 404.\n\nEnabling a supply that is already enabled is answered 409 `SUPPLY_ALREADY_ENABLED`. The `effectiveDate` cannot be later than today in the community's time zone (400 `SUPPLY_STATUS_DATE_IN_FUTURE`), nor earlier than the effective date of the supply's last status change (409 `SUPPLY_STATUS_DATE_BEFORE_PREVIOUS`). It may be equal to it: a mistaken disable is undone with the same date, and leaves no day in between. When the request is refused, nothing is changed.\n",
         "operationId" : "enableSupply",
         "parameters" : [
           {
@@ -25768,6 +25852,16 @@
             }
           }
         ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupplyStatusChangeBody"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {
@@ -25777,7 +25871,7 @@
                 }
               }
             },
-            "description" : "Supply enabled successfully"
+            "description" : "Supply enabled successfully. The response is the supply with its new status."
           },
           "400" : {
             "content" : {
@@ -25855,6 +25949,50 @@
             },
             "description" : "The requested data can not be found. Please check you are authorised or this content exists."
           },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "Already enabled" : {
+                    "description" : "Already enabled",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "SUPPLY_ALREADY_ENABLED",
+                          "message" : "The supply is already enabled.",
+                          "params" : { }
+                        }
+                      ],
+                      "message" : "The supply is already enabled.",
+                      "status" : 409,
+                      "timestamp" : "2026-12-01T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  },
+                  "Date before the last status change" : {
+                    "description" : "Date before the last status change",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "SUPPLY_STATUS_DATE_BEFORE_PREVIOUS",
+                          "message" : "The date cannot be earlier than the date of the supply's last status change.",
+                          "params" : { }
+                        }
+                      ],
+                      "message" : "The date cannot be earlier than the date of the supply's last status change.",
+                      "status" : 409,
+                      "timestamp" : "2026-12-01T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestError"
+                }
+              }
+            },
+            "description" : "The supply is already enabled, or the effective date is earlier than the date of the supply's last status change. Nothing is changed."
+          },
           "500" : {
             "content" : {
               "application/json" : {
@@ -25874,7 +26012,7 @@
             "bearerToken" : [ ]
           }
         ],
-        "summary" : "Enables a supply by ID",
+        "summary" : "Enables a supply: records that it rejoined its community from a date",
         "tags" : [
           "Supplies"
         ]

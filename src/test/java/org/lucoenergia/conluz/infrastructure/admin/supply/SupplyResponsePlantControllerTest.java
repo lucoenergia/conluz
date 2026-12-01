@@ -120,11 +120,17 @@ class SupplyResponsePlantControllerTest extends BaseControllerTest {
     @Test
     @DisplayName("SUP-004 enableSupply and disableSupply reference the plant of a plant's own supply")
     void enableAndDisableSupplyReferenceThePlantOfAPlantsOwnSupply() throws Exception {
-        Supply supply = createSupply(createMember());
+        User owner = createMember();
+        Supply supply = createSupplyRepository.create(SupplyMother.random().withEnabled(true).build(),
+                UserId.of(owner.getId()), DEFAULT_COMMUNITY_ID);
         Plant plant = createPlantOn(supply);
+        // Before the test clock's today, 2026-01-01
+        String body = "{\"effectiveDate\": \"2025-12-01\"}";
 
-        assertReferencesPlant(perform(post("/api/v1/supplies/" + supply.getId() + "/disable")), plant);
-        assertReferencesPlant(perform(post("/api/v1/supplies/" + supply.getId() + "/enable")), plant);
+        assertReferencesPlant(perform(post("/api/v1/supplies/" + supply.getId() + "/disable")
+                .contentType(MediaType.APPLICATION_JSON).content(body)), plant);
+        assertReferencesPlant(perform(post("/api/v1/supplies/" + supply.getId() + "/enable")
+                .contentType(MediaType.APPLICATION_JSON).content(body)), plant);
     }
 
     @Test

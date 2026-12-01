@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!-- Supply status changes (#647): one row per disable or enable of a supply, written by the status action. It is
+         the record of when a supply left its community and when it rejoined it (ADR-0007). The only update ever made
+         to a row is the correction of the effective date of a supply's last change, which is recorded in
+         supply_status_change_corrections.
+
+         The foreign key to supplies is ON DELETE CASCADE: the changes belong to their supply and are deleted only
+         with it, when SUP-001 allows deleting it. The foreign key to users is ON DELETE SET NULL: who made a change
+         is a historical detail, and the change outlives the account (ACC-009).
+
+         changed_by NULL means the account of the user who made the change has been deleted.
+
+         recorded_sequence orders the changes of a supply recorded with the same effective date: the status actions
+         lock the supply before writing, so the changes of one supply take increasing values in the order they were
+         recorded, whatever the clock says.
+
+         No backfill: no change was dated before this table existed. A supply disabled before it has no row, and
+         keeps its status for its whole history (SUP-016). -->
+    <changeSet id="create_supply_status_changes_table" author="Víctor Cañizares">
+        <preConditions onFail="HALT"
+                       onFailMessage="Cannot create supply_status_changes: the table already exists.">
+            <not>
+                <tableExists tableName="supply_status_changes"/>
+            </not>
+        </preConditions>
+        <createTable tableName="supply_status_changes"
+                     remarks="Each change of a supply's status, from its effective date. Only the effective date of a supply's last change is ever updated, by a recorded correction.">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" primaryKeyName="supply_status_changes_id_pk"/>
+            </column>
+            <column name="supply_id" type="UUID" remarks="The supply whose status changed.">
+                <constraints nullable="false"
+                             foreignKeyName="supply_status_changes_supply_id_fk"
+                             referencedTableName="supplies" referencedColumnNames="id"
+                             deleteCascade="true"/>
+            </column>
+            <column name="enabled" type="BOOLEAN"
+                    remarks="The status from the effective date: true if the supply rejoined its community, false if it left it.">
+                <constraints nullable="false"/>
+            </column>
+            <column name="effective_date" type="DATE"
+                    remarks="The first day of the new status.">
+                <constraints nullable="false"/>
+            </column>
+            <column name="changed_by" type="UUID"
+                    remarks="The user who made the change. NULL if their account has been deleted.">
+                <constraints nullable="true"/>
+            </column>
+            <column name="changed_at" type="TIMESTAMPTZ" remarks="The instant the change was made.">
+                <constraints nullable="false"/>
+            </column>
+            <column name="recorded_sequence" type="BIGINT" autoIncrement="true"
+                    remarks="The order in which the changes were recorded.">
+                <constraints nullable="false" unique="true"
+                             uniqueConstraintName="supply_status_changes_recorded_sequence_uq"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="supply_status_changes" baseColumnNames="changed_by"
+                                 constraintName="supply_status_changes_changed_by_fk"
+                                 referencedTableName="users" referencedColumnNames="id"
+                                 onDelete="SET NULL"/>
+        <createIndex tableName="supply_status_changes" indexName="supply_status_changes_supply_id_idx">
+            <column name="supply_id"/>
+            <column name="effective_date"/>
+            <column name="recorded_sequence"/>
+        </createIndex>
+        <rollback>
+            <dropTable tableName="supply_status_changes"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>
