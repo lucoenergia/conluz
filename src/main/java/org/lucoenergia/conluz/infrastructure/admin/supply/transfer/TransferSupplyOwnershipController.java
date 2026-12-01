@@ -17,6 +17,7 @@ import org.lucoenergia.conluz.domain.shared.UserPersonalId;
 import org.lucoenergia.conluz.infrastructure.admin.community.access.capability.SupplyCapabilitiesAssembler;
 import org.lucoenergia.conluz.infrastructure.admin.community.membership.MemberDataAssembler;
 import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyPlantAssembler;
+import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyStatusDateAssembler;
 import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyResponse;
 import org.lucoenergia.conluz.infrastructure.shared.web.apidocs.ApiTag;
 import org.lucoenergia.conluz.infrastructure.shared.web.apidocs.response.*;
@@ -40,15 +41,18 @@ public class TransferSupplyOwnershipController {
     private final SupplyCapabilitiesAssembler capabilitiesAssembler;
     private final MemberDataAssembler memberDataAssembler;
     private final SupplyPlantAssembler supplyPlantAssembler;
+    private final SupplyStatusDateAssembler supplyStatusDateAssembler;
 
     public TransferSupplyOwnershipController(TransferSupplyOwnershipService service,
                                              SupplyCapabilitiesAssembler capabilitiesAssembler,
                                              MemberDataAssembler memberDataAssembler,
-                                             SupplyPlantAssembler supplyPlantAssembler) {
+                                             SupplyPlantAssembler supplyPlantAssembler,
+                                             SupplyStatusDateAssembler supplyStatusDateAssembler) {
         this.service = service;
         this.capabilitiesAssembler = capabilitiesAssembler;
         this.memberDataAssembler = memberDataAssembler;
         this.supplyPlantAssembler = supplyPlantAssembler;
+        this.supplyStatusDateAssembler = supplyStatusDateAssembler;
     }
 
     @PostMapping(path = "/supplies/{supplyId}/ownership/transfer")
@@ -149,6 +153,7 @@ public class TransferSupplyOwnershipController {
                 UserPersonalId.of(body.getNewOwnerPersonalId()), body.getEffectiveDate(),
                 UserId.of(currentUser.getId()));
         return new SupplyResponse(transferred, capabilitiesAssembler.assemble(currentUser, transferred),
-                memberDataAssembler.recordOfSupplyOwner(transferred), supplyPlantAssembler.plantOf(transferred));
+                memberDataAssembler.recordOfSupplyOwner(transferred), supplyPlantAssembler.plantOf(transferred),
+                supplyStatusDateAssembler.statusDateOf(transferred));
     }
 }

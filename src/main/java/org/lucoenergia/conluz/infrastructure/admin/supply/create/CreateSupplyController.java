@@ -9,6 +9,7 @@ import org.lucoenergia.conluz.domain.admin.supply.Supply;
 import org.lucoenergia.conluz.domain.admin.supply.create.CreateSupplyService;
 import org.lucoenergia.conluz.domain.shared.UserPersonalId;
 import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyPlantAssembler;
+import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyStatusDateAssembler;
 import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyResponse;
 import org.lucoenergia.conluz.infrastructure.shared.web.apidocs.ApiTag;
 import org.lucoenergia.conluz.infrastructure.shared.web.apidocs.response.BadRequestErrorResponse;
@@ -43,15 +44,18 @@ public class CreateSupplyController {
     private final SupplyCapabilitiesAssembler capabilitiesAssembler;
     private final MemberDataAssembler memberDataAssembler;
     private final SupplyPlantAssembler supplyPlantAssembler;
+    private final SupplyStatusDateAssembler supplyStatusDateAssembler;
 
     public CreateSupplyController(CreateSupplyService service,
                                   SupplyCapabilitiesAssembler capabilitiesAssembler,
                                   MemberDataAssembler memberDataAssembler,
-            SupplyPlantAssembler supplyPlantAssembler) {
+            SupplyPlantAssembler supplyPlantAssembler,
+            SupplyStatusDateAssembler supplyStatusDateAssembler) {
         this.service = service;
         this.capabilitiesAssembler = capabilitiesAssembler;
         this.memberDataAssembler = memberDataAssembler;
         this.supplyPlantAssembler = supplyPlantAssembler;
+        this.supplyStatusDateAssembler = supplyStatusDateAssembler;
     }
 
     @PostMapping
@@ -108,6 +112,7 @@ public class CreateSupplyController {
                                       @Valid @RequestBody CreateSupplyBody body) {
         Supply newSupply = service.create(body.mapToSupply(), UserPersonalId.of(body.getPersonalId()), body.getCommunityId());
         return new SupplyResponse(newSupply, capabilitiesAssembler.assemble(currentUser, newSupply),
-                memberDataAssembler.recordOfSupplyOwner(newSupply), supplyPlantAssembler.plantOf(newSupply));
+                memberDataAssembler.recordOfSupplyOwner(newSupply), supplyPlantAssembler.plantOf(newSupply),
+                supplyStatusDateAssembler.statusDateOf(newSupply));
     }
 }

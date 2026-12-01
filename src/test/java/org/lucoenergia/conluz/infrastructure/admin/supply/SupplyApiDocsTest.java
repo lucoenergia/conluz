@@ -85,9 +85,24 @@ class SupplyApiDocsTest extends BaseControllerTest {
         assertTrue(supplyResponse.path("properties").has("ownerRecord"), "ownerRecord arrived with #448");
         assertTrue(textValues(supplyResponse.path("required")).contains("ownerRecord"), "ownerRecord is required");
         assertTrue(supplyResponse.path("properties").has("plant"), "plant arrived with #411");
-        assertEquals(14, supplyResponse.path("properties").size(),
-                "SupplyResponse gains community, ownerRecord and plant and nothing else: "
+        assertTrue(supplyResponse.path("properties").has("statusEffectiveDate"), "statusEffectiveDate arrived with #647");
+        assertEquals(15, supplyResponse.path("properties").size(),
+                "SupplyResponse gains community, ownerRecord, plant and statusEffectiveDate and nothing else: "
                         + supplyResponse.path("properties"));
+    }
+
+    @Test
+    @DisplayName("SUP-004 SupplyResponse declares statusEffectiveDate as a required, nullable date")
+    void supplyResponseDeclaresStatusEffectiveDateAsARequiredNullableDate() throws Exception {
+        JsonNode supplyResponse = schemas().path("SupplyResponse");
+        JsonNode statusEffectiveDate = supplyResponse.path("properties").path("statusEffectiveDate");
+
+        assertTrue(textValues(supplyResponse.path("required")).contains("statusEffectiveDate"),
+                "statusEffectiveDate is required");
+        assertEquals(List.of("string", "null"), textValues(statusEffectiveDate.path("type")),
+                "statusEffectiveDate was: " + statusEffectiveDate);
+        assertEquals("date", statusEffectiveDate.path("format").asText(),
+                "statusEffectiveDate was: " + statusEffectiveDate);
     }
 
     @Test

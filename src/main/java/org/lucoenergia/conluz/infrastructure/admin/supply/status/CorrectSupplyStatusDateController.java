@@ -16,6 +16,7 @@ import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.infrastructure.admin.community.access.capability.SupplyCapabilitiesAssembler;
 import org.lucoenergia.conluz.infrastructure.admin.community.membership.MemberDataAssembler;
 import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyPlantAssembler;
+import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyStatusDateAssembler;
 import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyResponse;
 import org.lucoenergia.conluz.infrastructure.shared.web.apidocs.ApiTag;
 import org.lucoenergia.conluz.infrastructure.shared.web.apidocs.response.*;
@@ -39,15 +40,18 @@ public class CorrectSupplyStatusDateController {
     private final SupplyCapabilitiesAssembler capabilitiesAssembler;
     private final MemberDataAssembler memberDataAssembler;
     private final SupplyPlantAssembler supplyPlantAssembler;
+    private final SupplyStatusDateAssembler supplyStatusDateAssembler;
 
     public CorrectSupplyStatusDateController(CorrectSupplyStatusDateService service,
                                              SupplyCapabilitiesAssembler capabilitiesAssembler,
                                              MemberDataAssembler memberDataAssembler,
-                                             SupplyPlantAssembler supplyPlantAssembler) {
+                                             SupplyPlantAssembler supplyPlantAssembler,
+                                             SupplyStatusDateAssembler supplyStatusDateAssembler) {
         this.service = service;
         this.capabilitiesAssembler = capabilitiesAssembler;
         this.memberDataAssembler = memberDataAssembler;
         this.supplyPlantAssembler = supplyPlantAssembler;
+        this.supplyStatusDateAssembler = supplyStatusDateAssembler;
     }
 
     @PostMapping(path = "/supplies/{supplyId}/status-date/correct")
@@ -137,6 +141,7 @@ public class CorrectSupplyStatusDateController {
                                                   @Valid @RequestBody SupplyStatusChangeBody body) {
         Supply supply = service.correct(SupplyId.of(supplyId), body.getEffectiveDate(), UserId.of(currentUser.getId()));
         return new SupplyResponse(supply, capabilitiesAssembler.assemble(currentUser, supply),
-                memberDataAssembler.recordOfSupplyOwner(supply), supplyPlantAssembler.plantOf(supply));
+                memberDataAssembler.recordOfSupplyOwner(supply), supplyPlantAssembler.plantOf(supply),
+                supplyStatusDateAssembler.statusDateOf(supply));
     }
 }

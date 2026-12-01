@@ -7,7 +7,13 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Repository
 @Transactional(readOnly = true)
@@ -27,5 +33,19 @@ public class GetSupplyStatusChangeRepositoryDatabase implements GetSupplyStatusC
         return repository.findLatestBySupplyId(supplyId.getId(), PageRequest.of(0, count)).stream()
                 .map(mapper::map)
                 .toList();
+    }
+
+    @Override
+    public Map<UUID, LocalDate> findCurrentEffectiveDates(Collection<SupplyId> supplyIds) {
+        if (supplyIds.isEmpty()) {
+            return Map.of();
+        }
+        Set<UUID> ids = supplyIds.stream().map(SupplyId::getId).collect(Collectors.toSet());
+        return repository.findCurrentEffectiveDatesBySupplyIdIn(ids).stream()
+                .collect(Collectors.toMap(row -> (UUID) row[0], row -> toLocalDate(row[1])));
+    }
+
+    private static LocalDate toLocalDate(Object date) {
+        return date instanceof java.sql.Date sqlDate ? sqlDate.toLocalDate() : (LocalDate) date;
     }
 }

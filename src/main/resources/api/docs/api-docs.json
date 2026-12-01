@@ -7013,6 +7013,15 @@
               "null"
             ]
           },
+          "statusEffectiveDate" : {
+            "description" : "The first day of the supply's current status: the day it left its community if it is disabled, or the day it rejoined it if it is enabled. Null when no status change of the supply has been recorded: it then has its current status for its whole history.",
+            "example" : "2026-07-01",
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "user" : {
             "$ref" : "#/components/schemas/UserReferenceResponse",
             "description" : "Owner of the supply, by id only. Null when the supply has no owner.",
@@ -7036,6 +7045,7 @@
           "ownerRecord",
           "plant",
           "shelly",
+          "statusEffectiveDate",
           "user"
         ],
         "type" : "object"

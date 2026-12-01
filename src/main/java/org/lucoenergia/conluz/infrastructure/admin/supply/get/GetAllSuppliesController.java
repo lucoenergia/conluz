@@ -13,6 +13,7 @@ import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.pagination.PagedResult;
 import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyPlantAssembler;
+import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyStatusDateAssembler;
 import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyResponse;
 import org.lucoenergia.conluz.infrastructure.shared.pagination.PaginationRequestMapper;
 import org.lucoenergia.conluz.infrastructure.shared.web.apidocs.ApiTag;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.lucoenergia.conluz.infrastructure.admin.community.access.capability.SupplyCapabilitiesAssembler;
@@ -45,19 +47,22 @@ public class GetAllSuppliesController {
     private final SupplyCapabilitiesAssembler capabilitiesAssembler;
     private final MemberDataAssembler memberDataAssembler;
     private final SupplyPlantAssembler supplyPlantAssembler;
+    private final SupplyStatusDateAssembler supplyStatusDateAssembler;
     private final CommunityAccessGuard communityAccessGuard;
 
     public GetAllSuppliesController(GetSupplyService service, PaginationRequestMapper paginationRequestMapper,
                                     CommunityAccessGuard communityAccessGuard,
                                     SupplyCapabilitiesAssembler capabilitiesAssembler,
                                     MemberDataAssembler memberDataAssembler,
-            SupplyPlantAssembler supplyPlantAssembler) {
+            SupplyPlantAssembler supplyPlantAssembler,
+            SupplyStatusDateAssembler supplyStatusDateAssembler) {
         this.service = service;
         this.paginationRequestMapper = paginationRequestMapper;
         this.communityAccessGuard = communityAccessGuard;
         this.capabilitiesAssembler = capabilitiesAssembler;
         this.memberDataAssembler = memberDataAssembler;
         this.supplyPlantAssembler = supplyPlantAssembler;
+        this.supplyStatusDateAssembler = supplyStatusDateAssembler;
     }
 
 
@@ -106,10 +111,11 @@ public class GetAllSuppliesController {
         Function<Supply, CommunityMembership> ownerRecords =
                 memberDataAssembler.recordsOfSupplyOwners(supplies.getItems());
         Function<Supply, PlantReference> plants = supplyPlantAssembler.plantsOf(supplies.getItems());
+        Function<Supply, LocalDate> statusDates = supplyStatusDateAssembler.statusDatesOf(supplies.getItems());
 
         List<SupplyResponse> suppliesResponse = supplies.getItems().stream()
                 .map(supply -> new SupplyResponse(supply, capabilitiesAssembler.assemble(currentUser, supply),
-                        ownerRecords.apply(supply), plants.apply(supply)))
+                        ownerRecords.apply(supply), plants.apply(supply), statusDates.apply(supply)))
                 .toList();
 
         return new PagedResult<>(suppliesResponse, supplies.getSize(), supplies.getTotalElements(),

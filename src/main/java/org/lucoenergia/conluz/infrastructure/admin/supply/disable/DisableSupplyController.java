@@ -16,6 +16,7 @@ import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.infrastructure.admin.community.access.capability.SupplyCapabilitiesAssembler;
 import org.lucoenergia.conluz.infrastructure.admin.community.membership.MemberDataAssembler;
 import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyPlantAssembler;
+import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyStatusDateAssembler;
 import org.lucoenergia.conluz.infrastructure.admin.supply.SupplyResponse;
 import org.lucoenergia.conluz.infrastructure.admin.supply.status.SupplyStatusChangeBody;
 import org.lucoenergia.conluz.infrastructure.shared.web.apidocs.ApiTag;
@@ -40,15 +41,18 @@ public class DisableSupplyController {
     private final SupplyCapabilitiesAssembler capabilitiesAssembler;
     private final MemberDataAssembler memberDataAssembler;
     private final SupplyPlantAssembler supplyPlantAssembler;
+    private final SupplyStatusDateAssembler supplyStatusDateAssembler;
 
     public DisableSupplyController(DisableSupplyService service,
                                    SupplyCapabilitiesAssembler capabilitiesAssembler,
                                    MemberDataAssembler memberDataAssembler,
-                                   SupplyPlantAssembler supplyPlantAssembler) {
+                                   SupplyPlantAssembler supplyPlantAssembler,
+                                   SupplyStatusDateAssembler supplyStatusDateAssembler) {
         this.service = service;
         this.capabilitiesAssembler = capabilitiesAssembler;
         this.memberDataAssembler = memberDataAssembler;
         this.supplyPlantAssembler = supplyPlantAssembler;
+        this.supplyStatusDateAssembler = supplyStatusDateAssembler;
     }
 
     @PostMapping(path = "/supplies/{supplyId}/disable")
@@ -137,6 +141,7 @@ public class DisableSupplyController {
                                        @Valid @RequestBody SupplyStatusChangeBody body) {
         Supply updated = service.disable(SupplyId.of(supplyId), body.getEffectiveDate(), UserId.of(currentUser.getId()));
         return new SupplyResponse(updated, capabilitiesAssembler.assemble(currentUser, updated),
-                memberDataAssembler.recordOfSupplyOwner(updated), supplyPlantAssembler.plantOf(updated));
+                memberDataAssembler.recordOfSupplyOwner(updated), supplyPlantAssembler.plantOf(updated),
+                supplyStatusDateAssembler.statusDateOf(updated));
     }
 }
