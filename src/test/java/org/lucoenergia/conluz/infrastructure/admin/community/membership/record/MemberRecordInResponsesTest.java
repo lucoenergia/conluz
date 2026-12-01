@@ -107,6 +107,24 @@ class MemberRecordInResponsesTest extends BaseInvitationAcceptanceTest {
     }
 
     @Test
+    @DisplayName("MEM-026 Transferring a supply and correcting the date of its last status change answer the owner's "
+            + "record in its community")
+    void transferringAndCorrectingASupplyShowTheOwnersRecordInItsCommunity() throws Exception {
+        // Before the test clock's today, 2026-01-01
+        assertShowsOwnerRecord(json(perform(adminOfA, post("/api/v1/supplies/{supplyId}/disable",
+                supplyInA.getId()), Map.of("effectiveDate", "2025-12-01"))), recordA);
+        assertShowsOwnerRecord(json(perform(adminOfA, post("/api/v1/supplies/{supplyId}/status-date/correct",
+                supplyInA.getId()), Map.of("effectiveDate", "2025-11-01"))), recordA);
+
+        User previousOwner = newUser();
+        Supply transferred = createSupplyRepository.create(SupplyMother.random(previousOwner).build(),
+                UserId.of(previousOwner.getId()), communityA.getId());
+        assertShowsOwnerRecord(json(perform(adminOfA, post("/api/v1/supplies/{supplyId}/ownership/transfer",
+                transferred.getId()), Map.of("newOwnerPersonalId", person.getPersonalId(),
+                "effectiveDate", "2025-12-01"))), recordA);
+    }
+
+    @Test
     @DisplayName("MEM-026 A supply shows its owner's record in the supply's community")
     void aSupplyShowsTheOwnersRecordInItsCommunity() throws Exception {
         assertShowsOwnerRecord(json(perform(adminOfA, get("/api/v1/supplies/{supplyId}", supplyInA.getId()))),
