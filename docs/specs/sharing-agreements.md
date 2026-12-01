@@ -5,8 +5,8 @@
 | **Prefix** | `SHA` |
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tag `Sharing agreements`; operations `updateSharingAgreement`, `activatePartitionCoefficients`, `deactivatePartitionCoefficients`, `closePartitionCoefficients`, `reopenPartitionCoefficients`, `getSharingAgreementPartitionCoefficients`, `setPartitionCoefficientDates`, `previewPartitionCoefficientDates`, `replacePartitionCoefficients`, `uploadSharingAgreementFile` |
-| **Related ADRs** | ADR-0001 (`docs/architecture/adr/0001-deferred-exclusion-constraint-for-coefficient-periods.md`), ADR-0003 §11 (lock order) |
-| **Last reviewed against code** | #621 |
+| **Related ADRs** | ADR-0001 (`docs/architecture/adr/0001-deferred-exclusion-constraint-for-coefficient-periods.md`), ADR-0003 §11 (lock order), ADR-0007 (`docs/architecture/adr/0007-disable-a-supply-as-a-dated-exit-from-its-community-and-count-it-only-while-active.md`) |
+| **Last reviewed against code** | #649 |
 
 ## Purpose
 
@@ -124,10 +124,11 @@ agreement's coefficients are ordered, and when a coefficient that drops to 0 is 
 - **Rule:** Writes of coefficient validity dates (`activatePartitionCoefficients`,
   `deactivatePartitionCoefficients`, `closePartitionCoefficients`, `reopenPartitionCoefficients`,
   `setPartitionCoefficientDates`) on the same plant MUST run one after another, each reading the timeline the one
-  before it left. `previewPartitionCoefficientDates` writes nothing and is not serialised.
+  before it left. After the plant, such a write also locks the supplies it checks against their out periods
+  (SUP-021, SHA-021). `previewPartitionCoefficientDates` writes nothing and is not serialised.
 - **Rationale:** The exclusion constraint does not protect non-overlapping cascades: two writes can each leave a
   timeline without overlaps and still undo each other's cascade. Lock order: ADR-0003 §11.
-- **Source:** #582, #583 (`setPartitionCoefficientDates`)
+- **Source:** #582, #583 (`setPartitionCoefficientDates`), #649 (the supply locks)
 
 ### SHA-008 — An applied open coefficient is not shown as ended by a row placed before it
 
@@ -226,11 +227,12 @@ agreement's coefficients are ordered, and when a coefficient that drops to 0 is 
   include: a date in the future; a start equal to another start of the supply, or an overlap; a coefficient not in
   the agreement; a correction on or after the coefficient's own close (SHA-004); a listed supply holding a
   coefficient in the agreement; a listed supply with no coefficient to close; a closing date not after the closed
-  coefficient's start. A request whose lists are both empty, or that lists a coefficient or a supply twice, MUST be
+  coefficient's start; a coefficient above 0 the request places or extends into an out period of its supply
+  (`SUPPLY_OUT_OF_COMMUNITY`, SHA-021). A request whose lists are both empty, or that lists a coefficient or a supply twice, MUST be
   refused with 400.
 - **Rationale:** A half-applied request leaves timelines no one asked for; reporting every invalid row lets the
   admin fix them all at once. The preview answers the same refusal so that what it accepts is what the write accepts.
-- **Source:** #583
+- **Source:** #583; #649 added `SUPPLY_OUT_OF_COMMUNITY`
 
 ### SHA-016 — An applied open coefficient's end state follows validity, not creation order
 
@@ -313,6 +315,25 @@ agreement's coefficients are ordered, and when a coefficient that drops to 0 is 
   the previous coefficient (SHA-003).
 - **Source:** #621
 
+### SHA-021 — A date write never puts a coefficient above 0 in force while its supply is out of its community
+
+- **Status:** Active
+- **Rule:** A coefficient date write (`activatePartitionCoefficients`, `deactivatePartitionCoefficients`,
+  `closePartitionCoefficients`, `reopenPartitionCoefficients`, `setPartitionCoefficientDates`) MUST be refused when,
+  once all its effects are applied, the period of a coefficient above 0 that the write places or extends overlaps an
+  out period of its supply (SUP-019). This includes the cascade (SHA-003), the joins (SHA-004, a deactivation) and the
+  requested leaving closures (SHA-013). A coefficient is placed when it had no period, and extended when its validFrom
+  moves earlier or its validTo later or to none; a write that only shortens a period is never refused for this, even
+  when the shortened period still overlaps. The error is reported per coefficient (`SUPPLY_OUT_OF_COMMUNITY`, params
+  `coefficientId`, `cups`, `outFrom` and `outTo`, the out period's first day and the day the supply rejoined, null
+  when unbounded), named by the request or not, and nothing is written; it is checked once every other row is valid.
+  `previewPartitionCoefficientDates` MUST report the same errors. A DRAFT write (`replacePartitionCoefficients`,
+  `uploadSharingAgreementFile`) is never checked, and neither is a coefficient of 0 or a pending one.
+- **Rationale:** ADR-0007 §3, seen from the coefficient. Checking the effects, not the request, closes the paths the
+  cascade opens. Checking only what a write places or extends never refuses a write that reduces an overlap already
+  in the data, so such data can be repaired.
+- **Source:** #649, ADR-0007
+
 ## Impossible states
 
 - A distributor file sent date in the future, as of the day it was written — prevented by SHA-001.
@@ -326,6 +347,8 @@ agreement's coefficients are ordered, and when a coefficient that drops to 0 is 
   after the activation date — prevented by SHA-010.
 - A requested leaving closure that extends a period past the supply's next start — prevented by SHA-013.
 - A date request applied in part — prevented by SHA-015.
+- A coefficient above 0 placed or extended into an out period of its supply after #649 — prevented by SHA-021 and
+  SUP-021. Data written before is only detected, by the upgrade check of #649.
 - An applied open coefficient with an activated coefficient of the same supply starting after it — prevented by
   SHA-003 and the `no_overlapping_coefficients` exclusion constraint; reported `DERIVED` if found (SHA-016).
 - Two coefficients of one supply in one agreement — prevented by SHA-018 and its unique constraint.

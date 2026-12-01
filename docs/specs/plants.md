@@ -5,8 +5,8 @@
 | **Prefix** | `PLT` |
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tag `Plants`; operations `deletePlant`, `createPlant`, `updatePlant`, `getPlantById`, `getAllPlants` |
-| **Related ADRs** | — |
-| **Last reviewed against code** | #567 |
+| **Related ADRs** | ADR-0007 (`docs/architecture/adr/0007-disable-a-supply-as-a-dated-exit-from-its-community-and-count-it-only-while-active.md`) |
+| **Last reviewed against code** | #649 |
 
 ## Purpose
 
@@ -112,6 +112,16 @@ Then it has no CIL
   race, as PLT-002 does for supplies.
 - **Source:** #567
 
+### PLT-006 — A plant is never on a supply disabled today
+
+- **Status:** Active
+- **Rule:** `createPlant` on, or `updatePlant` moving a plant to, a supply disabled today MUST be refused with 409
+  `SUPPLY_DISABLED`, with `supplyId` in its params, and nothing written. The supply's status MUST be read after the
+  supply is locked (SUP-021). A supply that was out of its community in the past and is enabled today is accepted, and
+  updating a plant that keeps its own supply is not a move.
+- **Rationale:** A plant has no dates. Today's status is the only one that applies.
+- **Source:** #649, ADR-0007
+
 ## Impossible states
 
 - Two plants attached to the same supply — prevented by PLT-002 and the `plants_supply_id_uq` unique
@@ -119,6 +129,9 @@ Then it has no CIL
   they are resolved by hand.
 
 - Two plants holding the same CIL — prevented by PLT-005 and the `plants_cil_uq` unique constraint.
+
+- A plant on a supply disabled today, written after #649 — prevented by PLT-006, SUP-020 and SUP-021. Data written
+  before is only detected, by the upgrade check of #649.
 
 - A sharing agreement, partition coefficient or Huawei configuration whose plant does not exist — prevented by the
   foreign keys to `plants`, which PLT-001 refuses or clears before deleting the plant.

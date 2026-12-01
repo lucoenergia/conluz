@@ -6,7 +6,7 @@
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tag `Supplies`; operations `createSupply`, `importSupplies`, `deleteSupply`, `getSupply`, `getAllSupplies`, `getSuppliesByUserId`, `updateSupply`, `enableSupply`, `disableSupply`, `transferSupplyOwnership`, `correctSupplyStatusDate` |
 | **Related ADRs** | ADR-0007 (`docs/architecture/adr/0007-disable-a-supply-as-a-dated-exit-from-its-community-and-count-it-only-while-active.md`), ADR-0008 (`docs/architecture/adr/0008-purge-a-deleted-supplys-time-series-after-commit.md`) |
-| **Last reviewed against code** | #647 |
+| **Last reviewed against code** | #649 |
 
 ## Purpose
 
@@ -47,10 +47,11 @@ how its status changes are dated and recorded. It covers only the rules #412, #4
   the content of an agreement: deleting the supply must not remove or change them as a side effect. A supply that
   is still used is taken out of use by disabling it (`disableSupply`), which keeps the data. Deleting a supply is
   what lets its owner's membership (MEM-029) and account (ACC-009) be deleted. The writer's lock conflicts only with
-  the deletion's, so writers never wait for each other or for an update of the supply (ADR-0003 §11).
+  the deletion's, so writers never wait for each other or for an update of the supply (ADR-0003 §11). A supply a
+  plant is attached to first has its plant moved or deleted (SUP-020).
 - **Source:** #412. #480 made the writers lock the supply, which removed the accepted exception for a writer racing
   the deletion. #647 deleted the status changes and their corrections with the supply, the same treatment as the
-  transfer records (SUP-011).
+  transfer records (SUP-011). #649 added that a plant's supply is not disabled.
 
 ### SUP-002 — A supply is created only for a member of its community
 
@@ -239,10 +240,13 @@ how its status changes are dated and recorded. It covers only the rules #412, #4
 - **Status:** Active
 - **Rule:** A supply with no recorded status change MUST be treated as having its current status for its whole
   history, and has no status date (SUP-004). A legacy disabled supply MAY be enabled with any date allowed by
-  SUP-014, and then disabled with its real exit date.
+  SUP-014 that is on or before the start of its first activated coefficient above 0 (SUP-019), and then disabled with
+  its real exit date.
 - **Rationale:** No reliable date exists to backfill the supplies disabled before #647 (ADR-0007 §1). Enabling one
-  with a past date and disabling it with its real exit date gives it a history.
-- **Source:** #647, ADR-0007
+  with a past date and disabling it with its real exit date gives it a history. Until it is enabled, the supply is out
+  for its whole history, so an enable date after its first coefficient above 0 would leave it out while it received
+  energy (SUP-019).
+- **Source:** #647, ADR-0007; #649 bounded the enable date by the supply's coefficients
 
 ### SUP-017 — Only the status actions write a supply's status
 
@@ -263,12 +267,56 @@ how its status changes are dated and recorded. It covers only the rules #412, #4
   change or one dated before the change recorded before it.
 - **Source:** #647, ADR-0003 §11
 
+### SUP-019 — A status write never leaves a supply out of its community while it holds a coefficient above 0
+
+- **Status:** Active
+- **Rule:** A status write (`disableSupply`, `enableSupply`, `correctSupplyStatusDate`) MUST be refused with 409
+  `SUPPLY_OUT_PERIOD_OVERLAPS_PARTITION_COEFFICIENT`, and nothing written, when an out period of the supply, as the
+  write leaves them, overlaps the period of an activated coefficient of the supply above 0, in any plant and
+  agreement. The error MUST name the earliest such coefficient (smallest `validFrom`) by its agreement
+  (`sharingAgreementId`) and period (`validFrom`, and `validTo`, null when it is open). Out periods are half-open, and
+  derived from the supply's status changes, ordered by effective date and then by the order they were recorded, and
+  from its current status when it has none (SUP-016); a period left empty by a change undone the same day is none.
+  The check runs after the checks of SUP-013 to SUP-015 and SUP-020. A correction to the date the change already has
+  writes nothing and is not checked.
+- **Rationale:** ADR-0007 §3: the distributor still assigns that energy, so the supply has not left. Checking the out
+  periods the write leaves covers a disable before a coefficient ends, a disable date corrected earlier, an enable
+  date corrected later and a legacy supply enabled after its first coefficient.
+- **Source:** #649, ADR-0007
+
+### SUP-020 — A supply a plant is attached to is not disabled
+
+- **Status:** Active
+- **Rule:** Disabling a supply a plant is attached to (`disableSupply`) MUST be refused with 409 `SUPPLY_HAS_PLANTS`,
+  with a message about disabling and `supplyId` in its params, and nothing written. It is checked after the checks of
+  SUP-013 and SUP-014, and before SUP-019.
+- **Rationale:** A plant's production cannot belong to a supply outside the community. The admin moves the plant to
+  another supply or deletes it first.
+- **Source:** #649, ADR-0007
+
+### SUP-021 — A status write and a coefficient date write or a plant write on a supply run one after the other
+
+- **Status:** Active
+- **Rule:** A coefficient date write (SHA-021) and a plant write (PLT-006) MUST lock, after the plant lock and in
+  ascending order of their ids, every supply whose check they run, `FOR KEY SHARE`, and MUST read its status only
+  after that lock. Since a status write locks the supply `FOR UPDATE` before reading anything (SUP-018), a status
+  write and such a write on the same supply MUST run one after the other, the second reading what the first left, so
+  that exactly one of them succeeds when both would break SUP-019, SHA-021 or PLT-006 together; neither MAY deadlock.
+  A supply gone when it is locked is answered as its coefficient gone (`COEFFICIENT_NOT_IN_AGREEMENT`), or as the
+  supply's 404 for a plant write.
+- **Rationale:** Without it, both checks pass concurrently and create the state ADR-0007 declares impossible (ADR-0003
+  §11, amended by #647 and #649).
+- **Source:** #649, ADR-0003 §11
+
 ## Impossible states
 
 - A supply whose owner has no membership in its community, created or transferred after #412 — prevented by
   SUP-002, SUP-009 and MEM-029.
 - A supply whose status differs from that of its last recorded status change — prevented by SUP-013 and SUP-017.
 - Two status changes of a supply recorded out of date order — prevented by SUP-014, SUP-015 and SUP-018.
+- An out period of a supply overlapping an activated coefficient above 0 of it, written after #649 — prevented by
+  SUP-019, SHA-021 and SUP-021. Data written before is only detected, by the upgrade check of #649.
+- A supply disabled today with a plant attached, written after #649 — prevented by SUP-020, PLT-006 and SUP-021.
 
 ## Accepted exceptions
 
