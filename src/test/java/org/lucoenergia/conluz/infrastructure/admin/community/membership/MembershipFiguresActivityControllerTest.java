@@ -224,6 +224,22 @@ class MembershipFiguresActivityControllerTest extends BaseControllerTest {
     }
 
     @Test
+    @DisplayName("ENM-010 AC14 with no dates, records stamped after the current hour still bound the period of "
+            + "supplies never out, as before")
+    void theRecordedPeriodStillReachesRecordsStampedAfterTheCurrentHour() throws Exception {
+        Supply a = supply();
+        Supply b = supply();
+        writeHours(a, FIRST_DAY, LocalDate.of(2026, 12, 31), 1f, 0.5f, 0.25f);
+        writeHours(b, FIRST_DAY, LAST_DAY, 1f, 0.5f, 0.25f);
+
+        recordedMetrics()
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.period.startDate").value("2026-06-01T00:00:00+02:00"))
+                .andExpect(jsonPath("$.period.endDate").value("2027-01-01T00:00:00+01:00"))
+                .andExpect(jsonPath("$.coverage.supplyCount").value(2));
+    }
+
+    @Test
     @DisplayName("ENM-010 AC11 a status change undone the same day leaves every figure as for a supply never disabled")
     void aSameDayUndoChangesNothing() throws Exception {
         Supply a = supply();

@@ -42,7 +42,7 @@ import java.util.UUID;
  *
  * <p>The activity is read once, over a range that holds whatever is resolved from it: the explicit
  * period, the search window of the latest published month, or, for the stored records, every hour
- * before the current one. The period and each supply's activity are cut from it without reading it
+ * up to the current one or to the last stored record, whichever is later. The period and each supply's activity are cut from it without reading it
  * again.
  *
  * <h2>Query cost</h2>
@@ -121,11 +121,18 @@ public class MembershipEnergyMetricsScopeResolverImpl implements MembershipEnerg
             return month.map(resolved -> scopeOver(EnergyMetricsPeriod.ofMonth(resolved, zone), searched))
                     .orElseGet(() -> withoutPeriod(searched));
         }
-        // Every hour before the current one holds every record that can bound the period.
+        Map<Supply, RecordedConsumptionPeriod> stored = storedPeriods(supplies);
+        // Every hour up to the current one, or to the last stored record when one is stamped later, holds every
+        // record that can bound the period.
+        Instant end = stored.values().stream()
+                .map(recorded -> recorded.getLastRecord().plus(1, ChronoUnit.HOURS))
+                .filter(lastHourEnd -> lastHourEnd.isAfter(startOfCurrentHour.toInstant()))
+                .max(Instant::compareTo)
+                .orElse(startOfCurrentHour.toInstant());
         EnergyMetricsPeriod everything = new EnergyMetricsPeriod(Instant.EPOCH.atZone(zone).toOffsetDateTime(),
-                startOfCurrentHour);
+                end.atZone(zone).toOffsetDateTime());
         Map<Supply, SupplyActivity> searched = activeIn(activities(supplies, everything, zone));
-        return recordedPeriod(searched, zone)
+        return recordedPeriod(stored, searched)
                 .map(period -> scopeOver(period, searched))
                 .orElseGet(() -> withoutPeriod(searched));
     }
@@ -184,22 +191,33 @@ public class MembershipEnergyMetricsScopeResolverImpl implements MembershipEnerg
     }
 
     /**
+     * The period covered by the records stored for each supply, read per supply; a supply without any record is
+     * absent.
+     */
+    private Map<Supply, RecordedConsumptionPeriod> storedPeriods(List<Supply> supplies) {
+        Map<Supply, RecordedConsumptionPeriod> stored = new LinkedHashMap<>();
+        supplies.forEach(supply -> getDatadisConsumptionAggregateRepository.findRecordedPeriod(supply)
+                .ifPresent(recorded -> stored.put(supply, recorded)));
+        return stored;
+    }
+
+    /**
      * From the earliest record stored for any of the supplies to the end of the hour of the latest,
      * each supply's records read only in its active hours, or empty when none of them has stored a
      * record there. A supply's stored range is cut to its active intervals, so records in its out
      * hours bound nothing.
      */
-    private Optional<EnergyMetricsPeriod> recordedPeriod(Map<Supply, SupplyActivity> supplies, ZoneId zone) {
+    private Optional<EnergyMetricsPeriod> recordedPeriod(Map<Supply, RecordedConsumptionPeriod> stored,
+                                                         Map<Supply, SupplyActivity> supplies) {
         Instant start = null;
         Instant end = null;
         for (Map.Entry<Supply, SupplyActivity> supply : supplies.entrySet()) {
-            Optional<RecordedConsumptionPeriod> recorded =
-                    getDatadisConsumptionAggregateRepository.findRecordedPeriod(supply.getKey());
-            if (recorded.isEmpty()) {
+            RecordedConsumptionPeriod recorded = stored.get(supply.getKey());
+            if (recorded == null) {
                 continue;
             }
-            List<ActiveInterval> active = supply.getValue().within(recorded.get().getFirstRecord(),
-                    recorded.get().getLastRecord().plus(1, ChronoUnit.HOURS)).intervals();
+            List<ActiveInterval> active = supply.getValue().within(recorded.getFirstRecord(),
+                    recorded.getLastRecord().plus(1, ChronoUnit.HOURS)).intervals();
             if (active.isEmpty()) {
                 continue;
             }
