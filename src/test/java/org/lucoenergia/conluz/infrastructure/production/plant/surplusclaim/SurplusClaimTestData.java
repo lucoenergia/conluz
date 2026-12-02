@@ -115,6 +115,7 @@ final class SurplusClaimTestData {
 
     void clear() {
         fixture.clear();
+        fixture.deleteCommittedRows();
     }
 
     record PlantWithSupplies(UUID communityId, Plant plant, List<Supply> supplies) {

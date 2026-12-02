@@ -1,17 +1,24 @@
 package org.lucoenergia.conluz.infrastructure.admin.community.access.platformadmin;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.community.Community;
 import org.lucoenergia.conluz.domain.admin.community.CommunityRole;
 import org.lucoenergia.conluz.domain.admin.user.User;
+import org.lucoenergia.conluz.domain.admin.user.auth.AuthRepository;
+import org.lucoenergia.conluz.domain.admin.user.auth.Token;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.lucoenergia.conluz.infrastructure.admin.user.platformadmin.invitation.BasePlatformAdminInvitationTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -27,6 +34,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * list and invitations, revoking and granting the role, and its own account.
  */
 class PlatformAdminKeptAccessControllerTest extends BasePlatformAdminInvitationTest {
+
+    @Autowired
+    private AuthRepository authRepository;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    private final List<String> blacklistedBearers = new ArrayList<>();
+
+    /**
+     * A password change blacklists the caller's token. No port deletes one blacklisted token: production only deletes
+     * the expired ones, so the row is deleted with SQL.
+     */
+    @AfterEach
+    void deleteTheBlacklistedTokens() {
+        for (String bearer : blacklistedBearers) {
+            authRepository.getJtiFromToken(Token.of(bearer.substring("Bearer ".length())))
+                    .ifPresent(jti -> jdbcTemplate.update("DELETE FROM blacklisted_token WHERE jti = ?", jti));
+        }
+    }
 
     @Test
     @DisplayName("MEM-031 a platform admin without memberships still lists, reads, creates and edits communities, with their admin names")
@@ -140,6 +166,7 @@ class PlatformAdminKeptAccessControllerTest extends BasePlatformAdminInvitationT
                 .andExpect(status().isOk());
         String newPassword = "a brand new password for the platform admin";
         remember(newPassword);
+        blacklistedBearers.add(platformAdmin);
         perform(platformAdmin, put("/api/v1/users/current/password")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of("currentPassword", admin.getPassword(),

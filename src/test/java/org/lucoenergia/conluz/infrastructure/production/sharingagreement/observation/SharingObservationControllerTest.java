@@ -1,5 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.production.sharingagreement.observation;
 
+import org.lucoenergia.conluz.infrastructure.shared.CommunityTestDataCleanup;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,6 +60,14 @@ class SharingObservationControllerTest extends BaseControllerTest {
     private static final LocalDate CHANGE = LocalDate.parse("2025-11-01");
     private static final LocalDate LAST_DAY = LocalDate.parse("2025-12-31");
     private static final float HOURLY_PRODUCTION_KWH = 5f;
+
+    @Autowired
+    private CommunityTestDataCleanup cleanup;
+
+    @AfterEach
+    void deleteWhatTheCommunitiesHold() {
+        cleanup.deleteWhatTheyHold(data.communities());
+    }
 
     @Autowired
     private CreateUserRepository createUserRepository;

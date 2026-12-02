@@ -43,6 +43,7 @@ final class ObservedSharingTestData {
 
     private final CreateUserRepository createUserRepository;
     private final CreateCommunityRepository createCommunityRepository;
+    private final List<UUID> communities = new ArrayList<>();
     private final CreateSupplyRepository createSupplyRepository;
     private final CreatePlantRepository createPlantRepository;
     private final CreateSharingAgreementRepository createSharingAgreementRepository;
@@ -71,7 +72,16 @@ final class ObservedSharingTestData {
     }
 
     Community community() {
-        return createCommunityRepository.create(CommunityMother.random().build());
+        Community community = createCommunityRepository.create(CommunityMother.random().build());
+        communities.add(community.getId());
+        return community;
+    }
+
+    /**
+     * The communities created here, for a test that is not {@code @Transactional} to delete what they hold.
+     */
+    List<UUID> communities() {
+        return communities;
     }
 
     Supply supply(Community community) {

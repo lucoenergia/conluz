@@ -1,5 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.production.sharingagreement.observation;
 
+import org.lucoenergia.conluz.infrastructure.shared.CommunityTestDataCleanup;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -46,6 +47,14 @@ class SharingObservationPlantSourcesControllerTest extends BaseControllerTest {
 
     private static final Instant NOW = Instant.parse("2026-11-19T10:00:00Z");
     private static final float HOURLY_PRODUCTION_KWH = 5f;
+
+    @Autowired
+    private CommunityTestDataCleanup cleanup;
+
+    @AfterEach
+    void deleteWhatTheCommunitiesHold() {
+        cleanup.deleteWhatTheyHold(data.communities());
+    }
 
     @Autowired
     private CreateUserRepository createUserRepository;

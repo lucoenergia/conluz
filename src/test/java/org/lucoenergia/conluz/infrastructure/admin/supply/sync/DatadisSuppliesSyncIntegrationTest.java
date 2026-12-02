@@ -25,6 +25,7 @@ import org.lucoenergia.conluz.domain.datadis.DatadisConfig;
 import org.lucoenergia.conluz.domain.datadis.SetDatadisConfigurationRepository;
 import org.lucoenergia.conluz.domain.shared.SupplyId;
 import org.lucoenergia.conluz.domain.shared.UserId;
+import org.lucoenergia.conluz.infrastructure.shared.CommunityTestDataCleanup;
 import org.lucoenergia.conluz.infrastructure.admin.user.auth.throttle.LogCapture;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisStub;
 import org.lucoenergia.conluz.infrastructure.shared.BaseControllerTest;
@@ -93,9 +94,15 @@ class DatadisSuppliesSyncIntegrationTest extends BaseControllerTest {
      * The data is committed, so the configurations are disabled for the jobs that other tests run over every enabled
      * one.
      */
+    @Autowired
+    private CommunityTestDataCleanup cleanup;
+
+    private final List<UUID> communitiesWithoutDatadis = new ArrayList<>();
+
     @AfterEach
     void afterEach() {
-        communitiesWithDatadis.forEach(communityId -> setDatadisConfigurationRepository.setEnabled(communityId, false));
+        cleanup.deleteWhatTheyHold(communitiesWithDatadis);
+        cleanup.deleteWhatTheyHold(communitiesWithoutDatadis);
     }
 
     @Test
@@ -209,6 +216,7 @@ class DatadisSuppliesSyncIntegrationTest extends BaseControllerTest {
     void theJobSkipsCommunitiesWithoutAnEnabledConfiguration() {
         UUID disabled = communityWithDatadis(BASE_URL_A, UserMother.randomPersonalId(), TOKEN_A, false);
         UUID withoutConfiguration = createCommunityRepository.create(CommunityMother.random().build()).getId();
+        communitiesWithoutDatadis.add(withoutConfiguration);
         User ownerOfDisabled = owner();
         User ownerWithoutConfiguration = owner();
         Supply d1 = supply(ownerOfDisabled, disabled);
@@ -234,6 +242,7 @@ class DatadisSuppliesSyncIntegrationTest extends BaseControllerTest {
     void theEndpointRefusesCommunitiesWithoutAnEnabledConfiguration() throws Exception {
         UUID disabled = communityWithDatadis(BASE_URL_A, UserMother.randomPersonalId(), TOKEN_A, false);
         UUID withoutConfiguration = createCommunityRepository.create(CommunityMother.random().build()).getId();
+        communitiesWithoutDatadis.add(withoutConfiguration);
         User owner = owner();
         supply(owner, disabled);
         supply(owner, withoutConfiguration);

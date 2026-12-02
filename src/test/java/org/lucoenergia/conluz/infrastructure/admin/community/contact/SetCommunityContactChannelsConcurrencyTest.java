@@ -1,5 +1,8 @@
 package org.lucoenergia.conluz.infrastructure.admin.community.contact;
 
+import java.util.UUID;
+import java.util.ArrayList;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.community.Community;
@@ -43,10 +46,22 @@ class SetCommunityContactChannelsConcurrencyTest extends BaseIntegrationTest {
      * Without the lock, the second replacement would find nothing left to delete once the first committed, and its
      * inserts would then collide with the first's on their positions.
      */
+    private final List<UUID> communities = new ArrayList<>();
+
+    /**
+     * The community is left in place, as AGENTS.md allows, but not its channels: they are emptied through the same
+     * service.
+     */
+    @AfterEach
+    void emptyTheChannels() {
+        communities.forEach(id -> setCommunityContactChannelsService.replace(id, List.of()));
+    }
+
     @Test
     @DisplayName("CTC-002 two replacements of the same list at the same time both succeed, and the last one wins")
     void twoReplacementsAtTheSameTime_bothSucceed_andTheLastOneWins() throws Exception {
         Community community = createCommunityRepository.create(CommunityMother.random().build());
+        communities.add(community.getId());
         setCommunityContactChannelsService.replace(community.getId(), threeChannels());
 
         Throwable secondOutcome = LockWaitTestSupport.runWhileHeld(transactionManager, jdbcTemplate,
