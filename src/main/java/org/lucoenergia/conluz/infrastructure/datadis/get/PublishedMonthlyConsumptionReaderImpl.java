@@ -30,7 +30,7 @@ import java.util.UUID;
 /**
  * Reads every supply's hourly records totalled per local day in a single read, folds the days into
  * local calendar months, and keeps the months in which the supply's self-consumption is
- * {@link MonthlyPublishedAggregate#isPublishedWithin published}: the criterion the community monthly
+ * {@link MonthlyPublishedAggregate#isPublishedOver published}: the criterion the community monthly
  * series applies. The monthly pre-aggregates are not read, since they keep no count of the records
  * carrying self-consumption and store a month's missing self-consumption as 0.
  *

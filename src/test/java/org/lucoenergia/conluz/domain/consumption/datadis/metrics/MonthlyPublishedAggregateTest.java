@@ -1,12 +1,9 @@
 package org.lucoenergia.conluz.domain.consumption.datadis.metrics;
 
 import org.junit.jupiter.api.Test;
-import org.lucoenergia.conluz.domain.consumption.EnergyMetricsPeriod;
 
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 
@@ -16,7 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MonthlyPublishedAggregateTest {
 
-    private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
     private static final YearMonth JUNE = YearMonth.of(2026, 6);
     private static final YearMonth JULY = YearMonth.of(2026, 7);
 
@@ -43,27 +39,21 @@ class MonthlyPublishedAggregateTest {
 
     @Test
     void ENM_001_aMonthAtExactlyNinetyPercentOfItsHoursIsPublishedAndOneHourLessIsNot() {
-        EnergyMetricsPeriod period = EnergyMetricsPeriod.ofMonth(JUNE, MADRID);
         // June has 720 hours; 90 % of them is 648.
-        assertTrue(month(JUNE, 648).isPublishedWithin(period, MADRID));
-        assertFalse(month(JUNE, 647).isPublishedWithin(period, MADRID));
+        assertTrue(month(JUNE, 648).isPublishedOver(720));
+        assertFalse(month(JUNE, 647).isPublishedOver(720));
     }
 
     @Test
-    void theThresholdCountsOnlyTheMonthsHoursInsideThePeriod() {
-        // The period ends on 11 June at midnight: 240 of June's hours, 90 % of which is 216.
-        EnergyMetricsPeriod period = new EnergyMetricsPeriod(OffsetDateTime.parse("2026-06-01T00:00:00+02:00"),
-                OffsetDateTime.parse("2026-06-11T00:00:00+02:00"));
-
-        assertTrue(month(JUNE, 216).isPublishedWithin(period, MADRID));
-        assertFalse(month(JUNE, 215).isPublishedWithin(period, MADRID));
+    void theThresholdCountsOnlyThePossibleHoursGiven() {
+        // 240 possible hours, such as June's hours up to 11 June: 90 % of them is 216.
+        assertTrue(month(JUNE, 216).isPublishedOver(240));
+        assertFalse(month(JUNE, 215).isPublishedOver(240));
     }
 
     @Test
     void aMonthWithoutPublishedHoursIsNeverPublished() {
-        EnergyMetricsPeriod period = EnergyMetricsPeriod.ofMonth(JUNE, MADRID);
-
-        assertFalse(month(JUNE, 0).isPublishedWithin(period, MADRID));
+        assertFalse(month(JUNE, 0).isPublishedOver(720));
     }
 
     private static MonthlyPublishedAggregate month(YearMonth month, long publishedHours) {
