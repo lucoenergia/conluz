@@ -6,7 +6,7 @@
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tag `Sharing agreements`; operations `getPlantSharingObservation`, `getSharingAgreementObservation` |
 | **Related ADRs** | ADR-0007 |
-| **Last reviewed against code** | #654 |
+| **Last reviewed against code** | #657 |
 
 ## Purpose
 
@@ -23,10 +23,12 @@ observes: it never writes, and never proposes a coefficient.
 | E | A consumer supply's self-consumption plus surplus over a local day: the share of the plant's production it received. |
 | Plant energy (G) | The plant supply's energy over a local day: the energy the distributor shares. Read from its production records on and after the local day of its first production record, and from its legacy surplus on the days before it; never from both for one day. |
 | Legacy surplus | The plant supply's `surplus_energy_kwh` in the consumption measurement, where its production was stored before it was stored as production. The Datadis sync stores it as 0 from the first production record on. |
-| Plant hours | The plant supply's records over a local day in that day's source of G, zeros included: production records, or legacy surplus records. |
+| Plant hours | The plant supply's records over a local day in that day's source of G, zeros included: production records, or legacy surplus records. On the local day of the first production record, its legacy surplus records before that record count as plant hours too; its G is still read from production alone. |
 | Observed β | E / G on a valid day. |
 | Observed β (median) | The median of a supply's observed β over a set of its valid days: the middle value of an odd count, the mean of the two middle values of an even one. |
-| Valid day | A local day on which the consumer supply's published records and the plant hours both reach the daily form of ENM-001's publication threshold, and G ≥ max(0.5 kWh × the plant's peak power in kWp, 12 kWh). |
+| Expected hours | The hours of a local day or month in the application time zone, counted on the instant line: 23, 24 or 25 for a day. |
+| Valid day | A local day on which the consumer supply's published records and the plant hours both cover every expected hour of the local day, and G ≥ max(0.5 kWh × the plant's peak power in kWp, 12 kWh). |
+| Incomplete day | A local day whose records do not cover every expected hour, a day without any record included. |
 | Agreements in scope | The plant's PUBLISHED and SUPERSEDED agreements. |
 | Candidate | A value a supply's observed β may match: its coefficient row in an agreement in scope, or the implicit 0 of an agreement it has no row in. |
 | Match | A candidate within ±0.1 pp of the observed β. |
@@ -48,10 +50,13 @@ observes: it never writes, and never proposes a coefficient.
 - **Status:** Active
 - **Rule:** G and the plant hours MUST come from the plant supply's production records, and from its legacy surplus
   records on the days before the local day of its first production record, never from both for one day. A day MUST
-  be plant-valid only when its plant hours, from that day's source, reach the daily form of ENM-001's threshold. The
-  analysed range MUST run from the local day of the plant supply's first record in either source to the last day of
-  the latest of the 24 complete months before the current one whose plant hours reach ENM-001's monthly threshold.
-  Consumers' energy and coverage MUST come from their consumption records. Observed β MUST be computed only on valid
+  be plant-valid only when its records in that day's source of G cover every expected hour of the day. The analysed
+  range MUST run from the local day of the plant supply's first record in either source to the last day of the
+  latest of the 24 complete months before the current one in which the plant hours cover every expected hour of the
+  month, counted from the later of the month's start and the plant supply's first record, and at least one analysed
+  consumer supply's published records cover every expected hour of it, counted from the later of the month's start
+  and that supply's first published record. The plant's own supply and the not-computable supplies (OBS-006) MUST
+  NOT count as that consumer. Consumers' energy and coverage MUST come from their consumption records. Observed β MUST be computed only on valid
   days, as E / G. A coefficient row's observed application date
   MUST be the first day of the first run of its candidate: a range spanning the non-valid and ambiguous days that
   precede the run, or open ("on or before") when the run starts on the supply's first valid day. Fewer than N
@@ -67,7 +72,15 @@ observes: it never writes, and never proposes a coefficient.
   evidence for neither. The 12 kWh floor keeps the rounding of a day's 24 three-decimal Datadis values within the
   ±0.1 pp tolerance on any plant: an 8 kWp plant would otherwise accept 4 kWh days, with up to 0.3 pp of rounding
   error. A supply holds at most one coefficient row per agreement (#601), so each agreement gives it one candidate.
-- **Source:** #579, #604, #618, ENM-001
+  β is compared within ±0.1 pp, and a missing hour moves it more than that: a day missing two midday hours gives a
+  low E and a low β, a false anomaly, a broken run or a moved date, so every hour is required rather than ENM-001's
+  threshold, which other capabilities keep. A month the plant published and no consumer did is production no one
+  can be shown to receive: counted, it showed as unallocated, explained only as share without data. One consumer is
+  enough: the supplies late on that month count in the share without data, which explains them. On the cutover day
+  the legacy surplus before the first production record and the production after it cover the day together, so
+  that day does not leave its month incomplete; but its G is production alone, a part of the day's energy, so it is
+  plant-valid only when production covers every hour.
+- **Source:** #579, #604, #618, #657
 
 ### OBS-002 — A coefficient or leaving row is in one status
 
@@ -144,16 +157,17 @@ observes: it never writes, and never proposes a coefficient.
 - **Rule:** Only the plant's PUBLISHED and SUPERSEDED agreements MUST be analysed; `getSharingAgreementObservation`
   on a DRAFT agreement MUST be refused with 409 and nothing computed. The plant's own supply MUST NOT be analysed as
   a consumer, nor any plant supply of the community. When the plant supply has no record in either source of G, or
-  no month of the analysed range's window whose plant hours reach ENM-001's monthly threshold, the result MUST say the
-  plant is not computable, with nothing observed. A supply holding
+  none of the 24 candidate months qualifies under the month rule of OBS-001, the result MUST say the plant is not
+  computable, with nothing observed. A supply holding
   coefficients in this plant and in another one MUST be reported as not computable and left out of Σβ. A supply
   holding coefficients only in another plant MUST be left out of the plant's analysis entirely: it is not listed and
   its energy is not counted.
 - **Rationale:** Drafts are not in force. The energy of a supply shared by two plants cannot be attributed to one
   of them. A supply of another plant only is part of that plant's analysis; analysing it here would report the
   other plant's production as energy outside the agreements. A silent estimate would look like an observation. A plant
-  supply is judged on where its production is stored (OBS-001), never on self-consumption it never carries.
-- **Source:** #579, #604, PLT-002, ENM-001
+  supply is judged on where its production is stored (OBS-001), never on self-consumption it never carries. The
+  month rule is OBS-001's, so the range's end and this condition never disagree.
+- **Source:** #579, #604, #657, PLT-002
 
 ### OBS-007 — The analysis is read-only, admin-only, and one computation
 
@@ -341,6 +355,22 @@ Then S is analysed and reported with an UNKNOWN_COEFFICIENT anomaly from 1 Novem
 And the answer is the same as before S's exit was recorded
 ```
 
+### OBS-020 — Every supply's data gaps are reported
+
+- **Status:** Active
+- **Rule:** The analysis MUST report, for each analysed consumer supply with at least one incomplete day, and for
+  the plant supply, its incomplete days and missing hours over the analysed range, from the later of `analysedFrom`
+  and the supply's first published record (the whole range for a supply with none); the expected hours of the day
+  of that record are counted from it. The plant supply's days are read in each day's source of G, as its plant
+  hours (OBS-001). Consumer supplies MUST be ordered by missing hours, most first, then by CUPS. A plant that is not
+  computable MUST report none. The report MUST NOT change any status, date, anomaly, observed β, recommendation or
+  1 − Σβ.
+- **Rationale:** The admin must see which supplies lack data and how much before reading the share without data,
+  and before filling the gaps from another source, such as an e-distribución curve. Hours before a supply's first
+  record are not missing: it was not yet published. Reported apart, the plant's own gaps tell a short plant from
+  short consumers.
+- **Source:** #657, OBS-001
+
 ## Impossible states
 
 - An open leaving date — prevented by OBS-008: a leaving is observed only after a previous observation, so a valid
@@ -362,6 +392,10 @@ And the answer is the same as before S's exit was recorded
 - A `swappedWith` on an anomaly other than `NOT_APPLIED`, or naming the anomaly's own supply — prevented by OBS-018.
 - A row whose observed valid days exceed its window days — prevented by OBS-001 and OBS-013: a supply's valid days
   are plant-valid days, and both are counted over the same row window.
+- A data gap on a plant that is not computable — prevented by OBS-020: such a plant has no analysed range to count
+  it over.
+- A consumer supply listed in the data gaps with no incomplete day — prevented by OBS-020: only supplies with one
+  are listed.
 - A row reporting window dates with 0 window days, or window days without dates — prevented by OBS-001 and OBS-013:
   a row window starts on an observed day or on the agreement's most frequent one, both valid days of a supply and so
   plant-valid, and its days and dates are read from the same window.
