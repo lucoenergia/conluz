@@ -13,7 +13,7 @@ import java.util.List;
  * What the observation of the plant could analyse.
  */
 @Schema(requiredProperties = {"computable", "notComputableReason", "analysedFrom", "analysedTo", "suppliesWithValidDays",
-        "suppliesWithoutValidDays", "notComputableSupplies"})
+        "suppliesWithoutValidDays", "notComputableSupplies", "dataGaps", "plantDataGaps"})
 public class SharingObservationAnalysisResponse {
 
     @Schema(description = "False when nothing could be observed, because the plant supply has no data")
@@ -27,8 +27,9 @@ public class SharingObservationAnalysisResponse {
             "when not computable.", example = "2024-02-01", types = {"string", "null"})
     private final LocalDate analysedFrom;
 
-    @Schema(description = "Last local day analysed: the end of the latest month published for the plant supply. " +
-            "Null when not computable.", example = "2026-10-31", types = {"string", "null"})
+    @Schema(description = "Last local day analysed: the end of the latest month in which the plant supply's records " +
+            "and at least one analysed supply's published records cover every hour. Null when not computable.",
+            example = "2026-10-31", types = {"string", "null"})
     private final LocalDate analysedTo;
 
     @Schema(description = "Analysed supplies with at least one valid day")
@@ -42,6 +43,16 @@ public class SharingObservationAnalysisResponse {
             "in another plant is not part of this plant's analysis and is not listed anywhere.")
     private final List<SupplyReferenceResponse> notComputableSupplies;
 
+    @Schema(description = "Analysed supplies whose published records miss at least one hour of the analysed range, " +
+            "the most missing hours first, then by CUPS. A supply without any published record misses every day. " +
+            "Reported only: it changes no status, date, anomaly, observed β, recommendation or 1 − Σβ. Empty when " +
+            "not computable.")
+    private final List<SupplyDataGapResponse> dataGaps;
+
+    @Schema(description = "The hours of the analysed range the plant supply's records miss, each day read from its " +
+            "source of the plant's production. Null when not computable.", types = {"object", "null"})
+    private final DataGapResponse plantDataGaps;
+
     public SharingObservationAnalysisResponse(AnalysisStatus analysis) {
         this.computable = analysis.computable();
         this.notComputableReason = analysis.notComputableReason();
@@ -50,6 +61,8 @@ public class SharingObservationAnalysisResponse {
         this.suppliesWithValidDays = references(analysis.suppliesWithData());
         this.suppliesWithoutValidDays = references(analysis.suppliesWithoutData());
         this.notComputableSupplies = references(analysis.notComputableSupplies());
+        this.dataGaps = analysis.dataGaps().stream().map(SupplyDataGapResponse::new).toList();
+        this.plantDataGaps = analysis.plantDataGaps() == null ? null : new DataGapResponse(analysis.plantDataGaps());
     }
 
     private static List<SupplyReferenceResponse> references(List<ObservedSupply> supplies) {
@@ -84,5 +97,13 @@ public class SharingObservationAnalysisResponse {
 
     public List<SupplyReferenceResponse> getNotComputableSupplies() {
         return notComputableSupplies;
+    }
+
+    public List<SupplyDataGapResponse> getDataGaps() {
+        return dataGaps;
+    }
+
+    public DataGapResponse getPlantDataGaps() {
+        return plantDataGaps;
     }
 }

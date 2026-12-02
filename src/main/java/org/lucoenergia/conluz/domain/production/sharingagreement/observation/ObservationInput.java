@@ -17,15 +17,20 @@ import java.util.UUID;
  * @param analysedFrom           the first local day analysed, or null when the plant supply has no data
  * @param analysedTo             the last local day analysed, or null when the plant supply has no data
  * @param plantDays              the plant supply's days inside the range
+ * @param plantCoverage          the hours the plant supply's records cover per local day (OBS-020), or null when
+ *                               the plant supply has no data
  * @param supplies               the consumer supplies analysed
  * @param supplyDays             each analysed supply's days inside the range, keyed by supply id
+ * @param supplyCoverage         each analysed supply's published hours per local day, from its first published
+ *                               record, keyed by supply id; a supply without any published record is absent
  * @param notComputableSupplies  supplies whose energy cannot be attributed to this plant alone
  * @param agreements             the plant's agreements, DRAFT ones included; they are filtered here
  * @param coefficients           every coefficient row of the plant, of every agreement
  */
 public record ObservationInput(ZoneId zone, double peakPowerKWp, ObservedSupply plantSupply,
                                LocalDate analysedFrom, LocalDate analysedTo, List<PlantDailyEnergy> plantDays,
-                               List<ObservedSupply> supplies, Map<UUID, List<SupplyDailyEnergy>> supplyDays,
+                               HourlyCoverage plantCoverage, List<ObservedSupply> supplies,
+                               Map<UUID, List<SupplyDailyEnergy>> supplyDays, Map<UUID, HourlyCoverage> supplyCoverage,
                                List<ObservedSupply> notComputableSupplies, List<ObservedAgreement> agreements,
                                List<ObservedCoefficient> coefficients) {
 }

@@ -131,9 +131,12 @@ public final class ObservedSharingCalculator {
         List<AgreementObservation> observations = new AgreementObservationSummarizer().summarize(
                 new AgreementObservationSummarizer.Context(agreements, listed, rows, anomalies, plantValid, energy,
                         betas, coefficients, notCounted, applied));
+        // Counted last, from the input alone: nothing above reads the gaps (OBS-020).
+        DataGapCounter gaps = new DataGapCounter(input.analysedFrom(), input.analysedTo(), input.zone());
         return new PlantSharingObservation(
                 new AnalysisStatus(true, null, input.analysedFrom(), input.analysedTo(), withData, withoutData,
-                        notComputableSupplies),
+                        notComputableSupplies, gaps.supplies(supplies, input.supplyCoverage()),
+                        gaps.count(input.plantCoverage())),
                 consecutiveDays, observations,
                 anomalies.stream().filter(anomaly -> anomaly.attributedAgreementId() == null).toList());
     }
@@ -182,7 +185,7 @@ public final class ObservedSharingCalculator {
                 .toList();
         return new PlantSharingObservation(
                 new AnalysisStatus(false, NotComputableReason.PLANT_SUPPLY_WITHOUT_DATA, null, null, List.of(),
-                        List.of(), notComputableSupplies),
+                        List.of(), notComputableSupplies, List.of(), null),
                 consecutiveDays, observations, List.of());
     }
 }
