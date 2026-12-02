@@ -27,8 +27,9 @@ public class SharingObservationAnalysisResponse {
             "when not computable.", example = "2024-02-01", types = {"string", "null"})
     private final LocalDate analysedFrom;
 
-    @Schema(description = "Last local day analysed: the end of the latest month published for the plant supply. " +
-            "Null when not computable.", example = "2026-10-31", types = {"string", "null"})
+    @Schema(description = "Last local day analysed: the end of the latest month in which the plant supply's records " +
+            "and at least one analysed supply's published records cover every hour. Null when not computable.",
+            example = "2026-10-31", types = {"string", "null"})
     private final LocalDate analysedTo;
 
     @Schema(description = "Analysed supplies with at least one valid day")

@@ -86,10 +86,10 @@ class SharingObservationPlantSourcesControllerTest extends BaseControllerTest {
     }
 
     /**
-     * October holds its first 20 days of production only, 64 % of its hours: the range ends with September.
+     * October holds its first 20 days of production only: the range ends with September.
      */
     @Test
-    @DisplayName("OBS-001 AC1 a plant supply with production and no consumption record is computable up to its latest month with 90 % of its hours")
+    @DisplayName("OBS-001 AC1 a plant supply with production and no consumption record is computable up to its latest month with every hour")
     void aPlantWithProductionOnlyIsComputable() throws Exception {
         SharingAgreement agreement = data.agreement(plant, "Autumn", SharingAgreementStatus.PUBLISHED,
                 LocalDate.parse("2026-08-20"));
@@ -153,6 +153,9 @@ class SharingObservationPlantSourcesControllerTest extends BaseControllerTest {
         data.plantConsumesWithoutSurplus(plant, LocalDate.parse("2026-08-01"), LocalDate.parse("2026-08-31"));
         data.plantHadLegacySurplus(plant, LocalDate.parse("2026-09-01"), LocalDate.parse("2026-09-30"),
                 HOURLY_PRODUCTION_KWH);
+        // The range ends at a month a consumer supply published in full too.
+        data.supplyReceives(consumer, LocalDate.parse("2026-09-01"), LocalDate.parse("2026-09-30"),
+                HOURLY_PRODUCTION_KWH);
 
         perform(plantUrl())
                 .andExpect(status().isOk())
@@ -162,11 +165,12 @@ class SharingObservationPlantSourcesControllerTest extends BaseControllerTest {
     }
 
     /**
-     * Three days of August's legacy surplus and three days of September's production hold 20 of their 24 hours,
-     * below the daily threshold; September's zeroed surplus covers every hour, and must not make up for them.
+     * Three days of August's legacy surplus and three days of September's production hold 20 of their 24 hours;
+     * September's zeroed surplus covers every hour, and must not make up for them. Those short days leave August
+     * and September incomplete, so the range ends with a complete October.
      */
     @Test
-    @DisplayName("OBS-001 AC3 a day whose own source holds fewer hours than the daily threshold is not plant-valid")
+    @DisplayName("OBS-001 AC3 a day whose own source holds fewer hours than the day's expected hours is not plant-valid")
     void aDayBelowTheDailyThresholdOfItsSourceIsNotValid() throws Exception {
         SharingAgreement agreement = data.agreement(plant, "Summer", SharingAgreementStatus.PUBLISHED,
                 LocalDate.parse("2026-07-20"));
@@ -179,14 +183,16 @@ class SharingObservationPlantSourcesControllerTest extends BaseControllerTest {
         data.plantProducesAt(plant, withoutFourHoursOn(shortDays, "2026-09-01", "2026-09-30"),
                 HOURLY_PRODUCTION_KWH);
         data.plantHadLegacySurplus(plant, LocalDate.parse("2026-09-01"), LocalDate.parse("2026-09-30"), 0f);
-        data.supplyReceives(consumer, LocalDate.parse("2026-08-01"), LocalDate.parse("2026-09-30"),
+        data.plantProduces(plant, LocalDate.parse("2026-10-01"), LocalDate.parse("2026-10-31"),
+                HOURLY_PRODUCTION_KWH);
+        data.supplyReceives(consumer, LocalDate.parse("2026-08-01"), LocalDate.parse("2026-10-31"),
                 HOURLY_PRODUCTION_KWH);
 
         perform(agreementUrl(agreement.getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.analysis.analysedFrom").value("2026-08-01"))
-                .andExpect(jsonPath("$.analysis.analysedTo").value("2026-09-30"))
-                .andExpect(jsonPath("$.coefficients[0].observedValidDays").value(61 - 6));
+                .andExpect(jsonPath("$.analysis.analysedTo").value("2026-10-31"))
+                .andExpect(jsonPath("$.coefficients[0].observedValidDays").value(92 - 6));
     }
 
     @Test
@@ -205,7 +211,7 @@ class SharingObservationPlantSourcesControllerTest extends BaseControllerTest {
     }
 
     @Test
-    @DisplayName("OBS-006 a plant supply whose records reach no month of the last 24 with 90 % of its hours is not computable")
+    @DisplayName("OBS-006 a plant supply whose records cover every hour of no month of the last 24 is not computable")
     void aPlantWithoutAPublishedMonthIsNotComputable() throws Exception {
         data.plantHadLegacySurplus(plant, LocalDate.parse("2024-01-01"), LocalDate.parse("2024-10-31"),
                 HOURLY_PRODUCTION_KWH);
