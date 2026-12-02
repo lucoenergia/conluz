@@ -41,6 +41,17 @@ public interface SupplyRepository extends JpaRepository<SupplyEntity, UUID>, Jpa
     @EntityGraph(attributePaths = {"user", "community", "contract", "distributor", "shelly"})
     Optional<SupplyEntity> findByCode(String code);
 
+    /**
+     * One row per supply that has the code {@code root}, or a code matching {@code pattern}, or the Shelly prefix
+     * {@code prefix}: whether its code matches, and whether its prefix does. A null prefix matches no supply.
+     */
+    @Query("SELECT CASE WHEN UPPER(s.code) = :root OR UPPER(s.code) LIKE :pattern ESCAPE '\\' THEN true ELSE false END, "
+            + "CASE WHEN sh.mqttPrefix = :prefix THEN true ELSE false END "
+            + "FROM supplies s LEFT JOIN s.shelly sh "
+            + "WHERE UPPER(s.code) = :root OR UPPER(s.code) LIKE :pattern ESCAPE '\\' OR sh.mqttPrefix = :prefix")
+    List<Object[]> findCodeAndPrefixMatches(@Param("root") String root, @Param("pattern") String pattern,
+                                            @Param("prefix") String prefix);
+
     @Query("SELECT DISTINCT s.community.id FROM supplies s WHERE UPPER(s.code) IN :codes")
     Set<UUID> findCommunityIdsByUpperCaseCodeIn(@Param("codes") Collection<String> codes);
 

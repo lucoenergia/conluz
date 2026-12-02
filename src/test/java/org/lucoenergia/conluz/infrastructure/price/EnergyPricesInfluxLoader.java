@@ -3,6 +3,7 @@ package org.lucoenergia.conluz.infrastructure.price;
 import org.influxdb.InfluxDB;
 import org.influxdb.dto.BatchPoints;
 import org.influxdb.dto.Point;
+import org.influxdb.dto.Query;
 import org.lucoenergia.conluz.infrastructure.shared.db.influxdb.InfluxDbConnectionManager;
 import org.lucoenergia.conluz.infrastructure.shared.db.influxdb.InfluxLoader;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -73,7 +74,17 @@ public class EnergyPricesInfluxLoader implements InfluxLoader {
         }
     }
 
+    /**
+     * Deletes the prices of the loaded window, from its first to its last point: prices carry no tag to tell this
+     * loader's apart.
+     */
     @Override
     public void clearData() {
+        long first = PRICES.stream().mapToLong(point -> (Long) ((List) point).get(0)).min().orElseThrow();
+        long last = PRICES.stream().mapToLong(point -> (Long) ((List) point).get(0)).max().orElseThrow();
+        try (InfluxDB influxDBConnection = influxDbConnectionManager.getConnection()) {
+            influxDBConnection.query(new Query(String.format("DELETE FROM \"%s\" WHERE time >= %d AND time <= %d",
+                    OmieConfig.PRICES_KWH_MEASUREMENT, first, last)));
+        }
     }
 }

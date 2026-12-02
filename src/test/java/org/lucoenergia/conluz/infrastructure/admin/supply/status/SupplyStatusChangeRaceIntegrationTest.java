@@ -6,7 +6,7 @@ import org.lucoenergia.conluz.domain.admin.community.Community;
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
 import org.lucoenergia.conluz.domain.admin.supply.SupplyMother;
 import org.lucoenergia.conluz.domain.admin.supply.SupplyNotFoundException;
-import org.lucoenergia.conluz.domain.admin.supply.delete.DeleteSupplyService;
+import org.lucoenergia.conluz.domain.admin.supply.delete.DeleteSupplyRecordService;
 import org.lucoenergia.conluz.domain.admin.supply.disable.DisableSupplyService;
 import org.lucoenergia.conluz.domain.admin.supply.enable.EnableSupplyService;
 import org.lucoenergia.conluz.domain.admin.supply.status.CorrectSupplyStatusDateService;
@@ -40,7 +40,7 @@ class SupplyStatusChangeRaceIntegrationTest extends BaseSupplyCreationRaceTest {
     @Autowired
     private DisableSupplyService disableSupplyService;
     @Autowired
-    private DeleteSupplyService deleteSupplyService;
+    private DeleteSupplyRecordService deleteSupplyRecordService;
     @Autowired
     private EnableSupplyService enableSupplyService;
     @Autowired
@@ -77,7 +77,7 @@ class SupplyStatusChangeRaceIntegrationTest extends BaseSupplyCreationRaceTest {
 
         Throwable deletion = runWhileHeld(
                 () -> disable(supply, JULY_1, admin),
-                () -> deleteSupplyService.delete(SupplyId.of(supply.getId())));
+                () -> deleteSupplyRecordService.delete(SupplyId.of(supply.getId())));
 
         assertThat(deletion).isNull();
         assertThat(count("SELECT count(*) FROM supplies WHERE id = ?", supply.getId())).isZero();
@@ -93,7 +93,7 @@ class SupplyStatusChangeRaceIntegrationTest extends BaseSupplyCreationRaceTest {
         Supply supply = createSupply(newMemberOf(community), community, SupplyMother.randomCups());
 
         Throwable disable = runWhileHeld(
-                () -> deleteSupplyService.delete(SupplyId.of(supply.getId())),
+                () -> deleteSupplyRecordService.delete(SupplyId.of(supply.getId())),
                 () -> disable(supply, JULY_1, admin));
 
         assertThat(disable).isInstanceOf(SupplyNotFoundException.class);

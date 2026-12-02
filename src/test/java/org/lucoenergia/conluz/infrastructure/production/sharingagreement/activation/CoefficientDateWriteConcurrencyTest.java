@@ -1,5 +1,8 @@
 package org.lucoenergia.conluz.infrastructure.production.sharingagreement.activation;
 
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.lucoenergia.conluz.infrastructure.shared.CommunityTestDataCleanup;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.community.Community;
@@ -55,6 +58,17 @@ class CoefficientDateWriteConcurrencyTest extends BaseIntegrationTest {
     private static final LocalDate LATER_ACTIVATION = LocalDate.of(2024, 6, 1);
 
     @Autowired
+    private CommunityTestDataCleanup cleanup;
+
+    private final List<UUID> communities = new CopyOnWriteArrayList<>();
+
+    @AfterEach
+    void deleteWhatTheCommunitiesHold() {
+        cleanup.deleteWhatTheyHold(communities);
+        communities.clear();
+    }
+
+    @Autowired
     private CoefficientActivationService service;
     @Autowired
     private SetCoefficientDatesService setDatesService;
@@ -90,6 +104,7 @@ class CoefficientDateWriteConcurrencyTest extends BaseIntegrationTest {
     @DisplayName("SHA-007 two activations of the same supply at the same time both succeed, and neither loses the other's cascade")
     void twoActivationsAtTheSameTime_bothSucceed_andKeepBothCascades() throws Exception {
         Community community = createCommunityRepository.create(CommunityMother.random().build());
+        communities.add(community.getId());
         Plant plant = createPlant(community);
         Supply supply = createSupply(community);
         SharingAgreement firstAgreement = publishedAgreement(plant);
@@ -121,6 +136,7 @@ class CoefficientDateWriteConcurrencyTest extends BaseIntegrationTest {
     @DisplayName("SHA-007 a coefficient placed between two while the later one is appended at the same time ends where the appended one starts")
     void placementBetweenWhileAppending_seesTheAppendedCoefficient() throws Exception {
         Community community = createCommunityRepository.create(CommunityMother.random().build());
+        communities.add(community.getId());
         Plant plant = createPlant(community);
         Supply supply = createSupply(community);
         SharingAgreement firstAgreement = publishedAgreement(plant);
@@ -152,6 +168,7 @@ class CoefficientDateWriteConcurrencyTest extends BaseIntegrationTest {
     @DisplayName("SHA-007 setting dates while an activation of the same supply runs waits for it, and places the coefficient on the timeline it left")
     void setDatesWhileActivating_waitsForThePlantLock() throws Exception {
         Community community = createCommunityRepository.create(CommunityMother.random().build());
+        communities.add(community.getId());
         Plant plant = createPlant(community);
         Supply supply = createSupply(community);
         SharingAgreement firstAgreement = publishedAgreement(plant);

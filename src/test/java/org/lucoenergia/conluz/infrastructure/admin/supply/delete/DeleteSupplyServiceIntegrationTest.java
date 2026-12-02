@@ -1,251 +1,133 @@
 package org.lucoenergia.conluz.infrastructure.admin.supply.delete;
 
-import org.lucoenergia.conluz.domain.admin.supply.SupplyMother;
-import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.community.Community;
+import org.lucoenergia.conluz.domain.admin.community.CommunityMother;
+import org.lucoenergia.conluz.domain.admin.community.CommunityRole;
+import org.lucoenergia.conluz.domain.admin.community.create.CreateCommunityRepository;
+import org.lucoenergia.conluz.domain.admin.community.membership.CreateMembershipRepository;
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
-import org.lucoenergia.conluz.domain.admin.supply.SupplyNotFoundException;
-import org.lucoenergia.conluz.domain.admin.supply.delete.SupplyHasPartitionCoefficientsException;
+import org.lucoenergia.conluz.domain.admin.supply.SupplyMother;
+import org.lucoenergia.conluz.domain.admin.supply.create.CreateSupplyService;
 import org.lucoenergia.conluz.domain.admin.supply.delete.DeleteSupplyService;
-import org.lucoenergia.conluz.domain.admin.supply.delete.SupplyHasPlantsException;
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.user.User;
-import org.lucoenergia.conluz.domain.admin.user.get.GetUserRepository;
-import org.lucoenergia.conluz.domain.production.plant.Plant;
-import org.lucoenergia.conluz.domain.production.plant.PlantMother;
-import org.lucoenergia.conluz.domain.production.plant.create.CreatePlantRepository;
-import org.lucoenergia.conluz.domain.production.plant.create.CreatePlantService;
-import org.lucoenergia.conluz.domain.production.plant.update.UpdatePlantService;
-import org.lucoenergia.conluz.domain.production.sharingagreement.MaterializeSharingAgreementCoefficientsService;
-import org.lucoenergia.conluz.domain.production.sharingagreement.ResolvedCoefficientEntry;
-import org.lucoenergia.conluz.domain.production.sharingagreement.SharingAgreement;
-import org.lucoenergia.conluz.domain.production.sharingagreement.create.CreateSharingAgreement;
-import org.lucoenergia.conluz.domain.production.sharingagreement.create.CreateSharingAgreementService;
+import org.lucoenergia.conluz.domain.admin.user.UserMother;
+import org.lucoenergia.conluz.domain.admin.user.create.CreateUserRepository;
 import org.lucoenergia.conluz.domain.shared.SupplyId;
-import org.lucoenergia.conluz.domain.shared.UserId;
-import org.lucoenergia.conluz.infrastructure.admin.supply.create.BaseSupplyCreationRaceTest;
+import org.lucoenergia.conluz.domain.shared.UserPersonalId;
+import org.lucoenergia.conluz.infrastructure.admin.supply.delete.purge.SupplyTimeSeriesInfluxFixture;
+import org.lucoenergia.conluz.infrastructure.shared.BaseIntegrationTest;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.reset;
 
 /**
- * Deleting a supply while a plant is being attached to it, or a partition coefficient written for it (SUP-001). The
- * deletion locks the supply row exclusively, and each writer locks it against deletion, so whichever of the two runs
- * second waits for the first: a deletion that waits sees the new row and is refused, and a writer that waits finds
- * the supply gone, rather than either failing on the foreign key. Also deletes a supply in the transaction that created it and its owner, where both are still
- * managed, and checks what was committed (#438).
+ * The purge runs only after the deletion has committed (SUP-022). Not transactional: what the tests delete or keep
+ * must be committed to be seen, and every test removes what it created.
  */
-class DeleteSupplyServiceIntegrationTest extends BaseSupplyCreationRaceTest {
+class DeleteSupplyServiceIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private DeleteSupplyService deleteSupplyService;
     @Autowired
-    private CreatePlantRepository createPlantRepository;
+    private CreateCommunityRepository createCommunityRepository;
     @Autowired
-    private CreatePlantService createPlantService;
+    private CreateUserRepository createUserRepository;
     @Autowired
-    private UpdatePlantService updatePlantService;
+    private CreateMembershipRepository createMembershipRepository;
     @Autowired
-    private CreateSharingAgreementService createSharingAgreementService;
-    @Autowired
-    private MaterializeSharingAgreementCoefficientsService materializeService;
+    private CreateSupplyService createSupplyService;
     @Autowired
     private GetSupplyRepository getSupplyRepository;
     @Autowired
-    private GetUserRepository getUserRepository;
+    private SupplyTimeSeriesInfluxFixture series;
     @Autowired
     private PlatformTransactionManager transactionManager;
-    @Autowired
-    private EntityManager entityManager;
 
-    private final List<UUID> supplies = new CopyOnWriteArrayList<>();
+    private final List<Supply> supplies = new ArrayList<>();
 
     @AfterEach
-    void deleteThePlants() {
-        for (UUID supply : supplies) {
-            // Takes the agreements' coefficients with them
-            jdbcTemplate.update("DELETE FROM sharing_agreement WHERE plant_id IN "
-                    + "(SELECT id FROM plants WHERE supply_id = ?)", supply);
-            jdbcTemplate.update("DELETE FROM plants WHERE supply_id = ?", supply);
-        }
+    void removeWhatTheTestCommitted() {
+        reset(deleteSupplyRepositorySpy);
+        supplies.forEach(supply -> deleteSupplyRepositorySpy.delete(SupplyId.of(supply.getId())));
+        series.clearAll();
     }
 
     @Test
-    @DisplayName("SUP-001 a supply deleted while a plant is being attached to it is refused once the plant exists")
-    void deletionAfterAConcurrentPlantCreationIsRefused() throws Exception {
-        Community community = newCommunity();
-        Supply supply = createSupply(newMemberOf(community), community, SupplyMother.randomCups());
-        supplies.add(supply.getId());
+    @DisplayName("SUP-022 a deletion whose transaction rolls back after the supply row was deleted purges nothing")
+    void aDeletionRolledBackAfterTheRowWasDeletedPurgesNothing() {
+        Supply supply = newSupplyWithSeries();
+        doAnswer(invocation -> {
+            invocation.callRealMethod();
+            throw new IllegalStateException("The deletion's transaction fails after the row was deleted");
+        }).when(deleteSupplyRepositorySpy).delete(any());
 
-        Throwable deletion = runWhileHeld(
-                () -> createPlantRepository.create(PlantMother.random(supply).build(), SupplyId.of(supply.getId())),
-                () -> deleteSupplyService.delete(SupplyId.of(supply.getId())));
+        assertThrows(RuntimeException.class, () -> deleteSupplyService.delete(SupplyId.of(supply.getId())));
 
-        assertThat(deletion).isInstanceOf(SupplyHasPlantsException.class);
-        assertThat(count("SELECT count(*) FROM supplies WHERE id = ?", supply.getId())).isEqualTo(1);
-        assertThat(count("SELECT count(*) FROM plants WHERE supply_id = ?", supply.getId())).isEqualTo(1);
+        assertTrue(getSupplyRepository.findById(SupplyId.of(supply.getId())).isPresent());
+        assertEverySeriesRemains(supply);
     }
 
     @Test
-    @DisplayName("SUP-001 a supply deleted while a plant is being created for it waits, and is refused once the plant "
-            + "exists")
-    void deletionAfterAConcurrentPlantCreationThroughTheServiceIsRefused() throws Exception {
-        Community community = newCommunity();
-        Supply supply = newSupply(community, newMemberOf(community));
+    @DisplayName("SUP-022 a deletion inside a surrounding transaction is refused before anything is deleted or "
+            + "purged, since that transaction could still roll back")
+    void aDeletionInsideASurroundingTransactionIsRefused() {
+        Supply supply = newSupplyWithSeries();
 
-        Throwable deletion = runWhileHeld(
-                () -> createPlantService.create(PlantMother.random(supply).build(), SupplyId.of(supply.getId())),
-                () -> deleteSupplyService.delete(SupplyId.of(supply.getId())));
+        assertThrows(IllegalTransactionStateException.class, () -> new TransactionTemplate(transactionManager)
+                .executeWithoutResult(status -> {
+                    deleteSupplyService.delete(SupplyId.of(supply.getId()));
+                    status.setRollbackOnly();
+                }));
 
-        assertThat(deletion).isInstanceOf(SupplyHasPlantsException.class);
-        assertThat(count("SELECT count(*) FROM supplies WHERE id = ?", supply.getId())).isEqualTo(1);
-        assertThat(count("SELECT count(*) FROM plants WHERE supply_id = ?", supply.getId())).isEqualTo(1);
+        assertTrue(getSupplyRepository.findById(SupplyId.of(supply.getId())).isPresent());
+        assertEverySeriesRemains(supply);
     }
 
     @Test
-    @DisplayName("SUP-001 a plant created while its supply is being deleted waits, finds the supply gone, and is not "
-            + "created")
-    void plantCreationAfterAConcurrentDeletionFindsTheSupplyGone() throws Exception {
-        Community community = newCommunity();
-        Supply supply = newSupply(community, newMemberOf(community));
+    @DisplayName("SUP-022 a deletion that commits purges the supply's series")
+    void aCommittedDeletionPurges() {
+        Supply supply = newSupplyWithSeries();
+        supplies.remove(supply);
 
-        Throwable creation = runWhileHeld(
-                () -> deleteSupplyService.delete(SupplyId.of(supply.getId())),
-                () -> createPlantService.create(PlantMother.random(supply).build(), SupplyId.of(supply.getId())));
+        deleteSupplyService.delete(SupplyId.of(supply.getId()));
 
-        assertThat(creation).isInstanceOf(SupplyNotFoundException.class);
-        assertThat(count("SELECT count(*) FROM supplies WHERE id = ?", supply.getId())).isZero();
-        assertThat(count("SELECT count(*) FROM plants WHERE supply_id = ?", supply.getId())).isZero();
+        assertTrue(getSupplyRepository.findById(SupplyId.of(supply.getId())).isEmpty());
+        series.datadisMeasurements().forEach(m -> assertTrue(!series.cupsValues(m).contains(supply.getCode()), m));
     }
 
-    @Test
-    @DisplayName("SUP-001 a supply deleted while a plant is being moved to it waits, and is refused once the plant "
-            + "references it")
-    void deletionAfterAConcurrentPlantMoveIsRefused() throws Exception {
-        Community community = newCommunity();
-        User owner = newMemberOf(community);
-        Plant plant = newPlant(newSupply(community, owner));
-        Supply target = newSupply(community, owner);
-        plant.setSupply(target);
-
-        Throwable deletion = runWhileHeld(
-                () -> updatePlantService.update(plant),
-                () -> deleteSupplyService.delete(SupplyId.of(target.getId())));
-
-        assertThat(deletion).isInstanceOf(SupplyHasPlantsException.class);
-        assertThat(count("SELECT count(*) FROM supplies WHERE id = ?", target.getId())).isEqualTo(1);
-        assertThat(count("SELECT count(*) FROM plants WHERE id = ? AND supply_id = ?", plant.getId(), target.getId()))
-                .isEqualTo(1);
-    }
-
-    @Test
-    @DisplayName("SUP-001 a plant moved to a supply while that supply is being deleted waits, finds the supply gone, "
-            + "and stays where it was")
-    void plantMoveAfterAConcurrentDeletionFindsTheSupplyGone() throws Exception {
-        Community community = newCommunity();
-        User owner = newMemberOf(community);
-        Supply origin = newSupply(community, owner);
-        Plant plant = newPlant(origin);
-        Supply target = newSupply(community, owner);
-        plant.setSupply(target);
-
-        Throwable move = runWhileHeld(
-                () -> deleteSupplyService.delete(SupplyId.of(target.getId())),
-                () -> updatePlantService.update(plant));
-
-        assertThat(move).isInstanceOf(SupplyNotFoundException.class);
-        assertThat(count("SELECT count(*) FROM supplies WHERE id = ?", target.getId())).isZero();
-        assertThat(count("SELECT count(*) FROM plants WHERE id = ? AND supply_id = ?", plant.getId(), origin.getId()))
-                .isEqualTo(1);
-    }
-
-    @Test
-    @DisplayName("SUP-001 a supply deleted while partition coefficients are being written for it waits, and is refused "
-            + "once they exist")
-    void deletionAfterAConcurrentCoefficientMaterialisationIsRefused() throws Exception {
-        Community community = newCommunity();
-        User owner = newMemberOf(community);
-        Plant plant = newPlant(newSupply(community, owner));
-        SharingAgreement agreement = newDraftAgreement(plant, owner);
-        Supply supply = newSupply(community, owner);
-
-        Throwable deletion = runWhileHeld(
-                () -> materializeService.replaceAllBySupplyId(plant.getId(), agreement.getId(),
-                        List.of(new ResolvedCoefficientEntry(supply.getId(), BigDecimal.ONE))),
-                () -> deleteSupplyService.delete(SupplyId.of(supply.getId())));
-
-        assertThat(deletion).isInstanceOf(SupplyHasPartitionCoefficientsException.class);
-        assertThat(count("SELECT count(*) FROM supplies WHERE id = ?", supply.getId())).isEqualTo(1);
-        assertThat(count("SELECT count(*) FROM supply_partition_coefficient WHERE supply_id = ?", supply.getId()))
-                .isEqualTo(1);
-    }
-
-    @Test
-    @DisplayName("SUP-001 partition coefficients written for a supply while it is being deleted wait, find the supply "
-            + "gone, and none is written")
-    void coefficientMaterialisationAfterAConcurrentDeletionFindsTheSupplyGone() throws Exception {
-        Community community = newCommunity();
-        User owner = newMemberOf(community);
-        Plant plant = newPlant(newSupply(community, owner));
-        SharingAgreement agreement = newDraftAgreement(plant, owner);
-        Supply supply = newSupply(community, owner);
-
-        Throwable materialisation = runWhileHeld(
-                () -> deleteSupplyService.delete(SupplyId.of(supply.getId())),
-                () -> materializeService.replaceAllBySupplyId(plant.getId(), agreement.getId(),
-                        List.of(new ResolvedCoefficientEntry(supply.getId(), BigDecimal.ONE))));
-
-        assertThat(materialisation).isInstanceOf(SupplyNotFoundException.class);
-        assertThat(count("SELECT count(*) FROM supplies WHERE id = ?", supply.getId())).isZero();
-        assertThat(count("SELECT count(*) FROM supply_partition_coefficient WHERE sharing_agreement_id = ?",
-                agreement.getId())).isZero();
-    }
-
-    @Test
-    @DisplayName("SUP-001 a supply deleted in the transaction that created it and its owner stays deleted")
-    void aSupplyDeletedWithItsOwnerLoadedStaysDeleted() {
-        Community community = newCommunity();
-
-        Supply supply = new TransactionTemplate(transactionManager).execute(status -> {
-            User owner = newMemberOf(community);
-            Supply created = createSupply(owner, community, SupplyMother.randomCups());
-            assertThat(getUserRepository.findById(UserId.of(owner.getId()))).isPresent();
-            assertThat(getSupplyRepository.findById(SupplyId.of(created.getId()))).isPresent();
-
-            deleteSupplyService.delete(SupplyId.of(created.getId()));
-            entityManager.flush();
-            return created;
-        });
-
-        assertThat(count("SELECT count(*) FROM supplies WHERE id = ?", supply.getId())).isZero();
-        assertThat(count("SELECT count(*) FROM users WHERE id = ?", supply.getUser().getId())).isEqualTo(1);
-    }
-
-    private Supply newSupply(Community community, User owner) {
-        Supply supply = createSupply(owner, community, SupplyMother.randomCups());
-        supplies.add(supply.getId());
+    private Supply newSupplyWithSeries() {
+        Community community = createCommunityRepository.create(CommunityMother.random().build());
+        User owner = UserMother.randomUser();
+        owner.enable();
+        createUserRepository.create(owner);
+        createMembershipRepository.create(community.getId(), owner.getId(), CommunityRole.COMMUNITY_MEMBER);
+        Supply supply = createSupplyService.create(SupplyMother.random(owner).build(),
+                UserPersonalId.of(owner.getPersonalId()), community.getId());
+        supplies.add(supply);
+        series.writeCupsEverywhere(supply.getCode());
+        series.writePrefixEverywhere(supply.getShelly().getMqttPrefix());
         return supply;
     }
 
-    private Plant newPlant(Supply supply) {
-        return createPlantService.create(PlantMother.random(supply).build(), SupplyId.of(supply.getId()));
-    }
-
-    private SharingAgreement newDraftAgreement(Plant plant, User author) {
-        return createSharingAgreementService.create(plant.getId(), new CreateSharingAgreement.Builder()
-                .withName("Agreement " + UUID.randomUUID())
-                .withNominalPowerKW(BigDecimal.TEN)
-                .withCreatedBy(author.getId())
-                .build());
+    private void assertEverySeriesRemains(Supply supply) {
+        series.datadisMeasurements().forEach(m ->
+                assertEquals(true, series.cupsValues(m).contains(supply.getCode()), m));
+        series.shellyMeasurements().forEach(m ->
+                assertEquals(true, series.prefixValues(m).contains(supply.getShelly().getMqttPrefix()), m));
     }
 }

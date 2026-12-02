@@ -1,5 +1,8 @@
 package org.lucoenergia.conluz.infrastructure.production.sharingagreement;
 
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.lucoenergia.conluz.infrastructure.shared.CommunityTestDataCleanup;
+import org.junit.jupiter.api.AfterEach;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,6 +55,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 class MaterializeSharingAgreementCoefficientsConcurrencyTest extends BaseIntegrationTest {
 
     @Autowired
+    private CommunityTestDataCleanup cleanup;
+
+    private final List<UUID> communities = new CopyOnWriteArrayList<>();
+
+    @AfterEach
+    void deleteWhatTheCommunitiesHold() {
+        cleanup.deleteWhatTheyHold(communities);
+        communities.clear();
+    }
+
+    @Autowired
     private MaterializeSharingAgreementCoefficientsService service;
     @Autowired
     private GetSupplyPartitionCoefficientRepository getCoefficientRepository;
@@ -83,6 +97,7 @@ class MaterializeSharingAgreementCoefficientsConcurrencyTest extends BaseIntegra
     @DisplayName("SHA-019 two replacements of the same draft agreement run one after another, and the second one's set replaces the first")
     void twoReplacementsOfTheSameAgreement_runOneAfterAnother_andTheSecondSetWins() throws Exception {
         Community community = createCommunityRepository.create(CommunityMother.random().build());
+        communities.add(community.getId());
         Plant plant = createPlant(community);
         Supply first = createSupply(community);
         Supply second = createSupply(community);
@@ -115,6 +130,7 @@ class MaterializeSharingAgreementCoefficientsConcurrencyTest extends BaseIntegra
     @DisplayName("SHA-019 a replacement of another agreement on the same plant does not wait")
     void replacementsOfTwoAgreementsOfOnePlant_doNotWaitForEachOther() throws Exception {
         Community community = createCommunityRepository.create(CommunityMother.random().build());
+        communities.add(community.getId());
         Plant plant = createPlant(community);
         Supply supply = createSupply(community);
         SharingAgreement one = draftAgreement(plant);
@@ -148,6 +164,7 @@ class MaterializeSharingAgreementCoefficientsConcurrencyTest extends BaseIntegra
     @DisplayName("SHA-019 a replacement that waited for the agreement to be published is refused, and the published set is kept")
     void aReplacementThatWaitedForAPublish_isRefused_andThePublishedSetIsKept() throws Exception {
         Community community = createCommunityRepository.create(CommunityMother.random().build());
+        communities.add(community.getId());
         Plant plant = createPlant(community);
         Supply supply = createSupply(community);
         SharingAgreement agreement = draftAgreement(plant);

@@ -19,6 +19,7 @@ import org.lucoenergia.conluz.domain.admin.user.create.CreateUserRepository;
 import org.lucoenergia.conluz.domain.datadis.DatadisConfig;
 import org.lucoenergia.conluz.domain.datadis.SetDatadisConfigurationRepository;
 import org.lucoenergia.conluz.domain.shared.UserId;
+import org.lucoenergia.conluz.infrastructure.shared.CommunityTestDataCleanup;
 import org.lucoenergia.conluz.infrastructure.admin.user.auth.throttle.LogCapture;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisStub;
 import org.lucoenergia.conluz.infrastructure.shared.BaseControllerTest;
@@ -82,9 +83,15 @@ class DatadisConsumptionSyncIntegrationTest extends BaseControllerTest {
      * The data is committed, so the configurations are disabled for the jobs that other tests run over every enabled
      * one.
      */
+    @Autowired
+    private CommunityTestDataCleanup cleanup;
+
+    private final List<UUID> communitiesWithoutDatadis = new ArrayList<>();
+
     @AfterEach
     void afterEach() {
-        communitiesWithDatadis.forEach(communityId -> setDatadisConfigurationRepository.setEnabled(communityId, false));
+        cleanup.deleteWhatTheyHold(communitiesWithDatadis);
+        cleanup.deleteWhatTheyHold(communitiesWithoutDatadis);
     }
 
     @Test
@@ -215,6 +222,7 @@ class DatadisConsumptionSyncIntegrationTest extends BaseControllerTest {
         UUID disabled = communityWithDatadis(BASE_URL_A, "token-a");
         setDatadisConfigurationRepository.setEnabled(disabled, false);
         UUID withoutConfiguration = createCommunityRepository.create(CommunityMother.random().build()).getId();
+        communitiesWithoutDatadis.add(withoutConfiguration);
         User owner = owner();
         supply(owner, disabled);
         supply(owner, withoutConfiguration);

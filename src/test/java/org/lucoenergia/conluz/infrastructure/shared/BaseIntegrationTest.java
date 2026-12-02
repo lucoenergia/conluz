@@ -2,6 +2,8 @@ package org.lucoenergia.conluz.infrastructure.shared;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.lucoenergia.conluz.domain.admin.supply.delete.DeleteSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.user.auth.throttle.AuthenticationThrottleService;
 import org.lucoenergia.conluz.domain.consumption.datadis.aggregate.DatadisMonthlyAggregationService;
 import org.lucoenergia.conluz.domain.consumption.datadis.aggregate.DatadisYearlyAggregationService;
@@ -15,6 +17,7 @@ import org.lucoenergia.conluz.domain.production.huawei.aggregate.HuaweiProductio
 import org.lucoenergia.conluz.domain.production.sharingagreement.MaterializeSharingAgreementCoefficientsService;
 import org.lucoenergia.conluz.infrastructure.admin.user.auth.throttle.AuthenticationThrottleCounters;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisAuthorizer;
+import org.lucoenergia.conluz.infrastructure.shared.db.influxdb.InfluxDbConnectionManager;
 import org.lucoenergia.conluz.infrastructure.shared.db.influxdb.MockInfluxDbConfiguration;
 import org.lucoenergia.conluz.infrastructure.shared.security.FastPasswordEncoderTestConfiguration;
 import org.lucoenergia.conluz.infrastructure.shared.time.MutableClock;
@@ -38,9 +41,12 @@ import org.testcontainers.utility.DockerImageName;
 /**
  * MockMvc is configured here, not only in {@link BaseControllerTest}: a test configuration that differs only by it
  * would be a second Spring context, started once in every test fork.
+ *
+ * <p>{@link CommittedDataGuard} fails a test class that leaves committed rows or InfluxDB series behind.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@ExtendWith(CommittedDataGuard.class)
 @ActiveProfiles({"test"})
 @Import({MutableClockConfiguration.class, FastPasswordEncoderTestConfiguration.class})
 public abstract class BaseIntegrationTest {
@@ -110,6 +116,10 @@ public abstract class BaseIntegrationTest {
     protected PasswordEncoder passwordEncoder;
     @MockitoSpyBean
     protected UserDetailsService userDetailsService;
+    @MockitoSpyBean
+    protected InfluxDbConnectionManager influxDbConnectionManagerSpy;
+    @MockitoSpyBean
+    protected DeleteSupplyRepository deleteSupplyRepositorySpy;
 
     @Autowired
     private MutableClock startClock;

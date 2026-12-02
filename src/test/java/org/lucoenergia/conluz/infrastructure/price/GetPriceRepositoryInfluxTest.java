@@ -52,7 +52,7 @@ class GetPriceRepositoryInfluxTest extends BaseIntegrationTest {
         energyPricesInfluxLoader.loadData();
     }
 
-    @BeforeEach
+    @AfterEach
     void afterEach() {
         energyPricesInfluxLoader.clearData();
     }

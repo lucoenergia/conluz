@@ -1,5 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.production.get;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
@@ -43,7 +44,7 @@ class GetInstantProductionControllerTest extends BaseControllerTest {
         energyProductionInfluxLoader.loadData();
     }
 
-    @BeforeEach
+    @AfterEach
     void afterEach() {
         energyProductionInfluxLoader.clearData();
     }

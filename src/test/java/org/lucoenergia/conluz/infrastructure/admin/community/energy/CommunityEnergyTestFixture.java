@@ -1,5 +1,8 @@
 package org.lucoenergia.conluz.infrastructure.admin.community.energy;
 
+import java.util.Set;
+import java.util.LinkedHashSet;
+import org.lucoenergia.conluz.infrastructure.shared.CommunityTestDataCleanup;
 import org.influxdb.InfluxDB;
 import org.influxdb.dto.Query;
 import org.lucoenergia.conluz.domain.admin.community.Community;
@@ -66,7 +69,9 @@ public class CommunityEnergyTestFixture {
     private final PersistOmiePricesRepository persistOmiePricesRepository;
     private final InfluxDbConnectionManager influxDbConnectionManager;
 
+    private final CommunityTestDataCleanup cleanup;
     private final List<String> writtenCups = new ArrayList<>();
+    private final Set<UUID> communities = new LinkedHashSet<>();
     private boolean pricesWritten;
 
     public CommunityEnergyTestFixture(CreateCommunityRepository createCommunityRepository,
@@ -79,7 +84,8 @@ public class CommunityEnergyTestFixture {
                                       DatadisConsumptionInfluxFixture consumptionFixture,
                                       DatadisProductionInfluxFixture productionFixture,
                                       PersistOmiePricesRepository persistOmiePricesRepository,
-                                      InfluxDbConnectionManager influxDbConnectionManager) {
+                                      InfluxDbConnectionManager influxDbConnectionManager,
+                                      CommunityTestDataCleanup cleanup) {
         this.createCommunityRepository = createCommunityRepository;
         this.createUserRepository = createUserRepository;
         this.createMembershipRepository = createMembershipRepository;
@@ -91,6 +97,7 @@ public class CommunityEnergyTestFixture {
         this.productionFixture = productionFixture;
         this.persistOmiePricesRepository = persistOmiePricesRepository;
         this.influxDbConnectionManager = influxDbConnectionManager;
+        this.cleanup = cleanup;
     }
 
     /**
@@ -122,6 +129,7 @@ public class CommunityEnergyTestFixture {
 
     public EnergyCommunity createCommunity() {
         UUID communityId = createCommunityRepository.create(CommunityMother.random().build()).getId();
+        communities.add(communityId);
         User a = createMember(communityId);
         User b = createMember(communityId);
         User c = createMember(communityId);
@@ -150,7 +158,9 @@ public class CommunityEnergyTestFixture {
     }
 
     public Community createEmptyCommunity() {
-        return createCommunityRepository.create(CommunityMother.random().build());
+        Community community = createCommunityRepository.create(CommunityMother.random().build());
+        communities.add(community.getId());
+        return community;
     }
 
     public User createMember(UUID communityId) {
@@ -198,6 +208,15 @@ public class CommunityEnergyTestFixture {
     /**
      * Removes every record written since the last call, and every price in the fixture's window.
      */
+    /**
+     * Deletes the agreements, plants and supplies of the communities this fixture created, for a test that is not
+     * {@code @Transactional}; the communities and their members are left in place.
+     */
+    public void deleteCommittedRows() {
+        cleanup.deleteWhatTheyHold(communities);
+        communities.clear();
+    }
+
     public void clear() {
         writtenCups.forEach(cups -> {
             consumptionFixture.clear(cups);

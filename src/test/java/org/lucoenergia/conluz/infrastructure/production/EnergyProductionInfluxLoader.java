@@ -3,6 +3,7 @@ package org.lucoenergia.conluz.infrastructure.production;
 import org.influxdb.InfluxDB;
 import org.influxdb.dto.BatchPoints;
 import org.influxdb.dto.Point;
+import org.influxdb.dto.Query;
 import org.lucoenergia.conluz.domain.production.huawei.HuaweiConfig;
 import org.lucoenergia.conluz.infrastructure.shared.db.influxdb.InfluxDbConnectionManager;
 import org.lucoenergia.conluz.infrastructure.shared.db.influxdb.InfluxLoader;
@@ -96,5 +97,12 @@ public class EnergyProductionInfluxLoader implements InfluxLoader {
 
     @Override
     public void clearData() {
+        try (InfluxDB influxDBConnection = influxDbConnectionManager.getConnection()) {
+            for (String measurement : List.of(MEASUREMENT, HuaweiConfig.HUAWEI_MONTHLY_PRODUCTION_MEASUREMENT,
+                    HuaweiConfig.HUAWEI_YEARLY_PRODUCTION_MEASUREMENT)) {
+                influxDBConnection.query(new Query(String.format("DROP SERIES FROM \"%s\" WHERE \"station_code\" = '%s'",
+                        measurement, STATION_CODE)));
+            }
+        }
     }
 }

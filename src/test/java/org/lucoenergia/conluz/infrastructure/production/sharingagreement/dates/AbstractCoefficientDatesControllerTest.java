@@ -1,5 +1,8 @@
 package org.lucoenergia.conluz.infrastructure.production.sharingagreement.dates;
 
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.lucoenergia.conluz.infrastructure.shared.CommunityTestDataCleanup;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -58,6 +61,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 abstract class AbstractCoefficientDatesControllerTest extends BaseControllerTest {
 
     @Autowired
+    private CommunityTestDataCleanup cleanup;
+
+    private final List<UUID> communities = new CopyOnWriteArrayList<>();
+
+    @AfterEach
+    void deleteWhatTheCommunitiesHold() {
+        cleanup.deleteWhatTheyHold(communities);
+        communities.clear();
+    }
+
+    @Autowired
     private CreateCommunityRepository createCommunityRepository;
     @Autowired
     private CreateUserRepository userCreator;
@@ -93,6 +107,7 @@ abstract class AbstractCoefficientDatesControllerTest extends BaseControllerTest
     @BeforeEach
     void setUpTimeline() {
         community = createCommunityRepository.create(CommunityMother.random().build());
+        communities.add(community.getId());
         plant = createPlant(community);
         x = createSupply(community);
         y = createSupply(community);
@@ -137,6 +152,7 @@ abstract class AbstractCoefficientDatesControllerTest extends BaseControllerTest
     @Test
     void returnsNotFoundForAnotherCommunitysAdmin() throws Exception {
         Community other = createCommunityRepository.create(CommunityMother.random().build());
+        communities.add(other.getId());
 
         perform(loginAsCommunityAdmin(other.getId()), plant.getId(), b.id(), firstActivationBody())
                 .andExpect(status().isNotFound());

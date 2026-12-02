@@ -1,5 +1,7 @@
 package org.lucoenergia.conluz.infrastructure.production.get;
 
+import org.junit.jupiter.api.AfterEach;
+import org.lucoenergia.conluz.infrastructure.production.huawei.HuaweiProductionInfluxFixture;
 import org.influxdb.InfluxDB;
 import org.influxdb.dto.BatchPoints;
 import org.influxdb.dto.Point;
@@ -123,6 +125,16 @@ class CommunityProductionSupplyIdControllerTest extends BaseControllerTest {
                 new Operation("getYearlyProduction", "/yearly", true, List.of(10.0)));
     }
 
+    @Autowired
+    private HuaweiProductionInfluxFixture huaweiProduction;
+
+    private String plantAStationCode;
+
+    @AfterEach
+    void clearTheStation() {
+        huaweiProduction.clear(plantAStationCode);
+    }
+
     @BeforeEach
     void beforeEach() {
         community = createCommunityRepository.create(CommunityMother.random().build());
@@ -135,7 +147,7 @@ class CommunityProductionSupplyIdControllerTest extends BaseControllerTest {
         callerConsumerSupply = supplyOf(caller, community);
         otherMemberConsumerSupply = supplyOf(otherMember, community);
 
-        String plantAStationCode = "CPR001-A-" + UUID.randomUUID();
+        plantAStationCode = "CPR001-A-" + UUID.randomUUID();
         plantASupply = supplyOf(plantOwner, community);
         Plant plantA = createPlantRepository.create(
                 PlantMother.random(plantASupply).withProviderCode(plantAStationCode).build(),
