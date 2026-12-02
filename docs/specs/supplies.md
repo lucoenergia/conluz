@@ -6,14 +6,15 @@
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tag `Supplies`; operations `createSupply`, `importSupplies`, `deleteSupply`, `getSupply`, `getAllSupplies`, `getSuppliesByUserId`, `updateSupply`, `enableSupply`, `disableSupply`, `transferSupplyOwnership`, `correctSupplyStatusDate` |
 | **Related ADRs** | ADR-0007 (`docs/architecture/adr/0007-disable-a-supply-as-a-dated-exit-from-its-community-and-count-it-only-while-active.md`), ADR-0008 (`docs/architecture/adr/0008-purge-a-deleted-supplys-time-series-after-commit.md`) |
-| **Last reviewed against code** | #649 |
+| **Last reviewed against code** | #656 |
 
 ## Purpose
 
 A supply is a member's point of consumption (CUPS) in a community. This spec covers the rules that keep a supply
 tied to a member of its community, what deleting one does, who reads one, how it references its plant, how
 supplies are imported from a file, which codes a supply may have, how a supply is transferred to another owner, and
-how its status changes are dated and recorded. It covers only the rules #412, #411, #532, #585 and #647 touched.
+how its status changes are dated and recorded, and what happens to a deleted supply's time series. It covers only
+the rules #412, #411, #532, #585, #647 and #656 touched.
 
 ## Glossary
 
@@ -42,7 +43,8 @@ how its status changes are dated and recorded. It covers only the rules #412, #4
   writer of a plant or a partition coefficient that references a supply (creating a plant, moving a plant to another
   supply, writing an agreement's coefficients) MUST lock the supply against deletion before writing, and answer the
   supply's 404 when it is gone, so a writer that runs while the supply is being deleted waits for the deletion and is
-  then answered 404, never a foreign-key error.
+  then answered 404, never a foreign-key error. After the deletion commits, the supply's time series MUST be purged
+  (SUP-022); the purge is irreversible. A successful deletion MUST be answered 200 with the purge's result (SUP-023).
 - **Rationale:** A plant carries the community's production and its sharing agreements, and the coefficients are
   the content of an agreement: deleting the supply must not remove or change them as a side effect. A supply that
   is still used is taken out of use by disabling it (`disableSupply`), which keeps the data. Deleting a supply is
@@ -51,7 +53,8 @@ how its status changes are dated and recorded. It covers only the rules #412, #4
   plant is attached to first has its plant moved or deleted (SUP-020).
 - **Source:** #412. #480 made the writers lock the supply, which removed the accepted exception for a writer racing
   the deletion. #647 deleted the status changes and their corrections with the supply, the same treatment as the
-  transfer records (SUP-011). #649 added that a plant's supply is not disabled.
+  transfer records (SUP-011). #649 added that a plant's supply is not disabled. #656 purged the time series after the
+  deletion and answered 200 with the purge's result instead of an empty body, ADR-0008 §2.
 
 ### SUP-002 — A supply is created only for a member of its community
 
@@ -308,6 +311,39 @@ how its status changes are dated and recorded. It covers only the rules #412, #4
   §11, amended by #647 and #649).
 - **Source:** #649, ADR-0003 §11
 
+### SUP-022 — A deleted supply's time series are purged after its deletion commits
+
+- **Status:** Active
+- **Rule:** After a supply's deletion (`deleteSupply`) commits, its points MUST be deleted from the six Datadis
+  measurements (`datadis_consumption_kwh`, `datadis_consumption_kwh_month`, `datadis_consumption_kwh_year`,
+  `datadis_production_kwh`, `datadis_production_kwh_month`, `datadis_production_kwh_year`) under every tag value of the
+  same point: the stored code, its 20-character form, and every 22-character form that starts with it, in any case. A
+  code of another length, stored before SUP-006, is purged under itself only, in any case. Its points MUST also be
+  deleted from the two Shelly measurements (`shelly_consumption_kw`, `shelly_consumption_kwh`) under its prefix,
+  exactly, when it had one. A tag value another supply uses after the commit MUST NOT be purged: Datadis is skipped
+  when any supply's code is the deleted code's 20-character form or that form followed by two characters, in any case
+  (or, for a code of another length, the same code), and Shelly when any supply has the same prefix. Nothing MUST be
+  purged when the deletion does not commit, and the deletion MUST NOT run inside a caller's transaction.
+- **Rationale:** Personal data with no owner must not stay, and a CUPS registered again must start empty. Another
+  supply that shares the 20-character form reads the same point, so its tag values are left in place.
+- **Source:** #656, ADR-0008 §2
+
+### SUP-023 — A purge failure is reported to the caller, never undoes the deletion, and is not retried
+
+- **Status:** Active
+- **Rule:** A purge failure MUST NOT undo the deletion and MUST NOT be retried. `deleteSupply` MUST answer 200 with
+  the purge's `outcome` and `failedSources`. `failedSources` names the data sources with a measurement that could not
+  be purged: `DATADIS_CONSUMPTION` (the three consumption measurements), `DATADIS_PRODUCTION` (the three production
+  measurements), `SHELLY` (the two Shelly measurements). `outcome` is `COMPLETE` when no source failed, which includes
+  sources skipped by SUP-022 and a supply without a prefix; `PARTIAL` when some sources failed and at least one was
+  purged; `FAILED` when every source that had something to purge failed. When the check of SUP-022 for the tag values
+  in use fails, nothing is purged and every source that had something to purge is reported as failed. Each failed
+  measurement MUST be logged at ERROR with the supply id and the measurement, never the CUPS, the prefix or an
+  exception's message.
+- **Rationale:** The community admin learns whether the supply's data remains, and which, and can tell the operator,
+  who recovers it with `docs/ops/orphaned-time-series.md`. DHI-002 keeps CUPS codes out of logs.
+- **Source:** #656, ADR-0008 §2 (amended by #656)
+
 ## Impossible states
 
 - A supply whose owner has no membership in its community, created or transferred after #412 — prevented by
@@ -322,6 +358,7 @@ how its status changes are dated and recorded. It covers only the rules #412, #4
 
 | Exception | Reason | Expires when | Source |
 | --- | --- | --- | --- |
-| A deleted supply's consumption series stay in the time-series database, keyed by CUPS; a supply created again with the same CUPS shows them | The series are measurements of the point of consumption, and deleting them cannot be undone or made part of the database transaction | A rule decides what happens to the series of a deleted supply | #412 |
+| `shelly_mqtt_power_messages` is not purged on supply deletion (SUP-022) | It is keyed by MQTT host and topic, not by supply | Raw Shelly messages must be erasable per supply | ADR-0008, #656 |
+| A purge that fails leaves the series until the operator purges them with `docs/ops/orphaned-time-series.md` (SUP-023) | There is no persisted retry | A purge failure is logged in production | ADR-0008, #656 |
 | The previous owner's membership figures lose a transferred supply for every period, including the months they owned it (SUP-012) | Ownership is a single column read when the request runs; the transfer records are shaped as periods so this can be lifted without a backfill | Figures per owner and period are needed | #585 |
 | Two supplies with the same CUPS across lengths or case can be written after #532, by two creations or code changes running at the same time | SUP-007 is checked by the application before the write, without a lock or a database constraint, so two concurrent writes can both pass the check | A database constraint or a lock makes SUP-007 hold for concurrent writes | #532 |
