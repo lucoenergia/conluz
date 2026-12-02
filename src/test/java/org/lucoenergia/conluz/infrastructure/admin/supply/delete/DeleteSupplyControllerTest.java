@@ -38,6 +38,7 @@ import org.lucoenergia.conluz.domain.admin.user.UserMother;
 import org.lucoenergia.conluz.domain.admin.user.create.CreateUserRepository;
 import org.lucoenergia.conluz.domain.admin.user.delete.DeleteUserService;
 import org.lucoenergia.conluz.domain.admin.user.delete.UserOwnsSuppliesException;
+import org.lucoenergia.conluz.domain.admin.user.platformadmin.ManagePlatformAdminRepository;
 import org.lucoenergia.conluz.domain.production.plant.Plant;
 import org.lucoenergia.conluz.domain.production.plant.PlantMother;
 import org.lucoenergia.conluz.domain.production.plant.create.CreatePlantRepository;
@@ -109,6 +110,8 @@ class DeleteSupplyControllerTest extends BaseControllerTest {
     @Autowired
     private SupplyTimeSeriesInfluxFixture series;
     @Autowired
+    private ManagePlatformAdminRepository managePlatformAdminRepository;
+    @Autowired
     private DatadisConsumptionInfluxFixture consumption;
     @Autowired
     private DeleteUserService deleteUserService;
@@ -125,6 +128,7 @@ class DeleteSupplyControllerTest extends BaseControllerTest {
     private final List<Plant> plants = new CopyOnWriteArrayList<>();
     private final List<SharingAgreement> agreements = new CopyOnWriteArrayList<>();
     private final List<String> consumptionCodes = new CopyOnWriteArrayList<>();
+    private final List<UserId> platformAdmins = new CopyOnWriteArrayList<>();
 
     /**
      * In foreign-key order: an agreement takes its coefficients with it, then its plant, then the supplies the tests
@@ -132,6 +136,7 @@ class DeleteSupplyControllerTest extends BaseControllerTest {
      */
     @AfterEach
     void removeWhatTheTestCommitted() {
+        platformAdmins.forEach(managePlatformAdminRepository::revoke);
         agreements.forEach(agreement -> deleteSharingAgreementRepository.delete(agreement.getPlantId(),
                 agreement.getId()));
         plants.forEach(plant -> deletePlantRepository.delete(PlantId.of(plant.getId())));
@@ -647,7 +652,7 @@ class DeleteSupplyControllerTest extends BaseControllerTest {
         writeEverySeriesOf(supply);
 
         mockMvc.perform(delete(PATH, supply.getId())
-                        .header(HttpHeaders.AUTHORIZATION, loginAsDefaultPlatformAdmin()))
+                        .header(HttpHeaders.AUTHORIZATION, loginAsPlatformAdminWithoutMembership()))
                 .andExpect(status().isNotFound());
 
         assertEquals(1, count("SELECT count(*) FROM supplies WHERE id = ?", supply.getId()));
@@ -692,6 +697,19 @@ class DeleteSupplyControllerTest extends BaseControllerTest {
                 community.getId());
         supplies.add(created.getId());
         return created;
+    }
+
+    /**
+     * A platform admin of its own, revoked afterwards: the default one has a fixed personal ID, and a committed copy
+     * would make every later test that creates it fail.
+     */
+    private String loginAsPlatformAdminWithoutMembership() throws Exception {
+        User platformAdmin = UserMother.randomUser();
+        platformAdmin.enable();
+        createUserRepository.create(platformAdmin);
+        managePlatformAdminRepository.grant(UserId.of(platformAdmin.getId()));
+        platformAdmins.add(UserId.of(platformAdmin.getId()));
+        return loginUser(platformAdmin);
     }
 
     private Plant newPlant(Supply supply) {
