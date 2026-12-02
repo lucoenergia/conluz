@@ -18,11 +18,32 @@ Integration and controller tests create the data they need the way production cr
 
 ### Removing committed test data
 
-A test that is not `@Transactional` commits what it creates, and nothing written to InfluxDB is ever rolled back, whatever the test's annotations. That data stays in the PostgreSQL and InfluxDB containers shared by every later test of the same Gradle fork, and tests such as `GetSupplyRepositoryDatabaseTest` count every row of a table. Which tests share a fork depends on the machine's processor count, so a leak can pass locally and fail in CI.
+A test that is not `@Transactional` commits what it creates, and nothing written to InfluxDB is ever rolled back,
+whatever the test's annotations. That data stays in the PostgreSQL and InfluxDB containers shared by every later test
+of the same Gradle fork, and tests count rows (`GetSupplyRepositoryDatabaseTest`) or create rows with fixed identities
+(`GetAllUsersControllerTest`). Which tests share a fork depends on the machine's processor count, so a leak can pass
+locally and fail in CI.
 
-- **Remove what you commit.** An `@AfterEach` deletes everything the test committed: supplies, plants, sharing agreements and the other rows a test can count, through their domain delete ports (`DeleteSupplyRepository`, `DeletePlantRepository`, …) in foreign-key order, and the InfluxDB points through the fixture's `clear`. A row with no delete port is deleted with `JdbcTemplate`, with a one-line comment saying why. Do not add a production delete method only to serve a test.
-- **Isolate what cannot be counted.** Users, memberships and communities created by the `loginAs*` helpers are left in place. Create a test's own rows in a community of its own, never in the default one, so a per-community count does not see them.
-- **Prove it before committing.** Run the new test class together with a test that counts the same table, in one fork: `./gradlew test --max-workers=1 --tests '*YourNewTest' --tests '*GetSupplyRepositoryDatabaseTest'`. The run only proves something if the counting test ran after yours: check the `timestamp` of both in `build/test-results/test/*.xml`.
+**Enforced by `CommittedDataGuard`** (registered on `BaseIntegrationTest`). After each test class it compares the row
+count of every PostgreSQL table and the series count of every InfluxDB measurement with the counts before the class,
+and fails that class, naming each table or measurement it left changed. The failure lands on the class that leaked,
+whatever the fork order. Do not weaken or bypass it; a class it fails is fixed, never exempted.
+
+- **Remove what you commit.** An `@AfterEach` deletes everything the test committed, in foreign-key order, through the
+  domain delete ports (`DeleteSupplyRepository`, `DeletePlantRepository`, `DeleteSharingAgreementRepository`, …), and
+  the InfluxDB points through the fixtures' `clear` (`SupplyTimeSeriesInfluxFixture`, `DatadisConsumptionInfluxFixture`,
+  `HuaweiProductionInfluxFixture`, the loaders' `clearData`). `CommunityTestDataCleanup.deleteWhatTheyHold(communityIds)`
+  deletes the agreements, plants, supplies and Datadis configuration of the communities a test created. A row with no
+  delete port is deleted with `JdbcTemplate`, with a one-line comment saying why. Do not add a production delete method
+  only to serve a test.
+- **Isolate what cannot be counted.** Users, memberships and communities are the only rows a class may leave (the
+  `loginAs*` helpers create them). Create a test's own rows in a community of its own, never in the default one, so a
+  per-community count does not see them.
+- **Never commit the default platform admin.** `loginAsDefaultPlatformAdmin()` creates a user with a fixed personal ID:
+  only a `@Transactional` test may call it. A test that commits uses `loginAsNewPlatformAdmin()`, which creates a
+  platform admin of its own and revokes it after the test.
+- **Clear after, never before.** A loader's `clearData` goes in an `@AfterEach`. In a `@BeforeEach` next to `loadData`,
+  their order is not defined.
 
 ## Deployment & infrastructure boundary
 

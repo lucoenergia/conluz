@@ -2,6 +2,7 @@ package org.lucoenergia.conluz.infrastructure.shared;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.lucoenergia.conluz.domain.admin.supply.delete.DeleteSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.user.auth.throttle.AuthenticationThrottleService;
 import org.lucoenergia.conluz.domain.consumption.datadis.aggregate.DatadisMonthlyAggregationService;
@@ -40,9 +41,12 @@ import org.testcontainers.utility.DockerImageName;
 /**
  * MockMvc is configured here, not only in {@link BaseControllerTest}: a test configuration that differs only by it
  * would be a second Spring context, started once in every test fork.
+ *
+ * <p>{@link CommittedDataGuard} fails a test class that leaves committed rows or InfluxDB series behind.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@ExtendWith(CommittedDataGuard.class)
 @ActiveProfiles({"test"})
 @Import({MutableClockConfiguration.class, FastPasswordEncoderTestConfiguration.class})
 public abstract class BaseIntegrationTest {
