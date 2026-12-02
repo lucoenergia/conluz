@@ -97,10 +97,11 @@ public class GetCommunityEnergyMetricsController {
                       member's supplies. An hourly record is published when it carries self-consumed
                       energy, zero included, and a month is published for a supply when at least
                       90% of the hours it could have published carry it: its hours of the month in the
-                      community. A month only a supply out of the community published is not published. The search goes backwards
-                      through the 24 complete months before the current one; the current month is never
-                      a candidate. When no month in the search window is published, no period is
-                      resolved. Combining it with `startDate` or `endDate` is a bad request.
+                      community. A month only a supply out of the community published is not published.
+                      The search goes backwards through the 24 complete months before the current one;
+                      the current month is never a candidate. When no month in the search window is
+                      published, no period is resolved. Combining it with `startDate` or `endDate` is a
+                      bad request.
                     - Neither: from the earliest record stored for any supply of the community to the end
                       of the hour of the latest, each supply's records read only in the hours it was in
                       the community.

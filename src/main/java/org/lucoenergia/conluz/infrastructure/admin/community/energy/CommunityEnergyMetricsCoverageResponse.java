@@ -16,9 +16,9 @@ public class CommunityEnergyMetricsCoverageResponse {
     private final int supplyCount;
     @Schema(description = "Number of those supplies with data for the period: whose hourly records " +
             "carrying self-consumed energy cover at least " + ReferenceMonthResolver.PUBLISHED_HOURS_MIN_PERCENT +
-            "% of the hours of the period they were in the community. Measured against a threshold, whereas the energy metrics of a " +
-            "membership count a supply with at least one hourly record, so the two figures are not " +
-            "comparable across endpoints. 0 when no period could be resolved.",
+            "% of the hours of the period they were in the community. Measured against a threshold, " +
+            "whereas the energy metrics of a membership count a supply with at least one hourly record, so " +
+            "the two figures are not comparable across endpoints. 0 when no period could be resolved.",
             example = "11")
     private final int suppliesWithData;
 
