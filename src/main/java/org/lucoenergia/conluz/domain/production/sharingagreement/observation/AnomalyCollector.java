@@ -6,12 +6,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Turns a supply's timeline into anomalies (OBS-004, OBS-017): sustained runs of anomalous days merged per type, the
- * coefficients not applied to the supply inside their agreement's applied window, the reverted applications, and
- * the applications before the agreement's legal activation date.
+ * Turns a supply's timeline into anomalies (OBS-004, OBS-017, OBS-022): sustained runs of anomalous days merged per
+ * type, the coefficients not applied to the supply inside their agreement's applied window, the reverted
+ * applications, and the applications before or after the agreement's legal activation date.
  */
 final class AnomalyCollector {
 
@@ -22,13 +23,14 @@ final class AnomalyCollector {
     }
 
     /**
-     * @param candidates the supply's candidates, one per agreement
+     * @param candidates the supply's candidates, one per agreement, built from the same order as {@code agreements}
+     * @param agreements the agreements in scope, in registered order: an agreement's rank is its index
      * @param windows    each agreement's applied window, absent when it has none
      * @param rows       the supply's resolved rows
      * @param analysedTo the last day of the analysed range
      */
     List<SharingAnomaly> collect(ObservedSupply supply, SupplyTimeline timeline, List<Candidate> candidates,
-                                 Map<UUID, ObservedAgreement> agreements, Map<UUID, LocalDate[]> windows,
+                                 List<ObservedAgreement> agreements, Map<UUID, LocalDate[]> windows,
                                  SupplyRows rows, LocalDate analysedTo) {
         List<SharingAnomaly> anomalies = new ArrayList<>();
         SharingAnomalyType[] types = timeline.anomalousTypes().clone();
@@ -41,7 +43,7 @@ final class AnomalyCollector {
                         lastDayCurrent(timeline, observation), observation.previous()));
             }
             if (observation.first()) {
-                LocalDate legal = agreements.get(observation.candidate().sharingAgreementId()).legalActivationDate();
+                LocalDate legal = agreements.get(observation.candidate().rank()).legalActivationDate();
                 if (legal != null && observation.date().to().isBefore(legal)) {
                     LocalDate end = earliest(lastDayCurrent(timeline, observation),
                             withinData(legal.minusDays(1), analysedTo));
@@ -51,7 +53,76 @@ final class AnomalyCollector {
                 }
             }
         }
+        collectLate(supply, timeline, candidates, agreements, windows, rows, analysedTo, anomalies);
         return anomalies;
+    }
+
+    /**
+     * The rows applied after their agreement's legal activation date (OBS-022): a coefficient or leaving row first
+     * observed on a day, or in a range, that starts after it, or not observed although the date has passed. Late from
+     * the legal date to the earliest of the day before its observed date, the day before its days are not applied
+     * (OBS-017) and the day before the next legal activation date in registered order; open when none applies within
+     * the data. Kept when the supply has N valid days in it. A row without data, not observable or not
+     * distinguishable has no date to be late with.
+     */
+    private void collectLate(ObservedSupply supply, SupplyTimeline timeline, List<Candidate> candidates,
+                             List<ObservedAgreement> agreements, Map<UUID, LocalDate[]> windows, SupplyRows rows,
+                             LocalDate analysedTo, List<SharingAnomaly> anomalies) {
+        for (Candidate candidate : candidates) {
+            ObservedAgreement agreement = agreements.get(candidate.rank());
+            LocalDate legal = agreement.legalActivationDate();
+            if (legal == null) {
+                continue;
+            }
+            ObservationStatus status;
+            ObservedDate observed;
+            if (candidate.isImplicitZero()) {
+                LeavingObservation leaving = rows.leavings().get(agreement.id());
+                if (leaving == null) {
+                    continue;
+                }
+                status = leaving.status();
+                observed = leaving.observedLeavingDate();
+            } else {
+                CoefficientObservation row = rows.coefficients().get(agreement.id());
+                status = row.status();
+                observed = row.observedDate();
+            }
+            if (status == ObservationStatus.NO_DATA || status == ObservationStatus.NOT_OBSERVABLE
+                    || status == ObservationStatus.NOT_DISTINGUISHABLE) {
+                continue;
+            }
+            // Not late: observed on or before the legal date, or with an open date or a range that may hold it; or
+            // not observed while the legal date is still after the data.
+            if (observed != null ? observed.isOpen() || !observed.from().isAfter(legal) : legal.isAfter(analysedTo)) {
+                continue;
+            }
+            LocalDate[] window = windows.get(agreement.id());
+            LocalDate end = earliest(
+                    observed == null ? null : observed.from().minusDays(1),
+                    canBeNotApplied(candidate, window, timeline, rows) ? window[0].minusDays(1) : null,
+                    nextLegalActivationDate(agreements, candidate.rank())
+                            .map(next -> withinData(next.minusDays(1), analysedTo))
+                            .orElse(null));
+            if (end != null && end.isBefore(legal)) {
+                continue;
+            }
+            SharingAnomaly late = anomaly(supply, timeline, SharingAnomalyType.APPLIED_LATE, ObservedDate.exact(legal),
+                    end, candidate);
+            if (late.observedBeta().validDays() >= consecutiveDays) {
+                anomalies.add(late);
+            }
+        }
+    }
+
+    /**
+     * The legal activation date of the first agreement after the given rank in registered order that has one.
+     */
+    private static Optional<LocalDate> nextLegalActivationDate(List<ObservedAgreement> agreements, int rank) {
+        return agreements.subList(rank + 1, agreements.size()).stream()
+                .map(ObservedAgreement::legalActivationDate)
+                .filter(Objects::nonNull)
+                .findFirst();
     }
 
     /**

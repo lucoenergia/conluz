@@ -451,8 +451,9 @@ class ObservedSharingCalculatorTest {
             ObservationFixture fixture = new ObservationFixture(FROM, TO);
             ObservedSupply joining = fixture.supply("S1");
             ObservedSupply other = fixture.supply("S2");
-            ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+            // No sent date fits S1's application on 15 May, and B is in force by law only after the data.
+            ObservedAgreement a = fixture.agreement("A", null);
+            ObservedAgreement b = fixture.agreement("B", day("2024-06-15"));
             ObservedCoefficient joiningInA = fixture.row(joining, a, "0.03", day("2024-03-01"), null);
             fixture.row(other, a, "0.02", day("2024-03-01"), null);
             fixture.row(joining, b, "0.04", (LocalDate) null, null);
@@ -604,7 +605,8 @@ class ObservedSharingCalculatorTest {
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+            // B is in force by law only after the data, so skipping it is not late.
+            ObservedAgreement b = fixture.agreement("B", day("2024-06-15"));
             ObservedAgreement c = fixture.agreement("C", null);
             fixture.row(first, a, "0.03", day("2024-03-01"), null);
             fixture.row(second, a, "0.02", day("2024-03-01"), null);
@@ -3022,7 +3024,8 @@ class ObservedSharingCalculatorTest {
         void noNotAppliedWithoutItsConditions() {
             RealCase real = realCase();
             ObservationFixture fixture = real.fixture();
-            ObservedAgreement third = fixture.agreement("3", day("2026-06-01"));
+            // In force by law from 1 December 2026, after the data.
+            ObservedAgreement third = fixture.agreement("3", day("2026-10-15"));
             ObservedSupply brief = fixture.supply("S5");
             fixture.row(brief, real.first(), "0.06", day("2025-08-01"), null);
             fixture.row(brief, real.second(), "0.07", (LocalDate) null, null);
@@ -3042,7 +3045,11 @@ class ObservedSharingCalculatorTest {
             assertThat(anomaliesOf(result, brief)).isEmpty();
             assertThat(anomaliesOf(result, newcomer)).isEmpty();
             assertThat(rowOf(result, newcomerInSecond).status()).isEqualTo(ObservationStatus.PENDING_APPLICATION);
-            assertThat(anomaliesOf(result, late)).isEmpty();
+            // Applied late, it reports its delay (OBS-022), never a not applied.
+            assertThat(anomaliesOf(result, late)).extracting(SharingAnomaly::type, SharingAnomaly::start,
+                            SharingAnomaly::end)
+                    .containsExactly(tuple(SharingAnomalyType.APPLIED_LATE, ObservedDate.exact(WINDOW_START),
+                            day("2026-01-14")));
             assertThat(rowOf(result, lateInSecond).observedDate()).isEqualTo(ObservedDate.exact(day("2026-01-15")));
             assertThat(agreementOf(result, third).unallocatedShare()).isNull();
             assertThat(agreementOf(result, third).anomalies()).isEmpty();
@@ -3177,7 +3184,8 @@ class ObservedSharingCalculatorTest {
             ObservedSupply c = fixture.supply("S3");
             ObservedSupply d = fixture.supply("S4");
             ObservedAgreement first = fixture.agreement("1", day("2024-01-15"));
-            ObservedAgreement second = fixture.agreement("2", day("2024-11-12"));
+            // Sent on 10 November: in force by law from 1 December, the day it is applied to the plant.
+            ObservedAgreement second = fixture.agreement("2", day("2025-11-10"));
             fixture.row(a, first, "0.020509", day("2024-02-01"), null);
             fixture.row(b, first, "0.041017", day("2024-02-01"), null);
             fixture.row(c, first, "0.05", day("2024-02-01"), WINDOW_START);

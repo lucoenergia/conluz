@@ -9,7 +9,7 @@ import java.util.Map;
  * The number of anomalies of each type.
  */
 @Schema(requiredProperties = {"unknownCoefficient", "energyOutsideAgreement", "noEnergyInAgreement", "reverted",
-        "appliedEarly", "notApplied"})
+        "appliedEarly", "appliedLate", "notApplied"})
 public class SharingAnomalyCountsResponse {
 
     @Schema(description = "Anomalies of type UNKNOWN_COEFFICIENT", example = "1")
@@ -27,6 +27,9 @@ public class SharingAnomalyCountsResponse {
     @Schema(description = "Anomalies of type APPLIED_EARLY", example = "2")
     private final int appliedEarly;
 
+    @Schema(description = "Anomalies of type APPLIED_LATE", example = "3")
+    private final int appliedLate;
+
     @Schema(description = "Anomalies of type NOT_APPLIED", example = "1")
     private final int notApplied;
 
@@ -36,6 +39,7 @@ public class SharingAnomalyCountsResponse {
         this.noEnergyInAgreement = counts.getOrDefault(SharingAnomalyType.NO_ENERGY_IN_AGREEMENT, 0);
         this.reverted = counts.getOrDefault(SharingAnomalyType.REVERTED, 0);
         this.appliedEarly = counts.getOrDefault(SharingAnomalyType.APPLIED_EARLY, 0);
+        this.appliedLate = counts.getOrDefault(SharingAnomalyType.APPLIED_LATE, 0);
         this.notApplied = counts.getOrDefault(SharingAnomalyType.NOT_APPLIED, 0);
     }
 
@@ -57,6 +61,10 @@ public class SharingAnomalyCountsResponse {
 
     public int getAppliedEarly() {
         return appliedEarly;
+    }
+
+    public int getAppliedLate() {
+        return appliedLate;
     }
 
     public int getNotApplied() {
