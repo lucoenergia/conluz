@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-30
+- **Amended:** 2026-12-02 by #656: §2 (the response reports the purge outcome)
 - **Deciders:** Víctor Cañizares (product owner, tech lead)
 - **Applies to:** `conluz` (supply deletion, `deleteSupply`; InfluxDB time series) and `conluz-web` (deletion
   dialog)
@@ -53,9 +54,11 @@ After the deletion commits, Conluz MUST delete, for the deleted supply:
 - every point tagged with its Shelly prefix in `shelly_consumption_kw` and `shelly_consumption_kwh`, when it had one.
 
 The purge MUST be skipped for any tag value still used by another supply after the commit. SUP-007 makes that
-impossible, except under the concurrency exception it records. The purge is not retried. A failure MUST NOT change
-the response (the deletion has committed). It MUST be logged at ERROR with the supply id and the measurement, never
-the CUPS. The operator runbook gives the query that lists orphaned tag values, so they can be purged by hand.
+impossible, except under the concurrency exception it records. The purge is not retried. A failure MUST NOT undo
+the deletion (it has committed), and the response MUST report the purge's outcome per data source (Datadis
+consumption, Datadis production, Shelly), so the community admin learns whether the supply's data remains and which.
+Each failed measurement MUST be logged at ERROR with the supply id and the measurement, never the CUPS. The operator
+runbook gives the query that lists orphaned tag values, so they can be purged by hand.
 
 ### 3. Former members whose supplies were in an agreement
 
@@ -71,6 +74,9 @@ data with no owner and no purpose. It also leaks the previous holder's data to a
 **Purge through a persisted queue with retries.** It is robust against InfluxDB being down. It is rejected for now
 because Conluz has no pending-task mechanism. The failure is rare, and a manual runbook recovers it. This can be
 revisited if purge failures appear in the logs.
+
+**Report purge failures only in the log.** It keeps the deletion's response unchanged. It is rejected because the
+community admin would not learn that the supply's data remains, and could not ask the operator to remove it.
 
 **Purge before committing the deletion.** It avoids orphans if the purge succeeds and the commit then fails. It is
 rejected because a failed commit after a successful purge loses data of a supply that still exists, and that loss is
