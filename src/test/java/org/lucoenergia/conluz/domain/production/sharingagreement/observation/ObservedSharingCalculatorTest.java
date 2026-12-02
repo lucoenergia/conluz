@@ -12,9 +12,11 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -3189,6 +3191,98 @@ class ObservedSharingCalculatorTest {
             fixture.beta(c, REAL_FROM, day("2025-11-30"), 0.05).beta(c, WINDOW_START, REAL_TO, 0.033333);
             fixture.beta(d, REAL_FROM, day("2025-11-30"), 0.10).beta(d, WINDOW_START, REAL_TO, 0.12);
             return new RealCase(fixture, a, b, c, first, second, aInSecond, bInSecond);
+        }
+    }
+
+    @Nested
+    class DataGaps {
+
+        /**
+         * On 20 May the plant produces 10 kWh, under the 50 kWh a valid day needs: no supply's day is valid there,
+         * whatever its records, so only the gaps may differ.
+         */
+        @Test
+        @DisplayName("OBS-020 AC11 data gaps change no status, date, anomaly, observed β, recommendation or 1 − Σβ")
+        void dataGapsChangeNothingElse() {
+            ObservationFixture fixture = new ObservationFixture(FROM, TO);
+            ObservedSupply first = fixture.supply("S1");
+            ObservedSupply second = fixture.supply("S2");
+            ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+            fixture.row(first, a, "0.03", day("2024-03-01"), null);
+            fixture.row(second, a, "0.02", day("2024-03-01"), null);
+            fixture.row(first, b, "0.04", day("2024-05-01"), null);
+            fixture.row(second, b, "0.05", (LocalDate) null, null);
+            fixture.beta(first, FROM, day("2024-05-09"), 0.03).beta(first, day("2024-05-10"), TO, 0.04);
+            fixture.beta(second, FROM, day("2024-06-09"), 0.02).beta(second, day("2024-06-10"), TO, 0.07);
+            fixture.production(day("2024-05-20"), 10);
+            ObservationInput complete = fixture.input();
+
+            PlantSharingObservation full = new ObservedSharingCalculator(3).calculate(complete);
+            PlantSharingObservation gapped = new ObservedSharingCalculator(3)
+                    .calculate(withPublishedHours(complete, first, day("2024-05-20"), 20));
+
+            assertThat(full.analysis().dataGaps()).isEmpty();
+            assertThat(gapped.analysis().dataGaps()).containsExactly(new SupplyDataGap(first, new DataGap(1, 4)));
+            assertThat(gapped.agreements()).isNotEmpty().isEqualTo(full.agreements());
+            assertThat(gapped.unattributedAnomalies()).isEqualTo(full.unattributedAnomalies());
+            assertThat(gapped.analysis()).usingRecursiveComparison().ignoringFields("dataGaps")
+                    .isEqualTo(full.analysis());
+        }
+
+        @Test
+        @DisplayName("OBS-020 AC10 the plant supply's gaps are reported apart from the consumer supplies'")
+        void thePlantsGapsAreReportedApart() {
+            ObservationFixture fixture = new ObservationFixture(FROM, TO);
+            ObservedSupply first = fixture.supply("S1");
+            ObservedSupply second = fixture.supply("S2");
+            ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
+            fixture.row(first, a, "0.03", day("2024-03-01"), null);
+            fixture.row(second, a, "0.02", day("2024-03-01"), null);
+            fixture.beta(first, FROM, TO, 0.03).beta(second, FROM, TO, 0.02)
+                    .supplyPublishedHours(second, day("2024-05-02"), 21);
+            fixture.plantPublishedHours(day("2024-05-01"), 22).noPlantData(day("2024-06-01"), day("2024-06-01"));
+
+            AnalysisStatus analysis = fixture.calculate().analysis();
+
+            assertThat(analysis.plantDataGaps()).isEqualTo(new DataGap(2, 2 + 24));
+            assertThat(analysis.dataGaps()).containsExactly(new SupplyDataGap(second, new DataGap(1, 3)));
+        }
+
+        @Test
+        @DisplayName("OBS-020 a plant that is not computable reports no data gap")
+        void aNonComputablePlantReportsNoGap() {
+            ObservationFixture fixture = new ObservationFixture(FROM, TO).plantWithoutData();
+            ObservedSupply first = fixture.supply("S1");
+            fixture.supply("S2");
+            fixture.beta(first, FROM, TO, 0.03);
+
+            AnalysisStatus analysis = fixture.calculate().analysis();
+
+            assertThat(analysis.computable()).isFalse();
+            assertThat(analysis.dataGaps()).isEmpty();
+            assertThat(analysis.plantDataGaps()).isNull();
+        }
+
+        /**
+         * The same input, with the supply's records on {@code day} covering {@code hours} hours.
+         */
+        private static ObservationInput withPublishedHours(ObservationInput input, ObservedSupply supply,
+                                                           LocalDate day, long hours) {
+            Map<UUID, List<SupplyDailyEnergy>> supplyDays = new HashMap<>(input.supplyDays());
+            supplyDays.put(supply.id(), supplyDays.get(supply.id()).stream()
+                    .map(energy -> energy.day().equals(day)
+                            ? new SupplyDailyEnergy(day, energy.energyKWh(), hours) : energy)
+                    .toList());
+            Map<UUID, HourlyCoverage> supplyCoverage = new HashMap<>(input.supplyCoverage());
+            HourlyCoverage coverage = supplyCoverage.get(supply.id());
+            Map<LocalDate, Long> hoursByDay = new HashMap<>(coverage.hoursByDay());
+            hoursByDay.put(day, hours);
+            supplyCoverage.put(supply.id(), new HourlyCoverage(coverage.firstRecord(), hoursByDay));
+            return new ObservationInput(input.zone(), input.peakPowerKWp(), input.plantSupply(),
+                    input.analysedFrom(), input.analysedTo(), input.plantDays(), input.plantCoverage(),
+                    input.supplies(), supplyDays, supplyCoverage, input.notComputableSupplies(),
+                    input.agreements(), input.coefficients());
         }
     }
 

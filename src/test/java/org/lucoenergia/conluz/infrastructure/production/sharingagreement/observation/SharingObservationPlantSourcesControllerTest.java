@@ -24,9 +24,11 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
@@ -226,6 +228,71 @@ class SharingObservationPlantSourcesControllerTest extends BaseControllerTest {
     }
 
     /**
+     * The plant has every hour of October and November; the consumer every hour of October and none of November.
+     * On 2 December, November is not a month a consumer published in full.
+     */
+    @Test
+    @DisplayName("OBS-001 OBS-014 AC4 a month the plant published and no consumer did ends nothing: no day of it counts")
+    void aMonthWithoutConsumerDataIsNotAnalysed() throws Exception {
+        travelTo(Instant.parse("2026-12-02T10:00:00Z"));
+        SharingAgreement agreement = data.agreement(plant, "Autumn", SharingAgreementStatus.PUBLISHED,
+                LocalDate.parse("2026-09-20"));
+        data.coefficient(consumer, plant, agreement, "1", LocalDate.parse("2026-10-01"), null);
+        data.plantProduces(plant, LocalDate.parse("2026-10-01"), LocalDate.parse("2026-11-30"),
+                HOURLY_PRODUCTION_KWH);
+        data.supplyReceives(consumer, LocalDate.parse("2026-10-01"), LocalDate.parse("2026-10-31"),
+                HOURLY_PRODUCTION_KWH);
+
+        perform(plantUrl())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.analysis.analysedTo").value("2026-10-31"))
+                .andExpect(jsonPath("$.sharingAgreements[0].unallocatedShare.to").value("2026-10-31"))
+                .andExpect(jsonPath("$.sharingAgreements[0].unallocatedShare.days").value(31))
+                .andExpect(jsonPath("$.sharingAgreements[0].unallocatedShare.unallocated").value(0.0))
+                .andExpect(jsonPath("$.analysis.dataGaps").value(hasSize(0)));
+    }
+
+    /**
+     * Clock on 19 November: the range is September and October. The plant misses 2 hours of 5 September; the
+     * consumer has every hour; a second supply misses the last 4 hours of 10 October and all of 11 October; a
+     * third has no record at all: 61 days, 25 October holding 25 hours.
+     */
+    @Test
+    @DisplayName("OBS-020 the plant and the agreement observed sharing report each supply's data gaps and the plant's")
+    void bothResponsesReportTheDataGaps() throws Exception {
+        Supply late = data.supply(community);
+        Supply silent = data.supply(community);
+        SharingAgreement agreement = data.agreement(plant, "Autumn", SharingAgreementStatus.PUBLISHED,
+                LocalDate.parse("2026-08-20"));
+        data.coefficient(consumer, plant, agreement, "0.6", LocalDate.parse("2026-09-01"), null);
+        data.coefficient(late, plant, agreement, "0.4", LocalDate.parse("2026-09-01"), null);
+        data.plantProducesAt(plant, hoursExcept("2026-09-01", "2026-10-31", local ->
+                local.toLocalDate().equals(LocalDate.parse("2026-09-05")) && local.getHour() >= 22),
+                HOURLY_PRODUCTION_KWH);
+        data.supplyReceives(consumer, LocalDate.parse("2026-09-01"), LocalDate.parse("2026-10-31"),
+                0.6f * HOURLY_PRODUCTION_KWH);
+        data.supplyReceivesAt(late, hoursExcept("2026-09-01", "2026-10-31", local ->
+                        local.toLocalDate().equals(LocalDate.parse("2026-10-11"))
+                                || local.toLocalDate().equals(LocalDate.parse("2026-10-10")) && local.getHour() >= 20),
+                0.4f * HOURLY_PRODUCTION_KWH);
+
+        for (String url : List.of(plantUrl(), agreementUrl(agreement.getId()))) {
+            perform(url)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.analysis.analysedTo").value("2026-10-31"))
+                    .andExpect(jsonPath("$.analysis.dataGaps").value(hasSize(2)))
+                    .andExpect(jsonPath("$.analysis.dataGaps[0].supply.id").value(silent.getId().toString()))
+                    .andExpect(jsonPath("$.analysis.dataGaps[0].incompleteDays").value(61))
+                    .andExpect(jsonPath("$.analysis.dataGaps[0].missingHours").value(61 * 24 + 1))
+                    .andExpect(jsonPath("$.analysis.dataGaps[1].supply.id").value(late.getId().toString()))
+                    .andExpect(jsonPath("$.analysis.dataGaps[1].incompleteDays").value(2))
+                    .andExpect(jsonPath("$.analysis.dataGaps[1].missingHours").value(4 + 24))
+                    .andExpect(jsonPath("$.analysis.plantDataGaps.incompleteDays").value(1))
+                    .andExpect(jsonPath("$.analysis.plantDataGaps.missingHours").value(2));
+        }
+    }
+
+    /**
      * Luco's shape: legacy surplus from 2023-06-01 to 2024-11-30, production from 2024-12-01 with the surplus
      * stored as 0 from then on, no self-consumption, and a consumer with data from 2024-02-01. The consumer
      * receives 40 % under the 2024 agreement and 70 % from the first production day on.
@@ -257,6 +324,15 @@ class SharingObservationPlantSourcesControllerTest extends BaseControllerTest {
                     var local = hour.atZone(ObservedSharingTestData.ZONE);
                     return !(shortDays.contains(local.toLocalDate()) && local.getHour() >= 20);
                 })
+                .toList();
+    }
+
+    /**
+     * Every hour of the local days {@code [first, last]}, except those {@code left} matches.
+     */
+    private static List<Instant> hoursExcept(String first, String last, Predicate<ZonedDateTime> left) {
+        return ObservedSharingTestData.hours(LocalDate.parse(first), LocalDate.parse(last)).stream()
+                .filter(hour -> !left.test(hour.atZone(ObservedSharingTestData.ZONE)))
                 .toList();
     }
 

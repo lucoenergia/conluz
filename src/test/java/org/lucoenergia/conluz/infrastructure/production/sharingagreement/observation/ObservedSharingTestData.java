@@ -175,7 +175,11 @@ final class ObservedSharingTestData {
      * production.
      */
     void supplyReceives(Supply supply, LocalDate first, LocalDate last, float hourlySelfConsumptionKWh) {
-        consumptionFixture.writeAt(supply.getCode(), hours(first, last), 0.3f, hourlySelfConsumptionKWh, 0f);
+        supplyReceivesAt(supply, hours(first, last), hourlySelfConsumptionKWh);
+    }
+
+    void supplyReceivesAt(Supply supply, List<Instant> hours, float hourlySelfConsumptionKWh) {
+        consumptionFixture.writeAt(supply.getCode(), hours, 0.3f, hourlySelfConsumptionKWh, 0f);
         writtenCodes.add(supply.getCode());
     }
 
