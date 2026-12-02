@@ -32,17 +32,14 @@ class ValidDayFilterTest {
                 filter.plantValidDays(days, FROM, TO));
     }
 
-    /**
-     * The daily form of ENM-001 asks for 22 of 24 hours (21.6 rounded up).
-     */
     @Test
-    @DisplayName("OBS-001 a day whose own source holds fewer hours than the daily threshold is not plant-valid")
-    void aDayBelowTheDailyThresholdIsNotPlantValid() {
+    @DisplayName("OBS-001 a day whose own source misses one expected hour is not plant-valid")
+    void aDayMissingOneHourIsNotPlantValid() {
         List<PlantDailyEnergy> days = List.of(
-                day("2024-10-15", 140, 21, PlantEnergySource.LEGACY_SURPLUS),
-                day("2024-10-16", 140, 22, PlantEnergySource.LEGACY_SURPLUS),
-                day("2024-12-01", 140, 14, PlantEnergySource.PRODUCTION),
-                day("2024-12-02", 140, 22, PlantEnergySource.PRODUCTION));
+                day("2024-10-15", 140, 23, PlantEnergySource.LEGACY_SURPLUS),
+                day("2024-10-16", 140, 24, PlantEnergySource.LEGACY_SURPLUS),
+                day("2024-12-01", 140, 23, PlantEnergySource.PRODUCTION),
+                day("2024-12-02", 140, 24, PlantEnergySource.PRODUCTION));
 
         assertEquals(Map.of(LocalDate.parse("2024-10-16"), 140.0, LocalDate.parse("2024-12-02"), 140.0),
                 filter.plantValidDays(days, FROM, TO));

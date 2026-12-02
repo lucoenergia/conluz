@@ -180,7 +180,7 @@ class ObservedSharingCalculatorTest {
     class ValidDays {
 
         @Test
-        @DisplayName("OBS-001 days below ENM-001 coverage are not used, the 23 hours of a daylight saving day included")
+        @DisplayName("OBS-001 days one hour short of every expected hour are not used, the 23 hours of a daylight saving day included")
         void daysBelowCoverageAreNotUsed() {
             LocalDate from = day("2024-03-25");
             ObservationFixture fixture = new ObservationFixture(from, day("2024-04-30"));
@@ -192,20 +192,21 @@ class ObservedSharingCalculatorTest {
             fixture.row(second, a, "0.02", day("2024-03-01"), null);
             ObservedCoefficient firstInB = fixture.row(first, b, "0.04", (LocalDate) null, null);
             ObservedCoefficient secondInB = fixture.row(second, b, "0.05", (LocalDate) null, null);
-            // S1 moves to B on 30 March: its first day there is published for 21 of 24 hours, under 90 %.
+            // S1 moves to B on 30 March: its first day there is published for 23 of 24 hours.
             fixture.beta(first, from, day("2024-03-29"), 0.03).beta(first, day("2024-03-30"), day("2024-04-30"), 0.04)
-                    .supplyPublishedHours(first, day("2024-03-30"), 21);
-            // S2 moves to B on 31 March, a 23-hour day: 21 of its 23 hours is over 90 %.
+                    .supplyPublishedHours(first, day("2024-03-30"), 23);
+            // S2 moves to B on 31 March, a 23-hour day published for 22 of them.
             fixture.beta(second, from, day("2024-03-30"), 0.02).beta(second, day("2024-03-31"), day("2024-04-30"), 0.05)
-                    .supplyPublishedHours(second, day("2024-03-31"), 21);
-            // On 4 April the plant supply itself is published for 21 hours only.
-            fixture.plantPublishedHours(day("2024-04-04"), 21);
+                    .supplyPublishedHours(second, day("2024-03-31"), 22);
+            // On 4 April the plant supply itself is published for 23 hours only.
+            fixture.plantPublishedHours(day("2024-04-04"), 23);
 
             PlantSharingObservation result = fixture.calculate();
 
             assertThat(rowOf(result, firstInB).observedDate())
                     .isEqualTo(new ObservedDate(day("2024-03-30"), day("2024-03-31")));
-            assertThat(rowOf(result, secondInB).observedDate()).isEqualTo(ObservedDate.exact(day("2024-03-31")));
+            assertThat(rowOf(result, secondInB).observedDate())
+                    .isEqualTo(new ObservedDate(day("2024-03-31"), day("2024-04-01")));
             // B is applied from 31 March to 30 April: 31 days, less 4 April, when the plant supply is not published.
             assertThat(agreementOf(result, b).unallocatedShare().days()).isEqualTo(30);
         }

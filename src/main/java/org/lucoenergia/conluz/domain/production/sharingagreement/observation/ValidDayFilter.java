@@ -1,7 +1,6 @@
 package org.lucoenergia.conluz.domain.production.sharingagreement.observation;
 
 import org.lucoenergia.conluz.domain.consumption.EnergyMetricsPeriod;
-import org.lucoenergia.conluz.domain.consumption.PublicationThreshold;
 import org.lucoenergia.conluz.domain.production.plant.energy.PlantDailyEnergy;
 
 import java.time.LocalDate;
@@ -14,8 +13,11 @@ import java.util.TreeMap;
 
 /**
  * Decides which local days observed β may be computed on (OBS-001): both the consumer supply and the plant
- * supply reach the daily form of ENM-001's publication threshold, the plant's hours read from that day's
- * source, and the plant's production reaches max(0.5 kWh × peak power, 12 kWh).
+ * supply cover every expected hour of the local day, the plant's hours read from that day's source, and the
+ * plant's production reaches max(0.5 kWh × peak power, 12 kWh).
+ *
+ * <p>Observed β is compared within ±0.1 pp, which a single missing hour can exceed, so observed sharing asks for
+ * every hour rather than ENM-001's publication threshold (#657).</p>
  */
 final class ValidDayFilter {
 
@@ -49,7 +51,7 @@ final class ValidDayFilter {
     NavigableMap<LocalDate, Double> plantValidDays(List<PlantDailyEnergy> plantDays, LocalDate from, LocalDate to) {
         NavigableMap<LocalDate, Double> valid = new TreeMap<>();
         for (PlantDailyEnergy day : plantDays) {
-            if (inside(day.day(), from, to) && isPublished(day.day(), day.hours())
+            if (inside(day.day(), from, to) && coversEveryHour(day.day(), day.hours())
                     && day.productionKWh() >= minProductionKWh) {
                 valid.put(day.day(), day.productionKWh());
             }
@@ -58,13 +60,14 @@ final class ValidDayFilter {
     }
 
     /**
-     * The supply's valid days, in chronological order: those of its days that are plant-valid and published.
+     * The supply's valid days, in chronological order: those of its days that are plant-valid and
+     * whose published records cover every expected hour.
      */
     List<ValidDay> supplyValidDays(NavigableMap<LocalDate, Double> plantValidDays, List<SupplyDailyEnergy> days) {
         List<ValidDay> valid = new ArrayList<>();
         for (SupplyDailyEnergy day : days) {
             Double production = plantValidDays.get(day.day());
-            if (production != null && isPublished(day.day(), day.publishedHours())) {
+            if (production != null && coversEveryHour(day.day(), day.publishedHours())) {
                 valid.add(new ValidDay(day.day(), day.energyKWh(), production, day.energyKWh() / production));
             }
         }
@@ -72,11 +75,11 @@ final class ValidDayFilter {
         return valid;
     }
 
-    private boolean isPublished(LocalDate day, long publishedHours) {
-        // The daily form of ENM-001, as the daily series apply it: a day too short to hold a whole hour holds
-        // no record.
-        return publishedHours > 0 && PublicationThreshold.isReached(publishedHours,
-                EnergyMetricsPeriod.ofDay(day, zone).getExpectedHours());
+    /**
+     * Whether {@code hours} cover every expected hour of the local day: 23, 24 or 25 with daylight saving.
+     */
+    private boolean coversEveryHour(LocalDate day, long hours) {
+        return hours >= EnergyMetricsPeriod.ofDay(day, zone).getExpectedHours();
     }
 
     private static boolean inside(LocalDate day, LocalDate from, LocalDate to) {
