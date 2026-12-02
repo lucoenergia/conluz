@@ -5,8 +5,8 @@
 | **Prefix** | `OBS` |
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tag `Sharing agreements`; operations `getPlantSharingObservation`, `getSharingAgreementObservation` |
-| **Related ADRs** | — |
-| **Last reviewed against code** | #625 |
+| **Related ADRs** | ADR-0007 |
+| **Last reviewed against code** | #654 |
 
 ## Purpose
 
@@ -318,6 +318,28 @@ observes: it never writes, and never proposes a coefficient.
   one side only, or with several supplies, is a hint that would name a supply the data does not single out; swaps
   among more than two supplies are not detected.
 - **Source:** #625, OBS-017
+
+### OBS-019 — Every supply is analysed whatever its status, out periods included
+
+- **Status:** Active
+- **Rule:** The observed sharing MUST analyse every supply of the plant's agreements, whatever its status, out
+  periods included. It MUST NOT use the activity of a supply to filter records.
+- **Rationale:** A supply that left its community may still receive β, and that is the anomaly to detect
+  (ADR-0007 §4–§5). The figures that count a supply only while it is in its community (ENM-010, CEM-002) ignore its
+  records in out hours; the observed sharing is the one reader that must see them, so the distributor's error is
+  visible and can be claimed.
+- **Source:** #654, ADR-0007
+
+**Scenarios**
+
+```gherkin
+Given a plant whose agreement B, applied from 1 November 2025, no longer includes supply S
+And S left its community on 1 November 2025 and is disabled today
+And S still receives 30 % of the plant's production after that day
+When a community admin reads the plant's observed sharing
+Then S is analysed and reported with an UNKNOWN_COEFFICIENT anomaly from 1 November 2025
+And the answer is the same as before S's exit was recorded
+```
 
 ## Impossible states
 
