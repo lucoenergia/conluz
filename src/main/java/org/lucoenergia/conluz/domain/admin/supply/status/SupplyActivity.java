@@ -61,8 +61,9 @@ public final class SupplyActivity {
      * The whole period, for a supply that is in its community during all of it.
      *
      * <p>Not for production figures: a figure that calls it ignores the supply's out periods, which ADR-0007 §4
-     * forbids. Only tests, and the reference month resolution kept for the figures that do not cut yet, may call it;
-     * {@code SupplyActivityDefaultsArchTest} enforces that.
+     * forbids. Only tests, the test-only scope constructors, and the reference month resolution kept for the plant
+     * surplus claim, which counts every supply by design, may call it; {@code SupplyActivityDefaultsArchTest} enforces
+     * that.
      */
     public static SupplyActivity always(Instant from, Instant toExclusive) {
         requirePeriod(from, toExclusive);

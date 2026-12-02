@@ -10,10 +10,10 @@ import com.tngtech.archunit.lang.EvaluationResult;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.architecture.supplyactivity.fixture.CutsAtOutPeriods;
 import org.lucoenergia.conluz.architecture.supplyactivity.fixture.IgnoresOutPeriods;
+import org.lucoenergia.conluz.domain.admin.community.energy.CommunityEnergyScope;
 import org.lucoenergia.conluz.domain.admin.community.membership.energymetrics.MembershipEnergyMetricsScope;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivity;
 import org.lucoenergia.conluz.domain.consumption.ReferenceMonthResolver;
-import org.lucoenergia.conluz.infrastructure.admin.community.energy.CommunityEnergyScopeResolverImpl;
 import org.lucoenergia.conluz.infrastructure.consumption.ReferenceMonthResolverImpl;
 import org.lucoenergia.conluz.infrastructure.production.plant.surplusclaim.GetPlantSurplusClaimServiceImpl;
 
@@ -28,16 +28,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /**
  * Architecture test keeping production figures from counting a supply as if it had never left its community (#652,
- * ADR-0007 §4). Three paths treat every supply as active during a whole period; they exist for unit tests and for the
- * figures that do not cut by activity yet, and a figure that called one would silently ignore out periods.
+ * ADR-0007 §4, #654). Four paths treat every supply as active during a whole period; they exist for unit tests and for
+ * the plant surplus claim, and a figure that called one would silently ignore out periods.
  *
  * <ul>
  *     <li>{@link SupplyActivity#always}: only the reference month resolution behind the overload below, and the
- *     test-only scope constructor, build one.</li>
+ *     test-only scope constructors, build one.</li>
  *     <li>The {@link MembershipEnergyMetricsScope} constructor without activities: never called.</li>
+ *     <li>The {@link CommunityEnergyScope} constructor without activities: never called.</li>
  *     <li>{@link ReferenceMonthResolver#resolveLatestPublishedMonth(List, java.time.ZoneId)}: only the plant surplus
- *     claim, which sums every supply its agreements held by design, and the community figures until #646 cuts them.
- *     </li>
+ *     claim, which sums every supply its agreements held by design.</li>
  * </ul>
  */
 public class SupplyActivityDefaultsArchTest extends BaseArchTest {
@@ -49,8 +49,8 @@ public class SupplyActivityDefaultsArchTest extends BaseArchTest {
     private static final Map<String, Set<String>> ALLOWED = Map.of(
             ReferenceMonthResolverImpl.class.getName(), Set.of("always"),
             MembershipEnergyMetricsScope.class.getName(), Set.of("always"),
-            GetPlantSurplusClaimServiceImpl.class.getName(), Set.of("resolveLatestPublishedMonth"),
-            CommunityEnergyScopeResolverImpl.class.getName(), Set.of("resolveLatestPublishedMonth"));
+            CommunityEnergyScope.class.getName(), Set.of("always"),
+            GetPlantSurplusClaimServiceImpl.class.getName(), Set.of("resolveLatestPublishedMonth"));
 
     @Test
     void productionCodeNeverTreatsASupplyAsAlwaysActive() {
@@ -63,7 +63,7 @@ public class SupplyActivityDefaultsArchTest extends BaseArchTest {
 
         EvaluationResult result = rule(resideInAPackage(IgnoresOutPeriods.class.getPackageName())).evaluate(classes);
 
-        assertEquals(3, result.getFailureReport().getDetails().size(),
+        assertEquals(4, result.getFailureReport().getDetails().size(),
                 () -> String.join("\n", result.getFailureReport().getDetails()));
     }
 
@@ -90,8 +90,9 @@ public class SupplyActivityDefaultsArchTest extends BaseArchTest {
             List<String> parameters = call.getTarget().getRawParameterTypes().stream()
                     .map(JavaClass::getFullName).toList();
             boolean always = owner.equals(SupplyActivity.class.getName()) && name.equals("always");
-            boolean scopeWithoutActivities = owner.equals(MembershipEnergyMetricsScope.class.getName())
-                    && name.equals("<init>") && parameters.size() == 2;
+            boolean scopeWithoutActivities = name.equals("<init>")
+                    && (owner.equals(MembershipEnergyMetricsScope.class.getName()) && parameters.size() == 2
+                    || owner.equals(CommunityEnergyScope.class.getName()) && parameters.size() == 3);
             boolean monthWithoutActivities = name.equals("resolveLatestPublishedMonth")
                     && parameters.equals(List.of(List.class.getName(), "java.time.ZoneId"))
                     && call.getTargetOwner().isAssignableTo(ReferenceMonthResolver.class);

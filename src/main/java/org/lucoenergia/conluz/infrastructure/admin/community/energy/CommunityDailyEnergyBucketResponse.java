@@ -34,13 +34,14 @@ public class CommunityDailyEnergyBucketResponse {
             "not a measured zero.",
             example = "3.25", types = {"number", "null"})
     private final Double surplusKWh;
-    @Schema(description = "Number of enabled supplies of the community, whatever the membership status of their " +
-            "owners. The model records no date a supply joined, so the same count applies to every " +
-            "day.",
+    @Schema(description = "Number of supplies that were in the community during that day, whatever their status " +
+            "today and the membership status of their owners. A supply counts only while it is in its " +
+            "community, so the count can differ from one day to the next.",
             example = "12")
     private final int supplyCount;
     @Schema(description = "Number of those supplies with data that day: whose hourly records carrying self-consumed " +
-            "energy, zero included, cover at least 90% of the day's hours inside the period. Below " +
+            "energy, zero included, cover at least 90% of the day's hours inside the period that it was in " +
+            "the community. Below " +
             "supplyCount, the day is incomplete.",
             example = "11")
     private final int suppliesWithData;

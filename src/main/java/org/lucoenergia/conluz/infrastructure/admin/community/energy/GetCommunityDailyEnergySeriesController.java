@@ -43,11 +43,11 @@ public class GetCommunityDailyEnergySeriesController {
     @Operation(
             summary = "Retrieves the energy of a community, added up per day.",
             description = """
-                    For each day of the requested period, the self-consumption and surplus of every
-                    **enabled** supply of the community with data in it, whatever the membership status
-                    of its owner, added up. Only community totals are reported: no figure, identifier or
-                    code of a single supply or member. Each energy figure sums the unrounded figures and
-                    is rounded once, to 3 decimals, on the result.
+                    For each day of the requested period, the self-consumption and surplus of every supply
+                    that was in the community during the day and has data in it, whatever its status today
+                    and the membership status of its owner, added up. Only community totals are reported: no
+                    figure, identifier or code of a single supply or member. Each energy figure sums the
+                    unrounded figures and is rounded once, to 3 decimals, on the result.
 
                     """ + EnergyPeriodApiDocs.RANGE_BOUNDS + """
 
@@ -57,14 +57,18 @@ public class GetCommunityDailyEnergySeriesController {
                     day the period starts or ends inside counts only its part inside the period.
 
                     **Completeness:**
-                    `supplyCount` is the number of enabled supplies of the community, the same in every
-                    bucket, and `suppliesWithData` how many of them have data in the day. A day with
-                    `suppliesWithData` below `supplyCount` is incomplete.
+                    `supplyCount` is the number of supplies that were in the community during that day, so
+                    it can differ from one bucket to the next, and `suppliesWithData` how many of them have
+                    data in the day. A day with `suppliesWithData` below `supplyCount` is incomplete. A
+                    supply counts only while it is in its community: in a day after it left and before it
+                    rejoined it is neither counted nor with data, and its records stored then are ignored; a
+                    supply that is not in its community during any day of the period is not counted in any
+                    bucket.
 
                     **Gaps and measured zeros:**
-                    A supply has data on a day when its hourly records carrying self-consumed
-                    energy, zero included, cover at least 90% of the day's hours inside the period, the
-                    same threshold a month is published by. Only those supplies are added up. A day in
+                    A supply has data on a day when its hourly records carrying self-consumed energy, zero
+                    included, cover at least 90% of the day's hours inside the period that it was in its
+                    community, the same threshold a month is published by. Only those supplies are added up. A day in
                     which no supply has data has `null` energy figures and a `suppliesWithData` of 0,
                     never zeros; a day whose supplies with data carry no energy is a measured zero, `0`.
 

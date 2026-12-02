@@ -13,13 +13,19 @@ import java.util.UUID;
 public interface CommunityEnergyScopeResolver {
 
     /**
-     * Every enabled supply of the community and the period resolved for them.
+     * The community's supplies in it during at least one hour of the period, the period resolved for
+     * them, and each one's activity over it.
      *
      * <p>The period is resolved in one of three ways: the explicit {@code startDate}, inclusive, and
      * {@code endDate}, exclusive, with an end after the start of the current hour clipped to it; the
      * {@code referencePeriod}; or, when neither is supplied, from the earliest to the latest record
-     * stored for any of the supplies. An explicit period always resolves, even for a community without
-     * supplies.</p>
+     * stored for any of the supplies, each read only in its active hours. An explicit period always
+     * resolves, even for a community without supplies.</p>
+     *
+     * <p>Each supply counts only while it is in its community (CEM-002, ENM-010), whatever its status
+     * today and the membership status of its owner: the scope keeps only the supplies with an active
+     * hour in the period, or, when no period resolves, in the range searched for one. The supplies'
+     * histories are read once.</p>
      *
      * @param referencePeriod the reference period to resolve, or null when none is requested
      * @param maxLength       the longest explicit period the operation accepts

@@ -191,14 +191,19 @@ class GetCommunityEnergyMetricsControllerApiDocsTest extends BaseControllerTest 
     }
 
     @Test
-    @DisplayName("CEM-004 CEM-007 describes the coverage threshold and who may read the metrics")
+    @DisplayName("CEM-002 CEM-004 CEM-007 describes the coverage threshold, the supplies counted and who may read the "
+            + "metrics")
     void describesTheCoverageThresholdAndWhoMayRead() throws Exception {
         String description = operation().path("description").asText()
                 .replace("**", "")
                 .replaceAll("\\s+", " ");
 
         for (String statement : List.of(
-                "at least " + ReferenceMonthResolver.PUBLISHED_HOURS_MIN_PERCENT + "% of the hours the period spans",
+                "at least " + ReferenceMonthResolver.PUBLISHED_HOURS_MIN_PERCENT
+                        + "% of the hours of the period they were in the community",
+                "`coverage.supplyCount` is the number of supplies that were in the community during at least "
+                        + "one hour of the period",
+                "A supply counts only while it is in its community",
                 "Readable by any active member of the community",
                 "A platform admin who is not a member is answered 403",
                 "no figure, identifier or code of a single supply or member")) {
