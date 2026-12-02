@@ -68,10 +68,7 @@ final class AnomalyCollector {
         List<ValidDay> days = timeline.days();
         for (Candidate candidate : candidates) {
             LocalDate[] window = windows.get(candidate.sharingAgreementId());
-            if (candidate.isImplicitZero() || window == null || window[1].isBefore(window[0])
-                    || timeline.firstObservation(candidate).isPresent()
-                    || rows.coefficients().get(candidate.sharingAgreementId()).status()
-                    == ObservationStatus.NOT_DISTINGUISHABLE) {
+            if (!canBeNotApplied(candidate, window, timeline, rows)) {
                 continue;
             }
             for (int i = 0; i < days.size(); i++) {
@@ -84,6 +81,21 @@ final class AnomalyCollector {
                 attributed[i] = candidate;
             }
         }
+    }
+
+    /**
+     * Whether a row's days inside its agreement's applied window can be not applied (OBS-017): it is a coefficient
+     * row, its agreement has a window, it was never observed applied and it is distinguishable from its previous
+     * value.
+     *
+     * @param window its agreement's applied window, or null when it has none
+     */
+    private static boolean canBeNotApplied(Candidate candidate, LocalDate[] window, SupplyTimeline timeline,
+                                           SupplyRows rows) {
+        return !candidate.isImplicitZero() && window != null && !window[1].isBefore(window[0])
+                && timeline.firstObservation(candidate).isEmpty()
+                && rows.coefficients().get(candidate.sharingAgreementId()).status()
+                != ObservationStatus.NOT_DISTINGUISHABLE;
     }
 
     /**
