@@ -1,6 +1,8 @@
 package org.lucoenergia.conluz.infrastructure.admin.supply.get;
 
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
+import org.lucoenergia.conluz.domain.admin.supply.delete.SupplySeriesKeys;
+import org.lucoenergia.conluz.domain.admin.supply.delete.SupplySeriesKeysInUse;
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.shared.SupplyCode;
 import org.lucoenergia.conluz.domain.shared.SupplyId;
@@ -62,6 +64,23 @@ public class GetSupplyRepositoryDatabase implements GetSupplyRepository {
     @Override
     public Set<UUID> findCommunityIdsByUpperCaseCodes(List<String> codes, SupplyId excluded) {
         return supplyRepository.findCommunityIdsByUpperCaseCodeInExcluding(codes, excluded.getId());
+    }
+
+    @Override
+    public SupplySeriesKeysInUse findSeriesKeysInUse(SupplySeriesKeys keys) {
+        String root = keys.cupsRoot();
+        String pattern = likeLiteral(root) + (keys.hasCupsForms() ? "__" : "");
+        boolean cups = false;
+        boolean prefix = false;
+        for (Object[] match : supplyRepository.findCodeAndPrefixMatches(root, pattern, keys.prefix())) {
+            cups |= Boolean.TRUE.equals(match[0]);
+            prefix |= Boolean.TRUE.equals(match[1]);
+        }
+        return new SupplySeriesKeysInUse(cups, prefix);
+    }
+
+    private static String likeLiteral(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     @Override

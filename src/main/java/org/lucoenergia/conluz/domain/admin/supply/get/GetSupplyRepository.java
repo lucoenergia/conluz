@@ -1,6 +1,8 @@
 package org.lucoenergia.conluz.domain.admin.supply.get;
 
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
+import org.lucoenergia.conluz.domain.admin.supply.delete.SupplySeriesKeys;
+import org.lucoenergia.conluz.domain.admin.supply.delete.SupplySeriesKeysInUse;
 import org.lucoenergia.conluz.domain.shared.SupplyCode;
 import org.lucoenergia.conluz.domain.shared.SupplyId;
 import org.lucoenergia.conluz.domain.shared.UserId;
@@ -18,6 +20,13 @@ public interface GetSupplyRepository {
 
     Optional<Supply> findById(SupplyId id);
     Optional<Supply> findByCode(SupplyCode code);
+
+    /**
+     * Whether any supply stored now uses the tag values of the given keys (SUP-022), by one query: a code whose
+     * upper-cased value is the keys' {@link SupplySeriesKeys#cupsRoot() root} or, when the keys' code is a CUPS, the
+     * root followed by any two characters; a Shelly prefix equal to the keys' prefix.
+     */
+    SupplySeriesKeysInUse findSeriesKeysInUse(SupplySeriesKeys keys);
 
     /**
      * The communities of the supplies whose code, upper-cased, is one of {@code codes}, in any community, enabled or

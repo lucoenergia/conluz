@@ -2,6 +2,7 @@ package org.lucoenergia.conluz.infrastructure.shared;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.lucoenergia.conluz.domain.admin.supply.delete.DeleteSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.user.auth.throttle.AuthenticationThrottleService;
 import org.lucoenergia.conluz.domain.consumption.datadis.aggregate.DatadisMonthlyAggregationService;
 import org.lucoenergia.conluz.domain.consumption.datadis.aggregate.DatadisYearlyAggregationService;
@@ -113,6 +114,8 @@ public abstract class BaseIntegrationTest {
     protected UserDetailsService userDetailsService;
     @MockitoSpyBean
     protected InfluxDbConnectionManager influxDbConnectionManagerSpy;
+    @MockitoSpyBean
+    protected DeleteSupplyRepository deleteSupplyRepositorySpy;
 
     @Autowired
     private MutableClock startClock;
