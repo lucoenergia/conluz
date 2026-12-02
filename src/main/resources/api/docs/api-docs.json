@@ -5828,6 +5828,15 @@
             "$ref" : "#/components/schemas/ObservationStatusCountsResponse",
             "description" : "Number of its leaving rows in each status"
           },
+          "legalActivationDate" : {
+            "description" : "Local day the agreement's coefficients take effect by law (Orden TED/1247/2021): the 1st of the month after distributorFileSentOn when it is the 1st to the 10th, the 1st of the second month after it from the 11th on. Null when no sent date is recorded.",
+            "example" : "2024-06-01",
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "mostFrequentObservedDate" : {
             "$ref" : "#/components/schemas/ObservedDateResponse",
             "description" : "Most frequent observed application date of its coefficients. Null when none was observed.",
@@ -5870,6 +5879,7 @@
           "earliestObservedDate",
           "leavesDistributionStatusCounts",
           "leavingStatusCounts",
+          "legalActivationDate",
           "mostFrequentObservedDate",
           "recommendations",
           "sharingAgreement",

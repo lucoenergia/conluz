@@ -11,9 +11,9 @@ import java.util.List;
 /**
  * What was observed of one agreement, without its per-supply rows.
  */
-@Schema(requiredProperties = {"sharingAgreement", "distributorFileSentOn", "earliestObservedDate",
-        "mostFrequentObservedDate", "coefficientStatusCounts", "leavingStatusCounts", "leavesDistributionStatusCounts",
-        "anomalies", "anomalyCounts", "unallocatedShare", "recommendations"})
+@Schema(requiredProperties = {"sharingAgreement", "distributorFileSentOn", "legalActivationDate",
+        "earliestObservedDate", "mostFrequentObservedDate", "coefficientStatusCounts", "leavingStatusCounts",
+        "leavesDistributionStatusCounts", "anomalies", "anomalyCounts", "unallocatedShare", "recommendations"})
 public class SharingAgreementObservationSummaryResponse {
 
     @Schema(description = "The agreement")
@@ -22,6 +22,12 @@ public class SharingAgreementObservationSummaryResponse {
     @Schema(description = "Local day the agreement's distributor file was sent. Null when not recorded.",
             example = "2024-04-25", types = {"string", "null"})
     private final LocalDate distributorFileSentOn;
+
+    @Schema(description = "Local day the agreement's coefficients take effect by law (Orden TED/1247/2021): the 1st " +
+            "of the month after distributorFileSentOn when it is the 1st to the 10th, the 1st of the second month " +
+            "after it from the 11th on. Null when no sent date is recorded.", example = "2024-06-01",
+            types = {"string", "null"})
+    private final LocalDate legalActivationDate;
 
     @Schema(description = "Earliest observed application date of its coefficients. Null when none was observed.",
             types = {"object", "null"})
@@ -60,6 +66,7 @@ public class SharingAgreementObservationSummaryResponse {
         this.sharingAgreement = new SharingAgreementReferenceResponse(observation.agreement().id(),
                 observation.agreement().name(), observation.agreement().status());
         this.distributorFileSentOn = observation.agreement().distributorFileSentOn();
+        this.legalActivationDate = observation.agreement().legalActivationDate();
         this.earliestObservedDate = ObservedDateResponse.of(observation.earliestObservedDate());
         this.mostFrequentObservedDate = ObservedDateResponse.of(observation.mostFrequentObservedDate());
         this.coefficientStatusCounts = new ObservationStatusCountsResponse(observation.coefficientStatusCounts());
@@ -79,6 +86,10 @@ public class SharingAgreementObservationSummaryResponse {
 
     public LocalDate getDistributorFileSentOn() {
         return distributorFileSentOn;
+    }
+
+    public LocalDate getLegalActivationDate() {
+        return legalActivationDate;
     }
 
     public ObservedDateResponse getEarliestObservedDate() {
