@@ -17,6 +17,7 @@ import org.lucoenergia.conluz.domain.consumption.datadis.get.GetConsumptionFromD
 import org.lucoenergia.conluz.domain.consumption.datadis.persist.PersistDatadisConsumptionRepository;
 import org.lucoenergia.conluz.domain.datadis.DatadisConfig;
 import org.lucoenergia.conluz.domain.datadis.DatadisHourlyRecord;
+import org.lucoenergia.conluz.domain.datadis.DatadisTokenRejectedException;
 import org.lucoenergia.conluz.domain.datadis.get.GetDatadisConfigRepository;
 import org.lucoenergia.conluz.domain.datadis.sync.DatadisSyncService;
 import org.lucoenergia.conluz.domain.production.datadis.DatadisProduction;
@@ -234,6 +235,113 @@ class DatadisSyncServiceImplTest {
                 .getHourlyConsumptionsByMonth(any(DatadisConfig.class), anyString(), eq(withoutCode), any(Month.class), anyInt());
         verify(getDatadisConsumptionRepository, times(3))
                 .getHourlyConsumptionsByMonth(any(DatadisConfig.class), anyString(), eq(complete), any(Month.class), anyInt());
+    }
+
+    @Test
+    @DisplayName("DHI-009 a supply disabled today whose read fails or comes back empty is logged at DEBUG only, with "
+            + "its id and community, never the CUPS")
+    void aDisabledSupplysFailedOrEmptyReadIsLoggedAtDebug() {
+        UUID communityId = UUID.randomUUID();
+        Community community = CommunityMother.random().withId(communityId).build();
+        Supply failing = SupplyMother.random().withCommunity(community).withEnabled(false).build();
+        Supply empty = SupplyMother.random().withCommunity(community).withEnabled(false).build();
+        when(getSupplyRepository.findAllByCommunityId(communityId)).thenReturn(List.of(failing, empty));
+        when(getDatadisConsumptionRepository.getHourlyConsumptionsByMonth(any(DatadisConfig.class), anyString(),
+                eq(failing), any(Month.class), anyInt()))
+                .thenThrow(new DatadisSupplyConfigurationException(
+                        "Point type is mandatory to get monthly consumption."));
+        when(getDatadisConsumptionRepository.getHourlyConsumptionsByMonth(any(DatadisConfig.class), anyString(),
+                eq(empty), any(Month.class), anyInt()))
+                .thenReturn(List.of());
+
+        List<ILoggingEvent> events = syncLogging(communityId);
+
+        ILoggingEvent failure = singleStartingWith(events, "Unable to retrieve hourly consumptions of supply");
+        ILoggingEvent emptyRead = singleStartingWith(events, "Hourly consumptions are empty");
+        assertEquals(Level.DEBUG, failure.getLevel());
+        assertEquals(Level.DEBUG, emptyRead.getLevel());
+        assertEquals(List.of(failing.getId(), 1, 2024, communityId),
+                List.of(failure.getArgumentArray()).subList(0, 4));
+        assertEquals(List.of(empty.getId(), 1, 2024, communityId), List.of(emptyRead.getArgumentArray()));
+        assertFalse(events.stream().anyMatch(event -> event.getLevel().isGreaterOrEqual(Level.WARN)),
+                () -> "a warning or an error was logged: " + events);
+        assertFalse(events.stream().anyMatch(event -> event.getFormattedMessage().contains(failing.getCode())
+                        || event.getFormattedMessage().contains(empty.getCode())),
+                () -> "a CUPS was logged: " + events);
+    }
+
+    @Test
+    @DisplayName("DHI-009 a supply enabled today whose read fails or comes back empty keeps its ERROR and its WARN")
+    void anEnabledSupplysFailedOrEmptyReadKeepsItsLevel() {
+        UUID communityId = UUID.randomUUID();
+        Community community = CommunityMother.random().withId(communityId).build();
+        Supply failing = SupplyMother.random().withCommunity(community).withEnabled(true).build();
+        Supply empty = SupplyMother.random().withCommunity(community).withEnabled(true).build();
+        when(getSupplyRepository.findAllByCommunityId(communityId)).thenReturn(List.of(failing, empty));
+        when(getDatadisConsumptionRepository.getHourlyConsumptionsByMonth(any(DatadisConfig.class), anyString(),
+                eq(failing), any(Month.class), anyInt()))
+                .thenThrow(new DatadisSupplyConfigurationException(
+                        "Point type is mandatory to get monthly consumption."));
+        when(getDatadisConsumptionRepository.getHourlyConsumptionsByMonth(any(DatadisConfig.class), anyString(),
+                eq(empty), any(Month.class), anyInt()))
+                .thenReturn(List.of());
+
+        List<ILoggingEvent> events = syncLogging(communityId);
+
+        ILoggingEvent failure = singleStartingWith(events, "Unable to retrieve hourly consumptions of supply");
+        ILoggingEvent emptyRead = singleStartingWith(events, "Hourly consumptions are empty");
+        assertEquals(Level.ERROR, failure.getLevel());
+        assertEquals(Level.WARN, emptyRead.getLevel());
+        assertEquals(communityId, failure.getArgumentArray()[3]);
+        assertEquals(communityId, emptyRead.getArgumentArray()[3]);
+    }
+
+    @Test
+    @DisplayName("DHI-005 DHI-009 when the retry is rejected too, the month of a supply disabled today fails at DEBUG, "
+            + "after a single renewal")
+    void aSecondRejectionOfADisabledSupplyFailsAtDebug() {
+        UUID communityId = UUID.randomUUID();
+        Community community = CommunityMother.random().withId(communityId).build();
+        Supply refused = SupplyMother.random().withCommunity(community).withEnabled(false).build();
+        when(getSupplyRepository.findAllByCommunityId(communityId)).thenReturn(List.of(refused));
+        when(getDatadisConsumptionRepository.getHourlyConsumptionsByMonth(any(DatadisConfig.class), anyString(),
+                eq(refused), any(Month.class), anyInt()))
+                .thenThrow(new DatadisTokenRejectedException("Datadis rejected the token for supply with ID "
+                        + refused.getId()));
+
+        List<ILoggingEvent> events = syncLogging(communityId);
+
+        ILoggingEvent failure = singleStartingWith(events, "Unable to retrieve hourly consumptions of supply");
+        assertEquals(Level.DEBUG, failure.getLevel());
+        assertEquals(List.of(refused.getId(), 1, 2024, communityId), List.of(failure.getArgumentArray()).subList(0, 4));
+        assertFalse(events.stream().anyMatch(event -> event.getLevel().isGreaterOrEqual(Level.WARN)),
+                () -> "a warning or an error was logged: " + events);
+        verify(datadisAuthorizer, times(2)).getAuthToken(any(DatadisConfig.class));
+    }
+
+    /**
+     * Everything the sync logs while it syncs January 2024 for the community, DEBUG included.
+     */
+    private List<ILoggingEvent> syncLogging(UUID communityId) {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(DatadisSyncServiceImpl.class);
+        Level previousLevel = logger.getLevel();
+        logger.setLevel(Level.DEBUG);
+        try (LogCapture logs = LogCapture.of(DatadisSyncServiceImpl.class)) {
+            LocalDate date = LocalDate.of(2024, 1, 10);
+            service.synchronize(communityId, date, date);
+            return logs.all();
+        } finally {
+            logger.setLevel(previousLevel);
+        }
+    }
+
+    private static ILoggingEvent singleStartingWith(List<ILoggingEvent> events, String prefix) {
+        List<ILoggingEvent> matching = events.stream()
+                .filter(event -> event.getMessage().startsWith(prefix))
+                .toList();
+        assertEquals(1, matching.size(), () -> prefix + ": " + events);
+        return matching.get(0);
     }
 
     @Test

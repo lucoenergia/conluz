@@ -20,10 +20,12 @@ import org.lucoenergia.conluz.infrastructure.datadis.DatadisAuthorizer;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisDisabledException;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisHourlyInstantResolver;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisHourlyResolution;
+import org.lucoenergia.conluz.infrastructure.datadis.DatadisSupplyLog;
 import org.lucoenergia.conluz.infrastructure.datadis.persist.PlantSupplyHourlyRecords;
 import org.lucoenergia.conluz.infrastructure.production.datadis.DatadisProductionMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.event.Level;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -153,11 +155,16 @@ public class DatadisSyncServiceImpl implements DatadisSyncService {
                     }
                     LOGGER.info("Hourly consumptions persisted");
                 } else {
-                    LOGGER.warn("Hourly consumptions are empty");
+                    LOGGER.atLevel(DatadisSupplyLog.level(supply, Level.WARN))
+                            .log("Hourly consumptions are empty for supply with ID {} for month {}/{} in community {}",
+                                    supply.getId(), month.getValue(), year, DatadisSupplyLog.communityId(supply));
                 }
             } catch (DatadisSupplyConfigurationException | DatadisTokenRejectedException e) {
-                LOGGER.error("Unable to retrieve hourly consumptions of supply with ID {} for month {}/{}. Error: {}", supply.getId(),
-                        month.getValue(), year, e.getMessage());
+                LOGGER.atLevel(DatadisSupplyLog.level(supply, Level.ERROR))
+                        .log("Unable to retrieve hourly consumptions of supply with ID {} for month {}/{} in "
+                                        + "community {}. Error: {}",
+                                supply.getId(), month.getValue(), year, DatadisSupplyLog.communityId(supply),
+                                e.getMessage());
             }
 
             validDateFrom = validDateFrom.plusMonths(1);

@@ -16,9 +16,11 @@ import org.lucoenergia.conluz.infrastructure.admin.supply.DatadisSupplyConfigura
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisAuthorizer;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisDateTimeConverter;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisParams;
+import org.lucoenergia.conluz.infrastructure.datadis.DatadisSupplyLog;
 import org.lucoenergia.conluz.infrastructure.shared.web.rest.ConluzRestClientBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.event.Level;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -107,11 +109,21 @@ public class GetConsumptionFromDatadisRepositoryRest implements GetConsumptionFr
 
                 result.addAll(consumptions);
             } else {
-                LOGGER.error("Unable to get consumptions for supply with ID {} for month {} and year {}. Code {}, message: {}",
-                        supply.getId(), month, year, response.code(), response.body() != null ? response.body().string() : response.message());
+                // Datadis may echo the CUPS in its answer: it is redacted before the answer is logged (DHI-009).
+                LOGGER.atLevel(DatadisSupplyLog.level(supply, Level.ERROR))
+                        .log("Unable to get consumptions for supply with ID {} for month {} and year {} in community "
+                                        + "{}. Code {}, message: {}",
+                                supply.getId(), month, year, DatadisSupplyLog.communityId(supply), response.code(),
+                                DatadisSupplyLog.withoutCode(supply, response.body() != null
+                                        ? response.body().string() : response.message()));
             }
         } catch (IOException e) {
-            LOGGER.error("Unable to get consumptions from datadis", e);
+            // The exception's message can carry the request's URL, and with it the CUPS: only its type is logged.
+            LOGGER.atLevel(DatadisSupplyLog.level(supply, Level.ERROR))
+                    .log("Unable to get consumptions from datadis for supply with ID {} for month {} and year {} in "
+                                    + "community {}: {}",
+                            supply.getId(), month, year, DatadisSupplyLog.communityId(supply),
+                            e.getClass().getSimpleName());
         }
 
         LOGGER.info("Supply processed.");
