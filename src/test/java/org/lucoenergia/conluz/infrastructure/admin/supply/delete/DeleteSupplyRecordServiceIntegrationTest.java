@@ -9,7 +9,7 @@ import org.lucoenergia.conluz.domain.admin.community.Community;
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
 import org.lucoenergia.conluz.domain.admin.supply.SupplyNotFoundException;
 import org.lucoenergia.conluz.domain.admin.supply.delete.SupplyHasPartitionCoefficientsException;
-import org.lucoenergia.conluz.domain.admin.supply.delete.DeleteSupplyService;
+import org.lucoenergia.conluz.domain.admin.supply.delete.DeleteSupplyRecordService;
 import org.lucoenergia.conluz.domain.admin.supply.delete.SupplyHasPlantsException;
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.user.User;
@@ -45,10 +45,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the supply gone, rather than either failing on the foreign key. Also deletes a supply in the transaction that created it and its owner, where both are still
  * managed, and checks what was committed (#438).
  */
-class DeleteSupplyServiceIntegrationTest extends BaseSupplyCreationRaceTest {
+class DeleteSupplyRecordServiceIntegrationTest extends BaseSupplyCreationRaceTest {
 
     @Autowired
-    private DeleteSupplyService deleteSupplyService;
+    private DeleteSupplyRecordService deleteSupplyRecordService;
     @Autowired
     private CreatePlantRepository createPlantRepository;
     @Autowired
@@ -89,7 +89,7 @@ class DeleteSupplyServiceIntegrationTest extends BaseSupplyCreationRaceTest {
 
         Throwable deletion = runWhileHeld(
                 () -> createPlantRepository.create(PlantMother.random(supply).build(), SupplyId.of(supply.getId())),
-                () -> deleteSupplyService.delete(SupplyId.of(supply.getId())));
+                () -> deleteSupplyRecordService.delete(SupplyId.of(supply.getId())));
 
         assertThat(deletion).isInstanceOf(SupplyHasPlantsException.class);
         assertThat(count("SELECT count(*) FROM supplies WHERE id = ?", supply.getId())).isEqualTo(1);
@@ -105,7 +105,7 @@ class DeleteSupplyServiceIntegrationTest extends BaseSupplyCreationRaceTest {
 
         Throwable deletion = runWhileHeld(
                 () -> createPlantService.create(PlantMother.random(supply).build(), SupplyId.of(supply.getId())),
-                () -> deleteSupplyService.delete(SupplyId.of(supply.getId())));
+                () -> deleteSupplyRecordService.delete(SupplyId.of(supply.getId())));
 
         assertThat(deletion).isInstanceOf(SupplyHasPlantsException.class);
         assertThat(count("SELECT count(*) FROM supplies WHERE id = ?", supply.getId())).isEqualTo(1);
@@ -120,7 +120,7 @@ class DeleteSupplyServiceIntegrationTest extends BaseSupplyCreationRaceTest {
         Supply supply = newSupply(community, newMemberOf(community));
 
         Throwable creation = runWhileHeld(
-                () -> deleteSupplyService.delete(SupplyId.of(supply.getId())),
+                () -> deleteSupplyRecordService.delete(SupplyId.of(supply.getId())),
                 () -> createPlantService.create(PlantMother.random(supply).build(), SupplyId.of(supply.getId())));
 
         assertThat(creation).isInstanceOf(SupplyNotFoundException.class);
@@ -140,7 +140,7 @@ class DeleteSupplyServiceIntegrationTest extends BaseSupplyCreationRaceTest {
 
         Throwable deletion = runWhileHeld(
                 () -> updatePlantService.update(plant),
-                () -> deleteSupplyService.delete(SupplyId.of(target.getId())));
+                () -> deleteSupplyRecordService.delete(SupplyId.of(target.getId())));
 
         assertThat(deletion).isInstanceOf(SupplyHasPlantsException.class);
         assertThat(count("SELECT count(*) FROM supplies WHERE id = ?", target.getId())).isEqualTo(1);
@@ -160,7 +160,7 @@ class DeleteSupplyServiceIntegrationTest extends BaseSupplyCreationRaceTest {
         plant.setSupply(target);
 
         Throwable move = runWhileHeld(
-                () -> deleteSupplyService.delete(SupplyId.of(target.getId())),
+                () -> deleteSupplyRecordService.delete(SupplyId.of(target.getId())),
                 () -> updatePlantService.update(plant));
 
         assertThat(move).isInstanceOf(SupplyNotFoundException.class);
@@ -182,7 +182,7 @@ class DeleteSupplyServiceIntegrationTest extends BaseSupplyCreationRaceTest {
         Throwable deletion = runWhileHeld(
                 () -> materializeService.replaceAllBySupplyId(plant.getId(), agreement.getId(),
                         List.of(new ResolvedCoefficientEntry(supply.getId(), BigDecimal.ONE))),
-                () -> deleteSupplyService.delete(SupplyId.of(supply.getId())));
+                () -> deleteSupplyRecordService.delete(SupplyId.of(supply.getId())));
 
         assertThat(deletion).isInstanceOf(SupplyHasPartitionCoefficientsException.class);
         assertThat(count("SELECT count(*) FROM supplies WHERE id = ?", supply.getId())).isEqualTo(1);
@@ -201,7 +201,7 @@ class DeleteSupplyServiceIntegrationTest extends BaseSupplyCreationRaceTest {
         Supply supply = newSupply(community, owner);
 
         Throwable materialisation = runWhileHeld(
-                () -> deleteSupplyService.delete(SupplyId.of(supply.getId())),
+                () -> deleteSupplyRecordService.delete(SupplyId.of(supply.getId())),
                 () -> materializeService.replaceAllBySupplyId(plant.getId(), agreement.getId(),
                         List.of(new ResolvedCoefficientEntry(supply.getId(), BigDecimal.ONE))));
 
@@ -222,7 +222,7 @@ class DeleteSupplyServiceIntegrationTest extends BaseSupplyCreationRaceTest {
             assertThat(getUserRepository.findById(UserId.of(owner.getId()))).isPresent();
             assertThat(getSupplyRepository.findById(SupplyId.of(created.getId()))).isPresent();
 
-            deleteSupplyService.delete(SupplyId.of(created.getId()));
+            deleteSupplyRecordService.delete(SupplyId.of(created.getId()));
             entityManager.flush();
             return created;
         });

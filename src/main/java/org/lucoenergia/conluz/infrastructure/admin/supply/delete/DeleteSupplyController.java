@@ -7,7 +7,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
-import org.lucoenergia.conluz.domain.admin.supply.delete.DeleteSupplyService;
+import org.lucoenergia.conluz.domain.admin.supply.delete.DeleteSupplyRecordService;
 import org.lucoenergia.conluz.domain.shared.SupplyId;
 import org.lucoenergia.conluz.infrastructure.shared.web.apidocs.ApiTag;
 import org.lucoenergia.conluz.infrastructure.shared.web.apidocs.response.*;
@@ -25,9 +25,9 @@ import java.util.UUID;
 @RequestMapping("/api/v1")
 public class DeleteSupplyController {
 
-    private final DeleteSupplyService service;
+    private final DeleteSupplyRecordService service;
 
-    public DeleteSupplyController(DeleteSupplyService service) {
+    public DeleteSupplyController(DeleteSupplyRecordService service) {
         this.service = service;
     }
 

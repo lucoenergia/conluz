@@ -2,7 +2,7 @@ package org.lucoenergia.conluz.infrastructure.admin.supply.delete;
 
 import org.lucoenergia.conluz.domain.admin.supply.SupplyNotFoundException;
 import org.lucoenergia.conluz.domain.admin.supply.delete.DeleteSupplyRepository;
-import org.lucoenergia.conluz.domain.admin.supply.delete.DeleteSupplyService;
+import org.lucoenergia.conluz.domain.admin.supply.delete.DeleteSupplyRecordService;
 import org.lucoenergia.conluz.domain.admin.supply.delete.SupplyHasPartitionCoefficientsException;
 import org.lucoenergia.conluz.domain.admin.supply.delete.SupplyHasPlantsException;
 import org.lucoenergia.conluz.domain.admin.supply.lock.LockSupplyRepository;
@@ -14,14 +14,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Transactional
 @Service
-public class DeleteSupplyServiceImpl implements DeleteSupplyService {
+public class DeleteSupplyRecordServiceImpl implements DeleteSupplyRecordService {
 
     private final DeleteSupplyRepository repository;
     private final LockSupplyRepository lockSupplyRepository;
     private final GetPlantRepository getPlantRepository;
     private final GetSupplyPartitionCoefficientRepository getSupplyPartitionCoefficientRepository;
 
-    public DeleteSupplyServiceImpl(DeleteSupplyRepository repository,
+    public DeleteSupplyRecordServiceImpl(DeleteSupplyRepository repository,
                                    LockSupplyRepository lockSupplyRepository,
                                    GetPlantRepository getPlantRepository,
                                    GetSupplyPartitionCoefficientRepository getSupplyPartitionCoefficientRepository) {

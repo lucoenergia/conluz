@@ -2,7 +2,7 @@ package org.lucoenergia.conluz.domain.admin.supply.delete;
 
 import org.lucoenergia.conluz.domain.shared.SupplyId;
 
-public interface DeleteSupplyService {
+public interface DeleteSupplyRecordService {
 
     /**
      * Deletes the supply with its contract, distributor and Shelly details, or refuses and deletes nothing
