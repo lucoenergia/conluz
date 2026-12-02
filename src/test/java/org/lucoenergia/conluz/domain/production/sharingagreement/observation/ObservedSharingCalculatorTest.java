@@ -133,7 +133,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement c = fixture.agreement("C", day("2024-05-01"));
+            ObservedAgreement c = fixture.agreement("C", null);
             fixture.row(first, a, "0.0300", day("2024-03-01"), day("2024-05-10"));
             fixture.row(second, a, "0.02", day("2024-03-01"), day("2024-05-10"));
             ObservedCoefficient firstInC = fixture.row(first, c, "0.0315", day("2024-05-10"), null);
@@ -432,7 +432,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply staying = fixture.supply("S1");
             ObservedSupply leaving = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+            ObservedAgreement b = fixture.agreement("B", null);
             fixture.row(staying, a, "0.95", day("2024-03-01"), null);
             fixture.row(leaving, a, "0.05", day("2024-03-01"), day("2024-05-10"));
             fixture.row(staying, b, "1", day("2024-05-10"), null);
@@ -548,7 +548,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-04-25"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-04-10"));
             fixture.row(first, a, "0.03", day("2024-03-01"), day("2024-05-01"));
             fixture.row(second, a, "0.02", day("2024-03-01"), day("2024-05-01"));
             fixture.row(first, b, "0.04", day("2024-05-01"), null);
@@ -570,13 +570,13 @@ class ObservedSharingCalculatorTest {
         }
 
         @Test
-        @DisplayName("OBS-004 an application before the sent date is reported, attributed to the late-sent agreement")
-        void appliedBeforeSent() {
+        @DisplayName("OBS-004 an application before the legal activation date is early, attributed to the agreement applied early")
+        void appliedEarly() {
             ObservationFixture fixture = new ObservationFixture(FROM, TO);
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-15"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-05-05"));
             fixture.row(first, a, "0.03", day("2024-03-01"), day("2024-05-10"));
             fixture.row(second, a, "0.02", day("2024-03-01"), day("2024-05-10"));
             fixture.row(first, b, "0.04", day("2024-05-10"), null);
@@ -587,9 +587,10 @@ class ObservedSharingCalculatorTest {
             PlantSharingObservation result = fixture.calculate();
 
             assertThat(anomaliesOf(result, first)).singleElement().satisfies(anomaly -> {
-                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_BEFORE_SENT);
+                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_EARLY);
                 assertThat(anomaly.start()).isEqualTo(ObservedDate.exact(day("2024-05-10")));
-                assertThat(anomaly.end()).isEqualTo(day("2024-05-14"));
+                // Sent on 5 May: in force by law from 1 June.
+                assertThat(anomaly.end()).isEqualTo(day("2024-05-31"));
                 assertThat(anomaly.attributedAgreementId()).isEqualTo(b.id());
             });
             assertThat(agreementOf(result, b).anomalies()).hasSize(1);
@@ -604,7 +605,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
             ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
-            ObservedAgreement c = fixture.agreement("C", day("2024-06-01"));
+            ObservedAgreement c = fixture.agreement("C", null);
             fixture.row(first, a, "0.03", day("2024-03-01"), null);
             fixture.row(second, a, "0.02", day("2024-03-01"), null);
             fixture.row(first, b, "0.04", (LocalDate) null, null);
@@ -664,8 +665,8 @@ class ObservedSharingCalculatorTest {
             // Never sent, with every row before the data.
             ObservedAgreement synthetic = fixture.agreement("Synthetic", null);
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
-            ObservedAgreement c = fixture.agreement("C", day("2024-06-01"));
+            ObservedAgreement b = fixture.agreement("B", null);
+            ObservedAgreement c = fixture.agreement("C", null);
             fixture.row(first, synthetic, "0.01", day("2022-01-01"), day("2023-01-01"));
             fixture.row(second, synthetic, "0.01", day("2022-01-01"), day("2023-01-01"));
             fixture.row(first, a, "0.03", day("2023-01-01"), day("2024-05-10"));
@@ -702,7 +703,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+            ObservedAgreement b = fixture.agreement("B", null);
             ObservedAgreement c = fixture.agreement("C", day("2024-06-15"));
             fixture.row(first, a, "0.03", day("2024-03-01"), day("2024-05-10"));
             fixture.row(second, a, "0.02", day("2024-03-01"), day("2024-05-10"));
@@ -894,13 +895,13 @@ class ObservedSharingCalculatorTest {
         }
 
         @Test
-        @DisplayName("OBS-008 a leaving before the agreement's sent date is applied before sent, attributed to the leaving agreement")
-        void leavingBeforeSent() {
+        @DisplayName("OBS-004 OBS-008 a leaving before the agreement's legal activation date is early, attributed to the leaving agreement")
+        void leavingEarly() {
             ObservationFixture fixture = new ObservationFixture(FROM, TO);
             ObservedSupply staying = fixture.supply("S1");
             ObservedSupply leaving = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-20"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-05-05"));
             fixture.row(staying, a, "0.95", day("2024-03-01"), day("2024-05-10"));
             fixture.row(leaving, a, "0.05", day("2024-03-01"), day("2024-05-10"));
             fixture.row(staying, b, "1", day("2024-05-10"), null);
@@ -910,9 +911,10 @@ class ObservedSharingCalculatorTest {
             PlantSharingObservation result = fixture.calculate();
 
             assertThat(anomaliesOf(result, leaving)).singleElement().satisfies(anomaly -> {
-                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_BEFORE_SENT);
+                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_EARLY);
                 assertThat(anomaly.start()).isEqualTo(ObservedDate.exact(day("2024-05-10")));
-                assertThat(anomaly.end()).isEqualTo(day("2024-05-19"));
+                // Sent on 5 May: in force by law from 1 June.
+                assertThat(anomaly.end()).isEqualTo(day("2024-05-31"));
                 assertThat(anomaly.attributedAgreementId()).isEqualTo(b.id());
             });
         }
@@ -922,7 +924,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply staying = fixture.supply("S1");
             ObservedSupply leaving = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+            ObservedAgreement b = fixture.agreement("B", null);
             fixture.row(staying, a, "0.95", day("2024-03-01"), day("2024-05-10"));
             ObservedCoefficient leavingInA = fixture.row(leaving, a, "0.05", day("2024-03-01"), storedEnd);
             fixture.row(staying, b, "1", day("2024-05-10"), null);
@@ -1078,7 +1080,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-04-25"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-04-10"));
             fixture.row(first, a, "0.03", day("2024-03-01"), day("2024-05-01"));
             fixture.row(second, a, "0.02", day("2024-03-01"), day("2024-05-01"));
             fixture.row(first, b, "0.04", day("2024-05-01"), null);
@@ -1098,27 +1100,27 @@ class ObservedSharingCalculatorTest {
         }
 
         @Test
-        @DisplayName("OBS-009 an application before the sent date reports the median over the valid days before the sent date")
-        void appliedBeforeSentOverItsExtent() {
+        @DisplayName("OBS-009 an early application reports the median over the valid days before the legal activation date")
+        void appliedEarlyOverItsExtent() {
             ObservationFixture fixture = new ObservationFixture(FROM, TO);
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-15"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-05-05"));
             fixture.row(first, a, "0.03", day("2024-03-01"), CHANGE);
             fixture.row(second, a, "0.02", day("2024-03-01"), CHANGE);
             fixture.row(first, b, "0.04", CHANGE, null);
             fixture.row(second, b, "0.02", CHANGE, null);
             fixture.beta(first, FROM, day("2024-05-09"), 0.03)
-                    .beta(first, CHANGE, day("2024-05-14"), 0.0402)
-                    .beta(first, day("2024-05-15"), TO, 0.04);
+                    .beta(first, CHANGE, day("2024-05-31"), 0.0402)
+                    .beta(first, day("2024-06-01"), TO, 0.04);
             fixture.beta(second, FROM, TO, 0.02);
 
             PlantSharingObservation result = fixture.calculate();
 
             assertThat(anomaliesOf(result, first)).singleElement().satisfies(anomaly -> {
-                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_BEFORE_SENT);
-                assertThat(anomaly.observedBeta()).isEqualTo(new ObservedBeta(new BigDecimal("0.040200"), 5));
+                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_EARLY);
+                assertThat(anomaly.observedBeta()).isEqualTo(new ObservedBeta(new BigDecimal("0.040200"), 22));
             });
         }
 
@@ -1493,7 +1495,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply second = fixture.supply("S2");
             ObservedSupply plant = fixture.plantSupply();
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-04-10"));
             fixture.row(first, a, "0.5", day("2024-03-01"), day("2024-05-01"));
             fixture.row(second, a, "0.49", day("2024-03-01"), day("2024-05-01"));
             // Held in A, absent from B: a consumer would leave in B.
@@ -1601,7 +1603,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+            ObservedAgreement b = fixture.agreement("B", null);
             fixture.row(first, a, "0.03", day("2024-03-01"), CHANGE);
             fixture.row(second, a, "0.02", day("2024-03-01"), CHANGE);
             fixture.row(first, b, "0.0315", CHANGE, null);
@@ -1627,7 +1629,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+            ObservedAgreement b = fixture.agreement("B", null);
             fixture.row(first, a, "0.03", day("2024-03-01"), CHANGE);
             fixture.row(second, a, "0.02", day("2024-03-01"), CHANGE);
             fixture.row(first, b, "0.04", CHANGE, null);
@@ -1652,7 +1654,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-04-25"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-04-10"));
             fixture.row(first, a, "0.03", day("2024-03-01"), day("2024-05-01"));
             fixture.row(second, a, "0.02", day("2024-03-01"), day("2024-05-01"));
             fixture.row(first, b, "0.04", day("2024-05-01"), null);
@@ -1682,7 +1684,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply staying = fixture.supply("S1");
             ObservedSupply leaving = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+            ObservedAgreement b = fixture.agreement("B", null);
             fixture.row(staying, a, "0.97", day("2024-03-01"), CHANGE);
             fixture.row(leaving, a, "0.03", day("2024-03-01"), CHANGE);
             fixture.row(staying, b, "1", CHANGE, null);
@@ -1746,8 +1748,8 @@ class ObservedSharingCalculatorTest {
         }
 
         @Test
-        @DisplayName("OBS-012 an application before the sent date reports the value of the late-sent agreement it is attributed to")
-        void appliedBeforeSentReportsTheLateSentAgreementsValue() {
+        @DisplayName("OBS-012 an early application reports the value of the agreement applied early it is attributed to")
+        void appliedEarlyReportsTheEarlyAgreementsValue() {
             ObservationFixture fixture = new ObservationFixture(FROM, TO);
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
@@ -1763,7 +1765,7 @@ class ObservedSharingCalculatorTest {
             PlantSharingObservation result = fixture.calculate();
 
             assertThat(anomaliesOf(result, first)).singleElement().satisfies(anomaly -> {
-                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_BEFORE_SENT);
+                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_EARLY);
                 assertThat(anomaly.attributedAgreementId()).isEqualTo(b.id());
                 // It matches what the supply received: the anomaly is about the date, not the value.
                 assertThat(anomaly.expectedBeta()).isEqualTo(new BigDecimal("0.040000"));
@@ -2297,8 +2299,9 @@ class ObservedSharingCalculatorTest {
         ObservedSupply s4 = fixture.supply("S4");
         ObservedSupply s5 = fixture.supply("S5");
         ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-        ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
-        ObservedAgreement c = fixture.agreement("C", firstJune);
+        ObservedAgreement b = fixture.agreement("B", null);
+        // Sent on 10 May: in force by law from 1 June, the day it is observed.
+        ObservedAgreement c = fixture.agreement("C", day("2024-05-10"));
         ObservedAgreement d = fixture.agreement("D", day("2024-06-25"));
         fixture.row(s1, a, "0.03", day("2024-03-01"), tenMay);
         fixture.row(s2, a, "0.02", day("2024-03-01"), tenMay);
@@ -2401,7 +2404,7 @@ class ObservedSharingCalculatorTest {
         ObservedSupply second = fixture.supply("S2");
         ObservedSupply outsider = fixture.supply("S3");
         ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-        ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+        ObservedAgreement b = fixture.agreement("B", null);
         fixture.row(first, a, "0.03", day("2024-03-01"), REGRESSION_CHANGE);
         fixture.row(second, a, "0.02", day("2024-03-01"), REGRESSION_CHANGE);
         fixture.row(first, b, "0.04", REGRESSION_CHANGE, null);
@@ -2612,7 +2615,7 @@ class ObservedSharingCalculatorTest {
         ObservedSupply absent = fixture.supply("S2");
         ObservedSupply stays = fixture.supply("S3");
         ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-        ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+        ObservedAgreement b = fixture.agreement("B", null);
         ObservedCoefficient dropsInA = fixture.row(drops, a, "0.04", day("2024-03-01"), REGRESSION_CHANGE);
         ObservedCoefficient absentInA = fixture.row(absent, a, "0.03", day("2024-03-01"), REGRESSION_CHANGE);
         ObservedCoefficient staysInA = fixture.row(stays, a, "0.02", day("2024-03-01"), REGRESSION_CHANGE);
@@ -2849,7 +2852,7 @@ class ObservedSharingCalculatorTest {
         ObservedSupply absent = fixture.supply("S3");
         ObservedSupply stays = fixture.supply("S4");
         ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-        ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+        ObservedAgreement b = fixture.agreement("B", null);
         ObservedCoefficient onTimeInA = fixture.row(onTime, a, "0.04", day("2024-03-01"), REGRESSION_CHANGE);
         ObservedCoefficient lateInA = fixture.row(late, a, "0.03", day("2024-03-01"), REGRESSION_CHANGE);
         ObservedCoefficient absentInA = fixture.row(absent, a, "0.02", day("2024-03-01"), REGRESSION_CHANGE);

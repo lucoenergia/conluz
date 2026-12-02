@@ -122,7 +122,7 @@ public final class ObservedSharingCalculator {
         List<SharingAnomaly> collected = new ArrayList<>();
         for (ObservedSupply supply : supplies) {
             collected.addAll(collector.collect(supply, timelines.get(supply.id()), candidatesBySupply.get(supply.id()),
-                    agreementsById, applied.windows(), rows.get(supply.id())));
+                    agreementsById, applied.windows(), rows.get(supply.id()), input.analysedTo()));
         }
         List<SharingAnomaly> anomalies = new SwapFinder().withSwaps(collected,
                 candidatesByAgreement(candidatesBySupply), betas);

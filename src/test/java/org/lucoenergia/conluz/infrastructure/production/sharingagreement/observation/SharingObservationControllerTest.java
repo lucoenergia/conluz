@@ -120,8 +120,8 @@ class SharingObservationControllerTest extends BaseControllerTest {
         leaving = data.supply(community);
         silent = data.supply(community);
 
-        a = data.agreement(plant, "A", SharingAgreementStatus.SUPERSEDED, LocalDate.parse("2025-08-20"));
-        b = data.agreement(plant, "B", SharingAgreementStatus.PUBLISHED, LocalDate.parse("2025-10-25"));
+        a = data.agreement(plant, "A", SharingAgreementStatus.SUPERSEDED, LocalDate.parse("2025-08-10"));
+        b = data.agreement(plant, "B", SharingAgreementStatus.PUBLISHED, LocalDate.parse("2025-10-10"));
         draft = data.agreement(plant, "Draft", SharingAgreementStatus.DRAFT, null);
         agreementOfTheOtherPlant = data.agreement(otherPlantOfTheCommunity, "Other", SharingAgreementStatus.PUBLISHED,
                 null);
@@ -164,7 +164,7 @@ class SharingObservationControllerTest extends BaseControllerTest {
                 // The draft is not analysed; the plant supplies of the community are not consumers.
                 .andExpect(jsonPath("$.sharingAgreements[*].sharingAgreement.name").value(
                         org.hamcrest.Matchers.contains("A", "B")))
-                .andExpect(jsonPath("$.sharingAgreements[0].distributorFileSentOn").value("2025-08-20"))
+                .andExpect(jsonPath("$.sharingAgreements[0].distributorFileSentOn").value("2025-08-10"))
                 .andExpect(jsonPath("$.sharingAgreements[0].mostFrequentObservedDate.from").value(nullValue()))
                 .andExpect(jsonPath("$.sharingAgreements[0].mostFrequentObservedDate.to").value("2025-09-01"))
                 .andExpect(jsonPath("$.sharingAgreements[0].coefficientStatusCounts.appliedSameDate").value(2))

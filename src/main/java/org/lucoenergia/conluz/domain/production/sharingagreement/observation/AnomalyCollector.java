@@ -11,7 +11,7 @@ import java.util.UUID;
 /**
  * Turns a supply's timeline into anomalies (OBS-004, OBS-017): sustained runs of anomalous days merged per type, the
  * coefficients not applied to the supply inside their agreement's applied window, the reverted applications, and
- * the applications before the distributor file was sent.
+ * the applications before the agreement's legal activation date.
  */
 final class AnomalyCollector {
 
@@ -25,10 +25,11 @@ final class AnomalyCollector {
      * @param candidates the supply's candidates, one per agreement
      * @param windows    each agreement's applied window, absent when it has none
      * @param rows       the supply's resolved rows
+     * @param analysedTo the last day of the analysed range
      */
     List<SharingAnomaly> collect(ObservedSupply supply, SupplyTimeline timeline, List<Candidate> candidates,
                                  Map<UUID, ObservedAgreement> agreements, Map<UUID, LocalDate[]> windows,
-                                 SupplyRows rows) {
+                                 SupplyRows rows, LocalDate analysedTo) {
         List<SharingAnomaly> anomalies = new ArrayList<>();
         SharingAnomalyType[] types = timeline.anomalousTypes().clone();
         Candidate[] attributed = timeline.currentBefore().clone();
@@ -40,14 +41,12 @@ final class AnomalyCollector {
                         lastDayCurrent(timeline, observation), observation.previous()));
             }
             if (observation.first()) {
-                LocalDate sentOn = agreements.get(observation.candidate().sharingAgreementId()).distributorFileSentOn();
-                if (sentOn != null && observation.date().to().isBefore(sentOn)) {
-                    LocalDate lastDayCurrent = lastDayCurrent(timeline, observation);
-                    LocalDate dayBeforeSent = sentOn.minusDays(1);
-                    LocalDate end = lastDayCurrent == null || lastDayCurrent.isAfter(dayBeforeSent)
-                            ? dayBeforeSent : lastDayCurrent;
-                    // Attributed to the agreement sent late, not to the one applied before it.
-                    anomalies.add(anomaly(supply, timeline, SharingAnomalyType.APPLIED_BEFORE_SENT, observation.date(),
+                LocalDate legal = agreements.get(observation.candidate().sharingAgreementId()).legalActivationDate();
+                if (legal != null && observation.date().to().isBefore(legal)) {
+                    LocalDate end = earliest(lastDayCurrent(timeline, observation),
+                            withinData(legal.minusDays(1), analysedTo));
+                    // Attributed to the agreement applied early, not to the one applied before it.
+                    anomalies.add(anomaly(supply, timeline, SharingAnomalyType.APPLIED_EARLY, observation.date(),
                             end, observation.candidate()));
                 }
             }
@@ -128,6 +127,27 @@ final class AnomalyCollector {
             }
             i = last + 1;
         }
+    }
+
+    /**
+     * The earliest of the given days, ignoring the absent ones; null when all are absent.
+     */
+    private static LocalDate earliest(LocalDate... days) {
+        LocalDate earliest = null;
+        for (LocalDate day : days) {
+            if (day != null && (earliest == null || day.isBefore(earliest))) {
+                earliest = day;
+            }
+        }
+        return earliest;
+    }
+
+    /**
+     * An anomaly's last day when it falls within the analysed data; null otherwise, so the anomaly is open rather
+     * than ending on a day the data does not reach.
+     */
+    private static LocalDate withinData(LocalDate day, LocalDate analysedTo) {
+        return day.isAfter(analysedTo) ? null : day;
     }
 
     /**
