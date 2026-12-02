@@ -369,6 +369,63 @@ class SharingObservationControllerTest extends BaseControllerTest {
     }
 
     @Test
+    @DisplayName("OBS-021 OBS-004 OBS-022 both operations report each agreement's legal activation date and count its early and late applications")
+    void legalActivationDateAndEarlyAndLateCounts() throws Exception {
+        // A sent on 10 August: in force by law from 1 September. B sent on 10 October: from 1 November.
+        Supply early = data.supply(community);
+        Supply late = data.supply(community);
+        data.coefficient(early, plant, a, "0.02", LocalDate.parse("2025-08-25"), CHANGE);
+        data.coefficient(late, plant, a, "0.08", LocalDate.parse("2025-08-25"), CHANGE);
+        data.coefficient(early, plant, b, "0.03", CHANGE, null);
+        data.coefficient(late, plant, b, "0.06", CHANGE, null);
+        data.supplyReceives(early, FIRST_DAY, LocalDate.parse("2025-10-14"), 0.02f * HOURLY_PRODUCTION_KWH);
+        data.supplyReceives(early, LocalDate.parse("2025-10-15"), LAST_DAY, 0.03f * HOURLY_PRODUCTION_KWH);
+        data.supplyReceives(late, FIRST_DAY, LocalDate.parse("2025-11-30"), 0.08f * HOURLY_PRODUCTION_KWH);
+        data.supplyReceives(late, LocalDate.parse("2025-12-01"), LAST_DAY, 0.06f * HOURLY_PRODUCTION_KWH);
+        String inA = "$.sharingAgreements[?(@.sharingAgreement.id == '" + a.getId() + "')]";
+        String inB = "$.sharingAgreements[?(@.sharingAgreement.id == '" + b.getId() + "')]";
+        String admin = loginAsCommunityAdmin(community.getId());
+
+        perform(plantUrl(plant.getId()), admin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(inA + ".legalActivationDate").value(contains("2025-09-01")))
+                .andExpect(jsonPath(inA + ".anomalyCounts.appliedEarly").value(contains(0)))
+                .andExpect(jsonPath(inA + ".anomalyCounts.appliedLate").value(contains(0)))
+                .andExpect(jsonPath(inB + ".legalActivationDate").value(contains("2025-11-01")))
+                .andExpect(jsonPath(inB + ".anomalyCounts.appliedEarly").value(contains(1)))
+                .andExpect(jsonPath(inB + ".anomalyCounts.appliedLate").value(contains(1)))
+                .andExpect(jsonPath(inB + ".anomalies[?(@.supply.id == '" + late.getId() + "')].start.to")
+                        .value(contains("2025-11-01")))
+                .andExpect(jsonPath(inB + ".anomalies[?(@.supply.id == '" + late.getId() + "')].end")
+                        .value(contains("2025-11-30")));
+        perform(agreementUrl(plant.getId(), b.getId()), admin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary.legalActivationDate").value("2025-11-01"))
+                .andExpect(jsonPath("$.summary.anomalyCounts.appliedEarly").value(1))
+                .andExpect(jsonPath("$.summary.anomalyCounts.appliedLate").value(1))
+                .andExpect(jsonPath("$.summary.anomalies[?(@.supply.id == '" + early.getId() + "')].type")
+                        .value(contains("APPLIED_EARLY")))
+                .andExpect(jsonPath("$.summary.anomalies[?(@.supply.id == '" + late.getId() + "')].type")
+                        .value(contains("APPLIED_LATE")));
+        perform(agreementUrl(plant.getId(), a.getId()), admin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary.legalActivationDate").value("2025-09-01"));
+    }
+
+    @Test
+    @DisplayName("OBS-021 an agreement without a sent date reports a null legal activation date")
+    void legalActivationDateIsNullWithoutSentDate() throws Exception {
+        SharingAgreement unsent = data.agreement(plant, "Unsent", SharingAgreementStatus.PUBLISHED, null);
+        data.coefficient(staying, plant, unsent, "0.5", null, null);
+        String admin = loginAsCommunityAdmin(community.getId());
+
+        perform(agreementUrl(plant.getId(), unsent.getId()), admin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary.legalActivationDate").value(nullValue()))
+                .andExpect(jsonPath("$.summary.distributorFileSentOn").value(nullValue()));
+    }
+
+    @Test
     @DisplayName("OBS-017 OBS-018 the plant's observed sharing reports the same not applied anomalies and counts them in the agreement")
     void plantReportsCoefficientsSwappedInAnAgreement() throws Exception {
         Supply[] swapped = suppliesSwappedInB();
