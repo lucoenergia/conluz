@@ -15,6 +15,7 @@ import org.lucoenergia.conluz.domain.production.huawei.aggregate.HuaweiProductio
 import org.lucoenergia.conluz.domain.production.sharingagreement.MaterializeSharingAgreementCoefficientsService;
 import org.lucoenergia.conluz.infrastructure.admin.user.auth.throttle.AuthenticationThrottleCounters;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisAuthorizer;
+import org.lucoenergia.conluz.infrastructure.shared.db.influxdb.InfluxDbConnectionManager;
 import org.lucoenergia.conluz.infrastructure.shared.db.influxdb.MockInfluxDbConfiguration;
 import org.lucoenergia.conluz.infrastructure.shared.security.FastPasswordEncoderTestConfiguration;
 import org.lucoenergia.conluz.infrastructure.shared.time.MutableClock;
@@ -110,6 +111,8 @@ public abstract class BaseIntegrationTest {
     protected PasswordEncoder passwordEncoder;
     @MockitoSpyBean
     protected UserDetailsService userDetailsService;
+    @MockitoSpyBean
+    protected InfluxDbConnectionManager influxDbConnectionManagerSpy;
 
     @Autowired
     private MutableClock startClock;
