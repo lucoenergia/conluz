@@ -1,10 +1,8 @@
 package org.lucoenergia.conluz.domain.consumption.datadis.metrics;
 
-import org.lucoenergia.conluz.domain.consumption.EnergyMetricsPeriod;
 import org.lucoenergia.conluz.domain.consumption.PublicationThreshold;
 
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,14 +40,6 @@ public record MonthlyPublishedAggregate(YearMonth month, double consumptionKWh, 
                     day.obtainMethod() != null ? day.obtainMethod() : sofar.obtainMethod));
         }
         return months;
-    }
-
-    /**
-     * Whether the supply has data in this month: its records carrying self-consumption reach the
-     * {@link PublicationThreshold publication threshold} of the month's hours inside {@code period}.
-     */
-    public boolean isPublishedWithin(EnergyMetricsPeriod period, ZoneId zone) {
-        return isPublishedOver(period.hoursOverlapping(EnergyMetricsPeriod.ofMonth(month, zone)));
     }
 
     /**

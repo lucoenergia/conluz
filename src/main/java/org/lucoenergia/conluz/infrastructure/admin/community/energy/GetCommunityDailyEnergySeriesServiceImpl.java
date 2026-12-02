@@ -6,6 +6,7 @@ import org.lucoenergia.conluz.domain.admin.community.energy.CommunityEnergySerie
 import org.lucoenergia.conluz.domain.admin.community.energy.GetCommunityDailyEnergySeriesService;
 import org.lucoenergia.conluz.domain.admin.community.energy.SupplyEnergyContribution;
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivity;
 import org.lucoenergia.conluz.domain.consumption.EnergyMetricsPeriod;
 import org.lucoenergia.conluz.domain.consumption.EnergyMetricsPeriodValidator;
 import org.lucoenergia.conluz.domain.consumption.PublicationThreshold;
@@ -29,14 +30,16 @@ import java.util.UUID;
  * metrics, totals every supply's records per local day, and folds them day by day.
  *
  * <p>A supply has data on a day when its records carrying self-consumption reach the
- * {@link PublicationThreshold publication threshold} of the day's hours inside the period: the
- * criterion a month is published by, applied to the day. A day the period starts or ends inside counts
- * only its hours inside the period.
+ * {@link PublicationThreshold publication threshold} of its active hours of the day inside the period:
+ * the criterion a month is published by, applied to the day. A day the period starts or ends inside counts
+ * only its hours inside the period. Each supply counts only while it is in its community (CEM-002,
+ * ENM-010): a day it is out of is a gap for it, whatever its records, and it is not counted in that day's
+ * supplies.
  *
  * <h2>Query cost</h2>
  *
- * <p>One relational query (the supplies), then one InfluxDB query per supply, grouped by day inside
- * the store.
+ * <p>The cost of resolving the scope (see {@link CommunityEnergyScopeResolverImpl}), then one InfluxDB
+ * query per supply, grouped by day inside the store.
  */
 @Service
 @Transactional(readOnly = true)
@@ -62,25 +65,30 @@ public class GetCommunityDailyEnergySeriesServiceImpl implements GetCommunityDai
         // Explicit dates always resolve a period, its end clipped to the current hour. A scope without
         // one is a broken invariant, not an empty series.
         return scope.getPeriod()
-                .map(period -> getDailySeries(scope.getSupplies(), scope.getZone(), period))
+                .map(period -> getDailySeries(scope, period))
                 .orElseThrow(() -> new IllegalStateException(
                         "The community daily energy series resolved a scope from explicit bounds without a "
                         + "period; explicit bounds always resolve one"));
     }
 
-    private List<CommunityEnergySeriesBucket> getDailySeries(List<Supply> supplies, ZoneId zone,
-                                                             EnergyMetricsPeriod period) {
+    private List<CommunityEnergySeriesBucket> getDailySeries(CommunityEnergyScope scope, EnergyMetricsPeriod period) {
+        ZoneId zone = scope.getZone();
         Instant from = period.getStartDate().toInstant();
         Instant toExclusive = period.getEndDate().toInstant();
 
         Map<LocalDate, List<SupplyEnergyContribution>> contributionsByDay = new HashMap<>();
-        for (Supply supply : supplies) {
+        for (Supply supply : scope.getSupplies()) {
+            SupplyActivity activity = scope.getActivity(supply);
             for (DailyPublishedAggregate day : getDatadisConsumptionAggregateRepository.aggregateByLocalDay(
                     supply, from, toExclusive, zone)) {
-                long possibleHours = period.hoursOverlapping(EnergyMetricsPeriod.ofDay(day.day(), zone));
+                EnergyMetricsPeriod bucket = EnergyMetricsPeriod.ofDay(day.day(), zone);
+                // A supply's possible hours are its active hours (ENM-010): a day it is out of is a gap, whatever
+                // its records. The activity is already cut to the period.
+                SupplyActivity inDay = activity.within(bucket.getStartDate().toInstant(),
+                        bucket.getEndDate().toInstant());
                 // A day too short to hold a whole hour holds no record, and no supply has data in it.
-                if (day.publishedHours() > 0
-                        && PublicationThreshold.isReached(day.publishedHours(), possibleHours)) {
+                if (inDay.isActiveInPeriod() && day.publishedHours() > 0
+                        && PublicationThreshold.isReached(day.publishedHours(), inDay.activeHours())) {
                     contributionsByDay
                             .computeIfAbsent(day.day(), d -> new ArrayList<>())
                             .add(new SupplyEnergyContribution(day.selfConsumptionKWh(), day.surplusKWh()));
@@ -89,8 +97,12 @@ public class GetCommunityDailyEnergySeriesServiceImpl implements GetCommunityDai
         }
 
         return period.daysOverlapping(zone).stream()
-                .map(day -> CommunityEnergySeriesBucket.of(day.atStartOfDay(zone).toOffsetDateTime(),
-                        supplies.size(), contributionsByDay.getOrDefault(day, List.of())))
+                .map(day -> {
+                    EnergyMetricsPeriod bucket = EnergyMetricsPeriod.ofDay(day, zone);
+                    return CommunityEnergySeriesBucket.of(day.atStartOfDay(zone).toOffsetDateTime(),
+                            scope.countActiveIn(bucket.getStartDate().toInstant(), bucket.getEndDate().toInstant()),
+                            contributionsByDay.getOrDefault(day, List.of()));
+                })
                 .toList();
     }
 }

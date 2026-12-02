@@ -5,8 +5,8 @@
 | **Prefix** | `DHI` |
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → written by `syncDatadisConsumptions`, by the scheduled job `DatadisSyncDailyJob`, and by `importSupplyHourlyCurve` for hours Datadis does not serve (`hourly-curve-upload.md`); read by `getSupplyHourlyConsumption`, `getDatadisHourlyProduction` and `getDatadisConsumptionHourlyCsvReport`, among others |
-| **Related ADRs** | — |
-| **Last reviewed against code** | #643 |
+| **Related ADRs** | ADR-0007 |
+| **Last reviewed against code** | #654 |
 
 ## Purpose
 
@@ -89,12 +89,12 @@ And the first 03:00 record is stored at 00:00Z and the second at 01:00Z
   sync of a single supply follows the same rule, one login per call. When Datadis rejects a consumption request
   with 401, the sync MUST log in once more for that community, retry that request once with the new token, and use
   the new token for the rest of the run. A second 401 for the same request MUST fail that month of that supply,
-  logged at ERROR with the supply id, and the run MUST continue.
+  logged at ERROR with the supply id, or at DEBUG for a supply disabled today (DHI-009), and the run MUST continue.
 - **Rationale:** The sync logged in once per supply and month: hundreds of logins per community every night, each
   one a request Datadis counts. A token can still expire during a long run, and one renewal recovers it without
   returning to a login per request; a token rejected again right after a new login is not an expiry, so it is
-  not retried further.
-- **Source:** #562
+  not retried further. #654: the failure of a supply disabled today is expected, so it is logged at DEBUG.
+- **Source:** #562; #654 lowered the level for a disabled supply
 
 ### DHI-006 — A community without an enabled Datadis configuration is refused
 
@@ -168,6 +168,36 @@ Then only that supply is synced, from 2026-08-01 through 2026-11-26
 
 When a community admin asks for a sync with monthsBack -1, 25, null or missing, or with the field year
 Then the request is answered 400 and Datadis is not called
+```
+
+### DHI-009 — A failed or empty read of a supply disabled today is logged at DEBUG
+
+- **Status:** Active
+- **Rule:** Every per-supply failure or empty-read line of the consumption sync MUST be logged at DEBUG for a supply
+  disabled today, with its supply id and community id, never the CUPS. For an enabled supply it keeps its level.
+  The per-supply lines are the failed read of a month (a rejected token or a supply configuration error), the read
+  that comes back empty, a non-2xx answer from Datadis and a request that cannot reach it. Community-wide lines
+  (the login, a missing or disabled configuration, the failure of a community's run) and the DHI-002 and DHI-004
+  lines keep their level whatever the supply's status. Text Datadis wrote is logged with the supply's CUPS redacted,
+  and an exception that can carry the request's URL is logged by its type.
+- **Rationale:** A disabled supply keeps being synced (ADR-0007 §5), and after an exit its authorisation is usually
+  revoked: each of its reads then fails or comes back empty, every night. At ERROR or WARN those lines would hide the
+  real failures of the enabled supplies. A day placed by label or a supply without distributor code reports a data or
+  configuration problem, worth seeing even for a disabled supply, and a revoked authorisation never causes one: the
+  supplies sync only updates the supplies Datadis returns.
+- **Source:** #654, ADR-0007
+
+**Scenarios**
+
+```gherkin
+Given a supply disabled today whose Datadis authorisation was revoked
+When the consumption sync reads one of its months and the read fails or comes back empty
+Then the line is logged at DEBUG with the supply id and the community id
+And nothing is logged at WARN or ERROR for it
+
+Given an enabled supply
+When the consumption sync reads one of its months and the read fails or comes back empty
+Then the failure is logged at ERROR and the empty read at WARN, as before
 ```
 
 ## Accepted exceptions

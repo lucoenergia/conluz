@@ -40,9 +40,9 @@ public class CommunityHourlyEnergyBucketResponse {
             "is not a measured zero.",
             example = "3.25", types = {"number", "null"})
     private final Double surplusKWh;
-    @Schema(description = "Number of enabled supplies of the community, whatever the membership status of their " +
-            "owners. The model records no date a supply joined, so the same count applies to every " +
-            "hour.",
+    @Schema(description = "Number of supplies that were in the community that hour, whatever their status " +
+            "today and the membership status of their owners. A supply counts only while it is in its " +
+            "community, so the count can differ from one hour to the next.",
             example = "12")
     private final int supplyCount;
     @Schema(description = "Number of those supplies with data that hour: whose record of that hour carries " +

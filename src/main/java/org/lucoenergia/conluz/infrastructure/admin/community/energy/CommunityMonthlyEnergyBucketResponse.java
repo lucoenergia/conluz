@@ -34,15 +34,15 @@ public class CommunityMonthlyEnergyBucketResponse {
             "is not a measured zero.",
             example = "3.25", types = {"number", "null"})
     private final Double surplusKWh;
-    @Schema(description = "Number of enabled supplies of the community, whatever the membership status of their " +
-            "owners. The model records no date a supply joined, so the same count applies to every " +
-            "month.",
+    @Schema(description = "Number of supplies that were in the community during at least one day of that " +
+            "month, whatever their status today and the membership status of their owners. A supply counts " +
+            "only while it is in its community, so the count can differ from one month to the next.",
             example = "12")
     private final int supplyCount;
     @Schema(description = "Number of those supplies with data that month: whose hourly records carrying " +
             "self-consumed energy, zero included, cover at least 90% of the month's hours inside the " +
-            "period. The same threshold as the energy metrics' suppliesWithData, so for a whole month the " +
-            "two agree. Below supplyCount, the month is incomplete.",
+            "period that it was in the community. The same threshold as the energy metrics' suppliesWithData, " +
+            "so for a whole month the two agree. Below supplyCount, the month is incomplete.",
             example = "11")
     private final int suppliesWithData;
 

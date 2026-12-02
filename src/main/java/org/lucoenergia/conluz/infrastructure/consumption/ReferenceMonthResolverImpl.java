@@ -61,7 +61,8 @@ public class ReferenceMonthResolverImpl implements ReferenceMonthResolver {
         EnergyMetricsPeriod window = MonthlyPublication.searchWindow(currentMonth(zone), zone);
         Map<SupplyId, SupplyActivity> activities = new HashMap<>();
         for (Supply supply : supplies) {
-            // The callers that do not cut by activity yet: this overload is their contract (SupplyActivityDefaultsArchTest).
+            // The plant surplus claim, which counts every supply by design: this overload is its contract
+            // (SupplyActivityDefaultsArchTest).
             activities.put(SupplyId.of(supply.getId()), SupplyActivity.always(window.getStartDate().toInstant(),
                     window.getEndDate().toInstant()));
         }

@@ -2,6 +2,9 @@ package org.lucoenergia.conluz.infrastructure.datadis.get;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.*;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -13,12 +16,14 @@ import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.consumption.datadis.DatadisConsumption;
 import org.lucoenergia.conluz.domain.datadis.DatadisConfig;
 import org.lucoenergia.conluz.domain.datadis.DatadisTokenRejectedException;
+import org.lucoenergia.conluz.infrastructure.admin.user.auth.throttle.LogCapture;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisAuthorizer;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisDateTimeConverter;
 import org.lucoenergia.conluz.infrastructure.datadis.DatadisParams;
 import org.lucoenergia.conluz.infrastructure.shared.web.rest.ConluzRestClientBuilder;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -246,5 +251,133 @@ class GetDatadisConsumptionRepositoryRestTest {
 
         // Assert
         Assertions.assertTrue(result.isEmpty());
+    }
+
+    @Test
+    @DisplayName("DHI-009 a failed read of a supply disabled today is logged at DEBUG, with its id and community, and "
+            + "the CUPS Datadis echoes redacted")
+    void aFailedReadOfADisabledSupplyIsLoggedAtDebug() throws IOException {
+        Supply supply = supplyOwnedBy(ACCOUNT_NIF, false);
+        answerWith(500, "No tiene permisos para el CUPS " + supply.getCode().toLowerCase());
+
+        List<ILoggingEvent> events = logsOf(() -> repository.getHourlyConsumptionsByMonth(CONFIG, BEARER_TOKEN,
+                supply, Month.APRIL, 2023));
+
+        ILoggingEvent failure = failureOf(events, "Unable to get consumptions for supply");
+        Assertions.assertEquals(Level.DEBUG, failure.getLevel());
+        Assertions.assertTrue(failure.getFormattedMessage().contains(supply.getId().toString()));
+        Assertions.assertTrue(failure.getFormattedMessage().contains(COMMUNITY_ID.toString()));
+        Assertions.assertTrue(failure.getFormattedMessage().contains("<cups>"), failure::getFormattedMessage);
+        assertNoWarningAndNoCups(events, supply);
+    }
+
+    @Test
+    @DisplayName("DHI-009 a failed read of a supply enabled today keeps its ERROR, with the CUPS Datadis echoes "
+            + "redacted")
+    void aFailedReadOfAnEnabledSupplyIsLoggedAtError() throws IOException {
+        Supply supply = supplyOwnedBy(ACCOUNT_NIF, true);
+        answerWith(500, "No tiene permisos para el CUPS " + supply.getCode());
+
+        List<ILoggingEvent> events = logsOf(() -> repository.getHourlyConsumptionsByMonth(CONFIG, BEARER_TOKEN,
+                supply, Month.APRIL, 2023));
+
+        ILoggingEvent failure = failureOf(events, "Unable to get consumptions for supply");
+        Assertions.assertEquals(Level.ERROR, failure.getLevel());
+        Assertions.assertTrue(failure.getFormattedMessage().contains(COMMUNITY_ID.toString()));
+        assertNoCups(events, supply);
+    }
+
+    @Test
+    @DisplayName("DHI-009 a read that cannot reach Datadis is logged by the exception's type, never its message, at "
+            + "DEBUG for a supply disabled today and at ERROR for an enabled one")
+    void aReadThatCannotReachDatadisIsLoggedByTheExceptionsType() throws IOException {
+        for (boolean enabled : List.of(false, true)) {
+            Supply supply = supplyOwnedBy(ACCOUNT_NIF, enabled);
+            OkHttpClient client = Mockito.mock(OkHttpClient.class);
+            Call call = Mockito.mock(Call.class);
+            Mockito.when(conluzRestClientBuilder.build(false, Duration.ofSeconds(60))).thenReturn(client);
+            Mockito.when(client.newCall(Mockito.any(Request.class))).thenReturn(call);
+            // OkHttp's messages can name the request's URL, which holds the CUPS.
+            Mockito.when(call.execute()).thenThrow(new IOException("unexpected end of stream on "
+                    + DatadisConfig.DEFAULT_BASE_URL + "?cups=" + supply.getCode()));
+
+            List<ILoggingEvent> events = logsOf(() -> repository.getHourlyConsumptionsByMonth(CONFIG, BEARER_TOKEN,
+                    supply, Month.APRIL, 2023));
+
+            ILoggingEvent failure = failureOf(events, "Unable to get consumptions from datadis");
+            Assertions.assertEquals(enabled ? Level.ERROR : Level.DEBUG, failure.getLevel());
+            Assertions.assertTrue(failure.getFormattedMessage().endsWith(": IOException"),
+                    failure::getFormattedMessage);
+            Assertions.assertNull(failure.getThrowableProxy());
+            assertNoCups(events, supply);
+        }
+    }
+
+    private Supply supplyOwnedBy(String personalId, boolean enabled) {
+        return new Supply.Builder()
+                .withId(UUID.randomUUID())
+                .withCode("ES0000000000000000AA0F")
+                .withEnabled(enabled)
+                .withCommunity(new Community.Builder().withId(COMMUNITY_ID).build())
+                .withUser(new User.Builder().personalId(personalId).build())
+                .withDistributor(new SupplyDistributor.Builder()
+                        .withCode("distributorCode")
+                        .withPointType(5)
+                        .build())
+                .build();
+    }
+
+    /**
+     * Datadis answers every request with {@code code} and {@code body}.
+     */
+    private void answerWith(int code, String body) throws IOException {
+        OkHttpClient client = Mockito.mock(OkHttpClient.class);
+        Call call = Mockito.mock(Call.class);
+        Response response = Mockito.mock(Response.class);
+        ResponseBody responseBody = Mockito.mock(ResponseBody.class);
+        Mockito.when(conluzRestClientBuilder.build(false, Duration.ofSeconds(60))).thenReturn(client);
+        Mockito.when(client.newCall(Mockito.any(Request.class))).thenReturn(call);
+        Mockito.when(call.execute()).thenReturn(response);
+        Mockito.when(response.isSuccessful()).thenReturn(false);
+        Mockito.when(response.code()).thenReturn(code);
+        Mockito.when(response.body()).thenReturn(responseBody);
+        Mockito.when(responseBody.string()).thenReturn(body);
+    }
+
+    /**
+     * Everything the repository logs while {@code read} runs, DEBUG included.
+     */
+    private static List<ILoggingEvent> logsOf(Runnable read) {
+        Logger logger = (Logger) LoggerFactory.getLogger(GetConsumptionFromDatadisRepositoryRest.class);
+        Level previousLevel = logger.getLevel();
+        logger.setLevel(Level.DEBUG);
+        try (LogCapture logs = LogCapture.of(GetConsumptionFromDatadisRepositoryRest.class)) {
+            read.run();
+            return logs.all();
+        } finally {
+            logger.setLevel(previousLevel);
+        }
+    }
+
+    private static ILoggingEvent failureOf(List<ILoggingEvent> events, String prefix) {
+        List<ILoggingEvent> failures = events.stream()
+                .filter(event -> event.getMessage().startsWith(prefix))
+                .toList();
+        Assertions.assertEquals(1, failures.size(), () -> "failures: " + events);
+        return failures.get(0);
+    }
+
+    private static void assertNoWarningAndNoCups(List<ILoggingEvent> events, Supply supply) {
+        Assertions.assertTrue(events.stream().noneMatch(event -> event.getLevel().isGreaterOrEqual(Level.WARN)),
+                () -> "a warning or an error was logged: " + events);
+        assertNoCups(events, supply);
+    }
+
+    private static void assertNoCups(List<ILoggingEvent> events, Supply supply) {
+        for (ILoggingEvent event : events) {
+            String logged = event.getFormattedMessage().toLowerCase();
+            Assertions.assertFalse(logged.contains(supply.getCode().toLowerCase()), () -> "the CUPS was logged: "
+                    + event.getFormattedMessage());
+        }
     }
 }

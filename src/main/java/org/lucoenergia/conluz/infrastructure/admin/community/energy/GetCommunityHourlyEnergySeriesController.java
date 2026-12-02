@@ -43,11 +43,11 @@ public class GetCommunityHourlyEnergySeriesController {
     @Operation(
             summary = "Retrieves the energy of a community, added up per hour.",
             description = """
-                    For each hour of the requested period, the self-consumption and surplus of every
-                    **enabled** supply of the community with data in it, whatever the membership status
-                    of its owner, added up. Only community totals are reported: no figure, identifier or
-                    code of a single supply or member. Each energy figure sums the unrounded figures and
-                    is rounded once, to 3 decimals, on the result.
+                    For each hour of the requested period, the self-consumption and surplus of every supply
+                    that was in the community during the hour and has data in it, whatever its status today
+                    and the membership status of its owner, added up. Only community totals are reported: no
+                    figure, identifier or code of a single supply or member. Each energy figure sums the
+                    unrounded figures and is rounded once, to 3 decimals, on the result.
 
                     """ + EnergyPeriodApiDocs.RANGE_BOUNDS + """
 
@@ -66,9 +66,13 @@ public class GetCommunityHourlyEnergySeriesController {
                     consecutive hours share on the day the clocks go back.
 
                     **Completeness:**
-                    `supplyCount` is the number of enabled supplies of the community, the same in every
-                    bucket, and `suppliesWithData` how many of them have data in the hour. A hour with
-                    `suppliesWithData` below `supplyCount` is incomplete.
+                    `supplyCount` is the number of supplies that were in the community that hour, so it can
+                    differ from one bucket to the next, and `suppliesWithData` how many of them have data in
+                    the hour. A hour with `suppliesWithData` below `supplyCount` is incomplete. A supply
+                    counts only while it is in its community: in an hour after it left and before it
+                    rejoined it is neither counted nor with data, and its records stored then are ignored; a
+                    supply that is not in its community during any hour of the period is not counted in any
+                    bucket.
 
                     **Gaps and measured zeros:**
                     A supply has data in an hour when its record of that hour carries

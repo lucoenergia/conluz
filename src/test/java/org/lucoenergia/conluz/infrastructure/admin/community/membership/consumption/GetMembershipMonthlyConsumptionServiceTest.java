@@ -33,6 +33,7 @@ import org.lucoenergia.conluz.domain.shared.time.ZoneResolver;
 import org.lucoenergia.conluz.infrastructure.admin.community.membership.energymetrics.MembershipEnergyMetricsScopeResolverImpl;
 import org.lucoenergia.conluz.infrastructure.shared.time.DateConverter;
 import org.lucoenergia.conluz.infrastructure.shared.time.TimeConfiguration;
+import org.lucoenergia.conluz.infrastructure.consumption.ActiveSupplyScopeResolverImpl;
 import org.mockito.ArgumentMatcher;
 
 import java.math.BigDecimal;
@@ -94,9 +95,9 @@ class GetMembershipMonthlyConsumptionServiceTest {
 
     private final GetMembershipMonthlyConsumptionService service = new GetMembershipMonthlyConsumptionServiceImpl(
             new MembershipEnergyMetricsScopeResolverImpl(getMembershipsRepository, getSupplyRepository,
-                    aggregateRepository, referenceMonthResolver, new AlwaysActiveSupplyActivityResolver(), zoneResolver,
-                    new DateConverter(timeConfiguration),
-                    CLOCK),
+                    new ActiveSupplyScopeResolverImpl(aggregateRepository, referenceMonthResolver,
+                            new AlwaysActiveSupplyActivityResolver(), new DateConverter(timeConfiguration)),
+                    zoneResolver, CLOCK),
             publishedMonthlyConsumptionReader,
             zoneResolver);
 

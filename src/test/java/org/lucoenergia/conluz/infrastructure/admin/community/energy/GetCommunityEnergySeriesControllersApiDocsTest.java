@@ -75,7 +75,7 @@ class GetCommunityEnergySeriesControllersApiDocsTest extends BaseControllerTest 
 
     @ParameterizedTest
     @CsvSource({"hourly", "daily", "monthly"})
-    @DisplayName("CEM-006 CEM-007 describes the gaps, the completeness counts and who may read")
+    @DisplayName("CEM-002 CEM-006 CEM-007 describes the gaps, the completeness counts and who may read")
     void describesTheGapsTheCountsAndWhoMayRead(String series) throws Exception {
         String description = operation(series).path("description").asText()
                 .replace("**", "")
@@ -83,7 +83,9 @@ class GetCommunityEnergySeriesControllersApiDocsTest extends BaseControllerTest 
 
         for (String statement : List.of(
                 "has `null` energy figures and a `suppliesWithData` of 0, never zeros",
-                "`supplyCount` is the number of enabled supplies of the community",
+                "`supplyCount` is the number of supplies that were in the community",
+                "so it can differ from one bucket to the next",
+                "A supply counts only while it is in its community",
                 "Readable by any active member of the community",
                 "A platform admin who is not a member is answered 403",
                 "no figure, identifier or code of a single supply or member")) {
