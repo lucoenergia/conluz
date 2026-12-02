@@ -128,7 +128,7 @@ class GetPlantSurplusClaimControllerTest extends BaseControllerTest {
         claim(plantId, loginAsCommunityAdmin(plant.communityId()), "2026-09").andExpect(status().isOk());
         claim(plantId, loginUser(member), "2026-09").andExpect(status().isForbidden());
         claim(plantId, loginAsPartner(), "2026-09").andExpect(status().isNotFound());
-        claim(plantId, loginAsDefaultPlatformAdmin(), "2026-09").andExpect(status().isNotFound());
+        claim(plantId, loginAsNewPlatformAdmin(), "2026-09").andExpect(status().isNotFound());
         claim(UUID.randomUUID(), loginAsCommunityAdmin(plant.communityId()), "2026-09")
                 .andExpect(status().isNotFound());
         mockMvc.perform(get(PATH, plantId).queryParam("month", "2026-09")).andExpect(status().isUnauthorized());

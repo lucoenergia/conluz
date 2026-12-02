@@ -338,8 +338,8 @@ class PlatformAdminInvitationAcceptanceTest extends BasePlatformAdminInvitationT
     @DisplayName("ACC-013 ACC-014 with one enabled platform admin and one pending invitation, the last-platform-admin "
             + "rule still refuses revoking the enabled one, and the pending row is never counted")
     void aPendingInvitation_isNeverCountedAsAPlatformAdmin() throws Exception {
-        // The default admin is the one enabled platform admin
-        String bearer = loginAsDefaultPlatformAdmin();
+        // A platform admin of the test's own is the one enabled platform admin
+        String bearer = loginAsNewPlatformAdmin();
         long before = getPlatformAdminsRepository.countPlatformAdmins();
         UUID defaultAdmin = UUID.fromString(currentUserId(bearer));
 

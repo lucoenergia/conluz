@@ -1,5 +1,10 @@
 package org.lucoenergia.conluz.infrastructure.shared;
 
+import java.util.List;
+import java.util.ArrayList;
+import org.lucoenergia.conluz.domain.shared.UserId;
+import org.lucoenergia.conluz.domain.admin.user.platformadmin.ManagePlatformAdminRepository;
+import org.junit.jupiter.api.AfterEach;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.lucoenergia.conluz.domain.admin.community.CommunityRole;
 import org.lucoenergia.conluz.domain.admin.community.membership.CreateMembershipRepository;
@@ -43,6 +48,10 @@ public class BaseControllerTest extends BaseIntegrationTest {
     private UserRepository userRepository;
     @Autowired
     private AuthenticationThrottleService authenticationThrottleService;
+    @Autowired
+    private ManagePlatformAdminRepository managePlatformAdminRepository;
+
+    private final List<UserId> newPlatformAdmins = new ArrayList<>();
 
     /**
      * Moves the application clock forwards to {@code instant}. Unlike {@link #travelTo}, it never moves it back, so
@@ -94,6 +103,10 @@ public class BaseControllerTest extends BaseIntegrationTest {
                 .andReturn();
     }
 
+    /**
+     * Initialises the default platform admin and logs in as them. Only for a {@code @Transactional} test, which rolls
+     * the admin back: a test that commits uses {@link #loginAsNewPlatformAdmin} instead.
+     */
     protected String loginAsDefaultPlatformAdmin() throws Exception {
 
         // Initialize default platform admin user
@@ -114,6 +127,27 @@ public class BaseControllerTest extends BaseIntegrationTest {
         String token = objectMapper.readTree(loginResponse).get("token").asText();
 
         return "Bearer " + token;
+    }
+
+    /**
+     * Creates an enabled platform admin of the test's own, without memberships, and returns their bearer token. The
+     * role is revoked after the test. Unlike {@link #loginAsDefaultPlatformAdmin}, it can be used by a test that is
+     * not {@code @Transactional}: the default admin has a fixed personal ID, so a committed one makes every later
+     * test that creates it fail ({@link CommittedDataGuard}).
+     */
+    protected String loginAsNewPlatformAdmin() throws Exception {
+        User platformAdmin = UserMother.randomUser();
+        platformAdmin.enable();
+        createUserRepository.create(platformAdmin);
+        managePlatformAdminRepository.grant(UserId.of(platformAdmin.getId()));
+        newPlatformAdmins.add(UserId.of(platformAdmin.getId()));
+        return loginUser(platformAdmin);
+    }
+
+    @AfterEach
+    void revokeTheNewPlatformAdmins() {
+        newPlatformAdmins.forEach(managePlatformAdminRepository::revoke);
+        newPlatformAdmins.clear();
     }
 
     protected String loginAsPartner() throws Exception {
