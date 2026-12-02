@@ -1,5 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.production.get;
 
+import org.lucoenergia.conluz.infrastructure.production.huawei.HuaweiProductionInfluxFixture;
 import org.influxdb.InfluxDB;
 import org.influxdb.dto.BatchPoints;
 import org.influxdb.dto.Point;
@@ -105,9 +106,13 @@ class GetProductionServiceImplIntegrationTest extends BaseIntegrationTest {
                 SupplyId.of(plantSupply.getId()));
     }
 
+    @Autowired
+    private HuaweiProductionInfluxFixture huaweiProduction;
+
     @AfterEach
     void afterEach() {
         energyProductionInfluxLoader.clearData();
+        huaweiProduction.clear(OTHER_STATION_CODE);
     }
 
     private Supply createTestedSupply() {

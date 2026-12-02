@@ -1,5 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.price;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.infrastructure.shared.BaseControllerTest;
@@ -24,7 +25,7 @@ class GetPriceByHourControllerTest extends BaseControllerTest {
         energyPricesInfluxLoader.loadData();
     }
 
-    @BeforeEach
+    @AfterEach
     void afterEach() {
         energyPricesInfluxLoader.clearData();
     }

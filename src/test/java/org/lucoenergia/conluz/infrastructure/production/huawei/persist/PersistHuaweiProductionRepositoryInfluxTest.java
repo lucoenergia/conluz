@@ -1,5 +1,7 @@
 package org.lucoenergia.conluz.infrastructure.production.huawei.persist;
 
+import org.junit.jupiter.api.AfterEach;
+import org.lucoenergia.conluz.infrastructure.production.huawei.HuaweiProductionInfluxFixture;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.production.huawei.RealTimeProduction;
@@ -19,6 +21,13 @@ class PersistHuaweiProductionRepositoryInfluxTest extends BaseIntegrationTest {
     private PersistHuaweiProductionRepositoryInflux persistHuaweiProductionRepositoryInflux;
     @Autowired
     private GetHuaweiProductionRepository getHuaweiProductionRepository;
+    @Autowired
+    private HuaweiProductionInfluxFixture huaweiProduction;
+
+    @AfterEach
+    void clearTheStation() {
+        huaweiProduction.clear("SC");
+    }
 
     @Test
     void testPersistRealTimeProduction() {
