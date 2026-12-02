@@ -1584,6 +1584,27 @@
         ],
         "type" : "object"
       },
+      "DataGapResponse" : {
+        "properties" : {
+          "incompleteDays" : {
+            "description" : "Local days of the analysed range whose records do not cover every expected hour (23, 24 or 25), days without any record included, counted from the later of the range's first day and the supply's first record",
+            "example" : 3,
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "missingHours" : {
+            "description" : "Expected hours of those days that no record covers",
+            "example" : 51,
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "incompleteDays",
+          "missingHours"
+        ],
+        "type" : "object"
+      },
       "DatadisConsumption" : {
         "properties" : {
           "consumptionKWh" : {
@@ -6233,6 +6254,13 @@
             "description" : "False when nothing could be observed, because the plant supply has no data",
             "type" : "boolean"
           },
+          "dataGaps" : {
+            "description" : "Analysed supplies whose published records miss at least one hour of the analysed range, the most missing hours first, then by CUPS. A supply without any published record misses every day. Reported only: it changes no status, date, anomaly, observed β, recommendation or 1 − Σβ. Empty when not computable.",
+            "items" : {
+              "$ref" : "#/components/schemas/SupplyDataGapResponse"
+            },
+            "type" : "array"
+          },
           "notComputableReason" : {
             "description" : "Why nothing could be observed. Null when computable.",
             "enum" : [
@@ -6250,6 +6278,14 @@
               "$ref" : "#/components/schemas/SupplyReferenceResponse"
             },
             "type" : "array"
+          },
+          "plantDataGaps" : {
+            "$ref" : "#/components/schemas/DataGapResponse",
+            "description" : "The hours of the analysed range the plant supply's records miss, each day read from its source of the plant's production. Null when not computable.",
+            "type" : [
+              "object",
+              "null"
+            ]
           },
           "suppliesWithValidDays" : {
             "description" : "Analysed supplies with at least one valid day",
@@ -6270,8 +6306,10 @@
           "analysedFrom",
           "analysedTo",
           "computable",
+          "dataGaps",
           "notComputableReason",
           "notComputableSupplies",
+          "plantDataGaps",
           "suppliesWithValidDays",
           "suppliesWithoutValidDays"
         ],
@@ -6436,6 +6474,32 @@
         },
         "required" : [
           "validDateFrom"
+        ],
+        "type" : "object"
+      },
+      "SupplyDataGapResponse" : {
+        "properties" : {
+          "incompleteDays" : {
+            "description" : "Local days of the analysed range whose published records do not cover every expected hour (23, 24 or 25), days without any record included, counted from the later of the range's first day and the supply's first published record",
+            "example" : 3,
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "missingHours" : {
+            "description" : "Expected hours of those days that no published record covers",
+            "example" : 51,
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "supply" : {
+            "$ref" : "#/components/schemas/SupplyReferenceResponse",
+            "description" : "The supply"
+          }
+        },
+        "required" : [
+          "incompleteDays",
+          "missingHours",
+          "supply"
         ],
         "type" : "object"
       },

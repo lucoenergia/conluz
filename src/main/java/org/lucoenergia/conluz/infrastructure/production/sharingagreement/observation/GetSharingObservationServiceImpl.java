@@ -42,7 +42,6 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -202,8 +201,10 @@ public class GetSharingObservationServiceImpl implements GetSharingObservationSe
         getDatadisConsumptionAggregateRepository.findPublishedPeriods(analysed, readStart, end)
                 .forEach((code, period) -> firstPublished.put(code, period.getFirstRecord()));
 
-        Optional<YearMonth> complete = CompleteMonths.latest(new HourlyCoverage(firstRecord.get(), plantCoveredHours),
-                consumerCoverage(analysed, daysByCode, firstPublished), currentMonth, zone);
+        HourlyCoverage plantCoverage = new HourlyCoverage(firstRecord.get(), plantCoveredHours);
+        Map<UUID, HourlyCoverage> supplyCoverage = consumerCoverage(analysed, daysByCode, firstPublished);
+        Optional<YearMonth> complete = CompleteMonths.latest(plantCoverage, supplyCoverage.values(), currentMonth,
+                zone);
         if (complete.isEmpty()) {
             return withoutRange(zone, plant, supplies, notComputable, agreements, coefficients);
         }
@@ -218,8 +219,8 @@ public class GetSharingObservationServiceImpl implements GetSharingObservationSe
                     .toList());
         }
         return new ObservationInput(zone, plant.getPeakPowerKWp(), observed(plantSupply), from, to,
-                plantDays.stream().filter(day -> !day.day().isAfter(to)).toList(),
-                supplies, supplyDays, notComputable, agreements, coefficients);
+                plantDays.stream().filter(day -> !day.day().isAfter(to)).toList(), plantCoverage,
+                supplies, supplyDays, supplyCoverage, notComputable, agreements, coefficients);
     }
 
     /**
@@ -247,14 +248,14 @@ public class GetSharingObservationServiceImpl implements GetSharingObservationSe
      * Each analysed supply's published hours per local day, from its first published record; a supply without
      * any is left out.
      */
-    private static Collection<HourlyCoverage> consumerCoverage(List<Supply> analysed,
-                                                               Map<String, List<DailyPublishedAggregate>> daysByCode,
-                                                               Map<String, Instant> firstPublished) {
-        List<HourlyCoverage> coverage = new ArrayList<>();
+    private static Map<UUID, HourlyCoverage> consumerCoverage(List<Supply> analysed,
+                                                              Map<String, List<DailyPublishedAggregate>> daysByCode,
+                                                              Map<String, Instant> firstPublished) {
+        Map<UUID, HourlyCoverage> coverage = new HashMap<>();
         for (Supply supply : analysed) {
             Instant first = firstPublished.get(supply.getCode());
             if (first != null) {
-                coverage.add(new HourlyCoverage(first, daysByCode.getOrDefault(supply.getCode(), List.of()).stream()
+                coverage.put(supply.getId(), new HourlyCoverage(first, daysByCode.getOrDefault(supply.getCode(), List.of()).stream()
                         .collect(Collectors.toMap(DailyPublishedAggregate::day, DailyPublishedAggregate::publishedHours,
                                 Long::sum))));
             }
@@ -270,7 +271,7 @@ public class GetSharingObservationServiceImpl implements GetSharingObservationSe
                                                  List<ObservedAgreement> agreements,
                                                  List<ObservedCoefficient> coefficients) {
         return new ObservationInput(zone, plant.getPeakPowerKWp(), observed(plant.getSupply()), null, null,
-                List.of(), supplies, Map.of(), notComputable, agreements, coefficients);
+                List.of(), null, supplies, Map.of(), Map.of(), notComputable, agreements, coefficients);
     }
 
     private static ObservedSupply observed(Supply supply) {

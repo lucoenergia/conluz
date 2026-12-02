@@ -33,6 +33,14 @@ public record HourlyCoverage(Instant firstRecord, Map<LocalDate, Long> hoursByDa
         return held >= expected;
     }
 
+    /**
+     * The hours of {@code day} the records miss: those expected from the later of its first hour and the first
+     * record (23, 24 or 25 for a whole local day), less those held; 0 when every one is held.
+     */
+    long missingHours(LocalDate day, ZoneId zone) {
+        return Math.max(0, expectedHours(EnergyMetricsPeriod.ofDay(day, zone)) - hours(day));
+    }
+
     private long hours(LocalDate day) {
         return hoursByDay.getOrDefault(day, 0L);
     }

@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Builds the daily series an observation is computed from, in memory: a plant producing 100 kWh every day
@@ -162,8 +163,28 @@ final class ObservationFixture {
         });
         return new ObservationInput(ZONE, peakPowerKWp, plantSupply,
                 plantWithoutData ? null : from, plantWithoutData ? null : to,
-                plantWithoutData ? List.of() : plantDays, supplies, supplyDays, notComputable, agreements,
-                coefficients);
+                plantWithoutData ? List.of() : plantDays, plantWithoutData ? null : coverageOf(plantDays.stream()
+                        .collect(Collectors.toMap(PlantDailyEnergy::day, PlantDailyEnergy::hours))),
+                supplies, supplyDays, supplyCoverage(supplyDays), notComputable, agreements, coefficients);
+    }
+
+    /**
+     * Each supply's published hours per day, from local midnight of its first day.
+     */
+    private static Map<UUID, HourlyCoverage> supplyCoverage(Map<UUID, List<SupplyDailyEnergy>> supplyDays) {
+        Map<UUID, HourlyCoverage> coverage = new HashMap<>();
+        supplyDays.forEach((supplyId, days) -> {
+            if (!days.isEmpty()) {
+                coverage.put(supplyId, coverageOf(days.stream()
+                        .collect(Collectors.toMap(SupplyDailyEnergy::day, SupplyDailyEnergy::publishedHours))));
+            }
+        });
+        return coverage;
+    }
+
+    private static HourlyCoverage coverageOf(Map<LocalDate, Long> hoursByDay) {
+        LocalDate first = hoursByDay.keySet().stream().min(LocalDate::compareTo).orElseThrow();
+        return new HourlyCoverage(midnight(first), hoursByDay);
     }
 
     PlantSharingObservation calculate() {
