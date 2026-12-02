@@ -92,6 +92,9 @@ SELECT id, sharing_agreement_id, plant_id FROM supply_partition_coefficient WHER
   record must stay, the supply stays too. In that case, stop here and record why the request cannot be completed.
 - **A supply's own details:** deleting a supply also deletes its contract, distributor and Shelly details
   (`supplies_contract`, `supplies_distributor` and `supplies_shelly`, which cascade).
+- **A supply's time series:** once the deletion commits, its measurements are purged from InfluxDB (SUP-022), and
+  the response reports the outcome. If it is `PARTIAL` or `FAILED`, purge what remains with
+  `orphaned-time-series.md`.
 
 After step 4, this must return 0:
 
@@ -160,11 +163,10 @@ Before the deletion, `account` is 1 and `supplies` is 0. After the commit, every
 
 ## 7. What this procedure does not reach
 
-- **The time series in InfluxDB.** Consumption is stored by supply code, under the `cups` tag of
-  `datadis_consumption_kwh` and of its monthly and yearly pre-aggregates
-  (`docs/db/timeseries/influxdb/influxdb_schema.md`). Deleting the supply in PostgreSQL leaves that data in place.
-  Note the CUPS codes from step 4 before the supplies are deleted, and remove their series with the InfluxDB
-  tooling of `conluz-infra`.
+- **The time series in InfluxDB.** A supply's Datadis and Shelly series are purged on supply deletion (SUP-001,
+  SUP-022), once the deletion of step 4 commits. See `orphaned-time-series.md` for what remains: a purge that the
+  deletion reported as `PARTIAL` or `FAILED`, the series of supplies deleted before #656, and
+  `shelly_mqtt_power_messages`, which is not keyed by supply.
 - **Backups.** Database and InfluxDB backups taken before the erasure still hold the account and its data until
   they expire under the retention of `conluz-infra`. Record the date of the erasure, so that a restore from an older
   backup is followed by repeating this procedure.
