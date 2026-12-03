@@ -5,8 +5,8 @@
 | **Prefix** | `CTC` |
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tag `Communities`; operations `getCommunityContact`, `setCommunityContact`; tag `Info`; operation `getOperatorContact` |
-| **Related ADRs** | — |
-| **Last reviewed against code** | #463 |
+| **Related ADRs** | ADR-0009 (`docs/architecture/adr/0009-suspend-people-per-community-only-and-delete-the-account-with-the-last-membership.md`) |
+| **Last reviewed against code** | #667 |
 
 ## Purpose
 
@@ -23,19 +23,23 @@ are not covered here.
 | --- | --- |
 | Contact channel | One way of contacting a community: a phone number, an email address or a postal address, with a label and, optionally, a schedule and notes. |
 | Member of a community | A user with an active membership in it, whatever its role: accepted and enabled. A pending or disabled membership does not count. |
+| Suspended holder | A user whose membership of the community is accepted and disabled (MEM-043). Not a member of it. |
 | Operator contact | How to reach the organisation operating the instance: a name and an email address, and optionally a phone number, a schedule and notes. Set per deployment, not per community. |
 
 ## Rules
 
-### CTC-001 — Members and platform admins read the channels
+### CTC-001 — Members, suspended holders and platform admins read the channels
 
 - **Status:** Active
-- **Rule:** A community's contact channels MUST be readable only by members of that community and by
-  platform admins; any other caller MUST receive 404.
+- **Rule:** A community's contact channels MUST be readable only by members of that community, by its
+  suspended holders and by platform admins; any other caller MUST receive 404. A suspended holder MUST get the
+  same response a member gets. Editing stays with the community's admins (CTC-002). No other endpoint MUST reuse
+  the suspended holder's access.
 - **Rationale:** Channels may contain volunteers' personal data. Platform admins are an explicit
   exception: as the last-resort contact for users who cannot sign in, the operator needs the channels
-  to route those users to their community. A 404 avoids revealing that the community exists.
-- **Source:** #462
+  to route those users to their community. A suspended holder is the other one: the contact is the one thing a
+  suspended person needs from the community, whom to ask (MEM-043). A 404 avoids revealing that the community exists.
+- **Source:** #462. ADR-0009 §1 and #667 added the suspended holder.
 
 ### CTC-002 — Only community admins replace the channels, as a whole
 

@@ -5,8 +5,8 @@
 | **Prefix** | `SEM` |
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tag `Supplies`; operation `getSupplyEnergyMetrics` |
-| **Related ADRs** | ADR-0007 |
-| **Last reviewed against code** | #652 |
+| **Related ADRs** | ADR-0007, ADR-0009 |
+| **Last reviewed against code** | #667 |
 
 ## Purpose
 
@@ -124,9 +124,15 @@ Then its self-consumption ratio is 1
   supply: its out hours are gaps, not missing data, and their records are ignored. The coverage's
   expected hours, and the publication threshold of a day or a month, MUST be its active hours. A
   supply with no active hour in the period MUST report zero energy, savings of zero and no expected
-  hour; one that stored records only in out hours MUST resolve no period from them.
-- **Rationale:** A supply gives the same figures alone and inside its member's figures.
-- **Source:** #652, ADR-0007, ENM-010
+  hour; one that stored records only in out hours MUST resolve no period from them. The yearly series
+  (`getSupplyYearlyConsumption`) MUST return a year the supply spent wholly in its community as its stored yearly
+  point; a year it spent partly out of it as the sum of its records in its active hours, every energy field summed
+  and the obtain method of its last record; and no point for a year it spent wholly out of it, or with no record in
+  an active hour, as a year with no record gets none.
+- **Rationale:** A supply gives the same figures alone and inside its member's figures. The stored yearly point sums
+  every record of its year, so it can only be kept when no hour of the year is out; a community admin exporting the
+  history of a member who left reads the yearly series too (ADR-0009 §3).
+- **Source:** #652, ADR-0007, ENM-010. #667 added the yearly series, by the maintainer's decision.
 
 **Scenarios**
 

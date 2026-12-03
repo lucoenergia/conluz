@@ -4,9 +4,9 @@
 | --- | --- |
 | **Prefix** | `ACC` |
 | **Status** | Active |
-| **Contract** | OpenAPI snapshot → tags `Authentication`, `Users`; operations `login`, `requestPasswordReset`, `resetPassword`, `acceptInvitation`, `getCurrentUser`, `updateProfile`, `init`, `registerMember`, `inviteCommunityAdmin`, `importMembers`, `enableUser`, `disableUser`, `getAllUsers`, `getUserById`, `getSuppliesByUserId`, `changePassword`, `getPlatformAdmins`, `revokePlatformAdmin`, `invitePlatformAdmin`, `resendPlatformAdminInvitation`, `revokePlatformAdminInvitation`, `inspectInvitation`, `acceptInvitationAsCurrentUser` |
+| **Contract** | OpenAPI snapshot → tags `Authentication`, `Users`; operations `login`, `requestPasswordReset`, `resetPassword`, `acceptInvitation`, `getCurrentUser`, `updateProfile`, `init`, `registerMember`, `inviteCommunityAdmin`, `importMembers`, `getAllUsers`, `getUserById`, `getSuppliesByUserId`, `changePassword`, `getPlatformAdmins`, `revokePlatformAdmin`, `invitePlatformAdmin`, `resendPlatformAdminInvitation`, `revokePlatformAdminInvitation`, `inspectInvitation`, `acceptInvitationAsCurrentUser` |
 | **Related ADRs** | ADR-0003 (`docs/architecture/adr/0003-separate-person-accounts-from-community-member-records.md`), ADR-0004 (`docs/architecture/adr/0004-grant-platform-admin-only-through-an-accepted-invitation-confirmed-out-of-band.md`), ADR-0006 (`docs/architecture/adr/0006-lower-the-minimum-password-length-to-10-code-points-to-ease-access-for-non-technical-members.md`), ADR-0009 (`docs/architecture/adr/0009-suspend-people-per-community-only-and-delete-the-account-with-the-last-membership.md`) |
-| **Last reviewed against code** | #663 |
+| **Last reviewed against code** | #667 |
 
 ## Purpose
 
@@ -121,22 +121,14 @@ existing paths treat them; the rest of the capability is specified lazily, as is
   over, an accepted risk recorded in ADR-0003.
 - **Source:** #394, ADR-0003 §6 and §7. #452 added platform-admin invitations, ADR-0004 §6.
 
-### ACC-008 — Nobody can change another user's account
+### ACC-008 — Nobody changes another user's account through the API
 
 - **Status:** Active
-- **Rule:** Every caller, a platform admin included, MUST be refused with 403 when they enable (`enableUser`) or
-  disable (`disableUser`) the account of another user they can see, whatever their role in that user's communities,
-  and nothing MUST be written. A user they cannot see MUST keep being answered 404. A caller MUST also be refused
-  enabling or disabling their own account. The two operations on another user's account have no caller left
-  (ACC-020). No operation of the API deletes an account: an account is deleted only with its last membership
-  (MEM-040). No operation MUST change an account's name, personal ID or number once it is
-  created: a person changes only their own contact details (`updateProfile`), and a community changes its member
-  record (#416). Disabling a platform admin MUST be refused with 409 `USER_LAST_PLATFORM_ADMIN` exactly when ACC-013's
-  last-platform-admin rule would refuse revoking their role: only an **enabled** platform admin while no more than
-  one platform admin is enabled, applied under ACC-013's lock. A disabled platform admin MAY be disabled again
-  whatever the number of enabled platform admins. A member's data in a community is
-  changed on their member record (#416); a member is suspended in a community by disabling their membership
-  (MEM-027).
+- **Rule:** No operation of the API enables or disables an account (ACC-024), and none deletes one: an account is
+  deleted only with its last membership (MEM-040). No operation MUST change an account's name, personal ID or number
+  once it is created: a person changes only their own contact details (`updateProfile`), and a community changes its
+  member record (#416). A member's data in a community is changed on their member record (#416); a member is
+  suspended in a community by disabling their membership (MEM-027).
 - **Rationale:** An account belongs to the person, and the same account can belong to several communities
   (ADR-0003 §1). Its email receives the password recovery link, so a community admin who could change it could
   take the account over, together with its access to every other community. Disabling it would remove the person
@@ -146,7 +138,8 @@ existing paths treat them; the rest of the capability is specified lazily, as is
   the four operations (ACC-020); until then it was the only caller allowed them. #447 removed editing a user
   (`updateUser`), which replaced the name, personal ID and number, and which a community admin could still use on
   their own account. #480 applied the last-platform-admin rule under ACC-013's lock. #663 removed deleting an account
-  (`deleteUser`), ADR-0009 §7.
+  (`deleteUser`), ADR-0009 §7. #667 removed enabling and disabling an account (`enableUser`, `disableUser`), with
+  the last-platform-admin rule for disabling, ADR-0009 §2.
 
 ### ACC-009 — Deleting an account deletes its memberships, and is refused for a supply owner
 
@@ -264,10 +257,9 @@ existing paths treat them; the rest of the capability is specified lazily, as is
 
   Otherwise the role MUST be revoked. Because a disabled account cannot authenticate and the caller may not revoke
   themselves, the third check can only refuse a revoke that runs at the same time as another one; it MUST still be
-  applied. Revoking the role and disabling an account (ACC-008) MUST lock the platform-admin set before reading their
-  target, so that any two of them running at the same time run one after another, and the
-  second applies this rule to the enabled platform admins the first left: the last two enabled platform admins are
-  never both removed.
+  applied. Revoking the role MUST lock the platform-admin set before reading its target, so that two revokes running
+  at the same time run one after another, and the second applies this rule to the enabled platform admins the first
+  left: the last two enabled platform admins are never both removed.
 - **Rationale:** Revoking a role nobody holds is a mistake the caller should hear about rather than a silent success,
   and an unknown user is a 404 regardless of how many platform admins there are. The last-platform-admin rule exists
   to keep someone able to administer the platform: only enabled platform admins can, so only they count, and a
@@ -279,7 +271,8 @@ existing paths treat them; the rest of the capability is specified lazily, as is
   #480 serialised revoking, disabling and deleting on the platform-admin set; until then two of them at the same
   time could remove the last two enabled platform admins. #663 removed deleting an account (`deleteUser`); an
   account deleted with its last membership (MEM-040) is never a platform admin, so that deletion does not take the
-  lock (ADR-0009 §7).
+  lock (ADR-0009 §7). #667 removed disabling an account (`disableUser`), so revoking is the only flow left that takes
+  the lock (ADR-0009 §2).
 ### ACC-014 — The platform-admin role is granted only by accepting an invitation with its confirmation code
 
 - **Status:** Active
@@ -383,12 +376,11 @@ existing paths treat them; the rest of the capability is specified lazily, as is
 - **Rule:** Being a platform admin MUST NOT, by itself, let a caller read, list or change another user's account. A
   platform admin who is not an active community admin of any of the target's communities MUST be answered as anyone
   who cannot see the target: 404 on reading the user (`getUserById`), listing their supplies
-  (`getSuppliesByUserId`), enabling (`enableUser`) and disabling (`disableUser`) them.
+  (`getSuppliesByUserId`).
   Listing users (`getAllUsers`) MUST be refused with 403 to a caller who administers no community, a platform admin
   included, and its rows MUST be only the caller and the users with an active membership in a community the caller
   administers. A platform admin who is a community admin MUST get exactly what a community admin gets. The platform
-  capability `canListUsers` MUST follow these rules, and a user's `canRead`, `canEnable`, `canDisable` and
-  `canListSupplies` likewise. Revoking the role (`revokePlatformAdmin`, ACC-013) keeps its own rules, and the
+  capability `canListUsers` MUST follow these rules, and a user's `canRead` and `canListSupplies` likewise. Revoking the role (`revokePlatformAdmin`, ACC-013) keeps its own rules, and the
   platform admin's own account keeps every self-service operation (`getCurrentUser`, `updateProfile`,
   `changePassword`).
 - **Rationale:** The platform admin administers the platform, not the people in it: the account is the person's,
@@ -398,7 +390,8 @@ existing paths treat them; the rest of the capability is specified lazily, as is
 - **Source:** #446, ADR-0003 §3, #329. #447 removed creating, importing and editing users and granting the role by
   identifier, with the platform and community capability `canCreateUsers` and the user capabilities `canEdit` and
   `canGrantPlatformAdmin`. #663 removed deleting a user (`deleteUser`) and the user capability `canDelete`
-  (ADR-0009 §7).
+  (ADR-0009 §7). #667 removed enabling and disabling a user (`enableUser`, `disableUser`) and the user capabilities
+  `canEnable` and `canDisable` (ADR-0009 §2).
 
 ### ACC-021 — A password that is set has between 10 and 64 code points and at most 72 bytes
 
@@ -449,6 +442,18 @@ existing paths treat them; the rest of the capability is specified lazily, as is
   empty when the account was deleted.
 - **Source:** ADR-0009 §8, #663. The retention job that empties the copies is decided by ADR-0009 §8 and not
   implemented (accepted exception).
+
+### ACC-024 — An account is disabled only by the operator
+
+- **Status:** Active
+- **Rule:** No operation of the API MUST enable or disable an account. A disabled account (`users.enabled` false)
+  MUST keep being refused at login, have its sessions refused, receive no recovery email (ACC-002) and not count as an
+  enabled platform admin (ACC-013) or an active community admin (MEM-033). The flag MUST be changed only by the
+  operator, with the statements documented in the `conluz-infra` runbook.
+- **Rationale:** A person is suspended by each community that decides it (MEM-043, ADR-0003 §2); a lock on the shared
+  account is a security measure across communities that no community can see or lift, so it stays outside the
+  application.
+- **Source:** ADR-0009 §2, #667
 
 ## Impossible states
 

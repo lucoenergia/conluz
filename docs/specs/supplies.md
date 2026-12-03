@@ -6,7 +6,7 @@
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tag `Supplies`; operations `createSupply`, `importSupplies`, `deleteSupply`, `getSupply`, `getAllSupplies`, `getSuppliesByUserId`, `updateSupply`, `enableSupply`, `disableSupply`, `transferSupplyOwnership`, `correctSupplyStatusDate` |
 | **Related ADRs** | ADR-0007 (`docs/architecture/adr/0007-disable-a-supply-as-a-dated-exit-from-its-community-and-count-it-only-while-active.md`), ADR-0008 (`docs/architecture/adr/0008-purge-a-deleted-supplys-time-series-after-commit.md`), ADR-0009 (`docs/architecture/adr/0009-suspend-people-per-community-only-and-delete-the-account-with-the-last-membership.md`) |
-| **Last reviewed against code** | #663 |
+| **Last reviewed against code** | #667 |
 
 ## Purpose
 
@@ -80,11 +80,17 @@ the rules #412, #411, #532, #585, #647 and #656 touched.
   answered exactly as someone with no membership in that community: 404 on `getSupply`, `getSupplyEnergyMetrics`,
   the supply's consumption and production series, its partition coefficients and `createPlant`, and the supply left
   out of `getSuppliesByUserId`, even when they ask for their own supplies. A community admin's access is unchanged.
+  Suspending the owner's membership changes nothing on the supply (MEM-043). A community admin's reads of a supply,
+  disabled ones included, are unchanged: the supply's history up to its leaving date stays readable to them, with
+  its figures cut to the periods it was in the community (SEM-005), and its stored records exported as stored
+  (ADR-0007 §4).
 - **Rationale:** Owning a supply is not access (MEM-004). Before #411 ownership alone opened every supply read, so a
   suspended or not yet accepted member kept reading their community's supply data through the supplies they own, and
   a response gaining community data (such as the supply's plant) would have reached them too. The listing applies the
-  same rule as a single read, so it never carries a supply whose own read answers 404.
-- **Source:** #411, MEM-004
+  same rule as a single read, so it never carries a supply whose own read answers 404. A member who leaves the
+  community is suspended and their supplies disabled from the date they left; a request for their data is answered by
+  the community, which must still read it (ADR-0009 §3).
+- **Source:** #411, MEM-004. ADR-0009 §3 and #667 added the community admin's reads of a disabled supply.
 
 ### SUP-004 — A supply references its plant when it is a plant's own supply
 
