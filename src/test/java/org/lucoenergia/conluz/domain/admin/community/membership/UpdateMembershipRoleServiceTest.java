@@ -15,6 +15,7 @@ import org.lucoenergia.conluz.domain.admin.community.admins.notification.Communi
 import org.lucoenergia.conluz.domain.admin.community.get.GetCommunityRepository;
 import org.lucoenergia.conluz.domain.admin.community.lock.LockCommunityRepository;
 import org.lucoenergia.conluz.domain.admin.community.membership.lock.LockMembershipRepository;
+import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.UserMother;
 import org.lucoenergia.conluz.domain.admin.user.lock.LockUserRepository;
@@ -39,6 +40,8 @@ class UpdateMembershipRoleServiceTest {
     private static final UserId ACTOR = UserId.of(UUID.randomUUID());
 
     @Mock
+    private GetSupplyRepository getSupplyRepository;
+    @Mock
     private UpdateMembershipRoleRepository updateMembershipRoleRepository;
     @Mock
     private GetCommunityRepository getCommunityRepository;
@@ -58,7 +61,7 @@ class UpdateMembershipRoleServiceTest {
     private UpdateMembershipRoleService service() {
         return new UpdateMembershipRoleServiceImpl(updateMembershipRoleRepository, getCommunityRepository,
                 getOneTimeTokenService, getMembershipsRepository, lockCommunityRepository, lockUserRepository,
-                lockMembershipRepository, notifier);
+                lockMembershipRepository, notifier, getSupplyRepository);
     }
 
     @Test

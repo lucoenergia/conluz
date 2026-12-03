@@ -5,14 +5,17 @@ import org.lucoenergia.conluz.domain.admin.community.membership.GetMembershipsRe
 import org.lucoenergia.conluz.domain.admin.community.membership.GetMembershipsService;
 import org.lucoenergia.conluz.domain.admin.community.membership.LastActiveCommunityAdminRule;
 import org.lucoenergia.conluz.domain.admin.community.membership.MembershipInRoster;
+import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.user.token.GetOneTimeTokenService;
 import org.lucoenergia.conluz.domain.admin.user.token.OneTimeTokenPurpose;
+import org.lucoenergia.conluz.domain.shared.UserId;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -21,11 +24,14 @@ public class GetMembershipsServiceImpl implements GetMembershipsService {
 
     private final GetMembershipsRepository getMembershipsRepository;
     private final GetOneTimeTokenService getOneTimeTokenService;
+    private final GetSupplyRepository getSupplyRepository;
 
     public GetMembershipsServiceImpl(GetMembershipsRepository getMembershipsRepository,
-                                     GetOneTimeTokenService getOneTimeTokenService) {
+                                     GetOneTimeTokenService getOneTimeTokenService,
+                                     GetSupplyRepository getSupplyRepository) {
         this.getMembershipsRepository = getMembershipsRepository;
         this.getOneTimeTokenService = getOneTimeTokenService;
+        this.getSupplyRepository = getSupplyRepository;
     }
 
     @Override
@@ -35,10 +41,13 @@ public class GetMembershipsServiceImpl implements GetMembershipsService {
         Map<UUID, Instant> invitationExpiries = getOneTimeTokenService.findValidExpiriesInCommunity(communityId,
                 OneTimeTokenPurpose.INVITATION);
         long activeAdmins = LastActiveCommunityAdminRule.activeAdmins(memberships);
+        // One query for the whole roster (MEM-042)
+        Set<UserId> owners = getSupplyRepository.findOwnersInCommunity(communityId);
         return memberships.stream()
                 .map(membership -> new MembershipInRoster(membership,
                         invitationExpiries.get(membership.getId()),
-                        LastActiveCommunityAdminRule.blocksRemoval(membership, () -> activeAdmins)))
+                        LastActiveCommunityAdminRule.blocksRemoval(membership, () -> activeAdmins),
+                        owners.contains(UserId.of(membership.getUser().getId()))))
                 .toList();
     }
 }

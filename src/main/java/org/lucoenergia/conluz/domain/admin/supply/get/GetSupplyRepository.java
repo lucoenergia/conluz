@@ -84,6 +84,12 @@ public interface GetSupplyRepository {
     boolean existsByOwnerAndCommunity(UserId ownerId, UUID communityId);
 
     /**
+     * The users that own a supply in the given community, enabled or not: exactly those for whom
+     * {@link #existsByOwnerAndCommunity} answers true, in one query for a whole roster (MEM-042).
+     */
+    Set<UserId> findOwnersInCommunity(UUID communityId);
+
+    /**
      * Supplies owned by the given user whose community is one of {@code communityIds}, in one
      * query. An empty set yields an empty list.
      */

@@ -17,6 +17,7 @@ import org.lucoenergia.conluz.domain.admin.community.membership.MembershipInRost
 import org.lucoenergia.conluz.domain.admin.community.membership.UpdateMembershipRoleRepository;
 import org.lucoenergia.conluz.domain.admin.community.membership.UpdateMembershipRoleService;
 import org.lucoenergia.conluz.domain.admin.community.membership.lock.LockMembershipRepository;
+import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.user.lock.LockUserRepository;
 import org.lucoenergia.conluz.domain.admin.user.token.GetOneTimeTokenService;
 import org.lucoenergia.conluz.domain.admin.user.token.OneTimeTokenPurpose;
@@ -24,6 +25,7 @@ import org.lucoenergia.conluz.domain.shared.UserId;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -38,6 +40,7 @@ public class UpdateMembershipRoleServiceImpl implements UpdateMembershipRoleServ
     private final LockUserRepository lockUserRepository;
     private final LockMembershipRepository lockMembershipRepository;
     private final CommunityAdminChangeNotifier notifier;
+    private final GetSupplyRepository getSupplyRepository;
 
     public UpdateMembershipRoleServiceImpl(UpdateMembershipRoleRepository updateMembershipRoleRepository,
                                            GetCommunityRepository getCommunityRepository,
@@ -46,7 +49,8 @@ public class UpdateMembershipRoleServiceImpl implements UpdateMembershipRoleServ
                                            LockCommunityRepository lockCommunityRepository,
                                            LockUserRepository lockUserRepository,
                                            LockMembershipRepository lockMembershipRepository,
-                                           CommunityAdminChangeNotifier notifier) {
+                                           CommunityAdminChangeNotifier notifier,
+                                           GetSupplyRepository getSupplyRepository) {
         this.updateMembershipRoleRepository = updateMembershipRoleRepository;
         this.getCommunityRepository = getCommunityRepository;
         this.getOneTimeTokenService = getOneTimeTokenService;
@@ -55,6 +59,7 @@ public class UpdateMembershipRoleServiceImpl implements UpdateMembershipRoleServ
         this.lockUserRepository = lockUserRepository;
         this.lockMembershipRepository = lockMembershipRepository;
         this.notifier = notifier;
+        this.getSupplyRepository = getSupplyRepository;
     }
 
     /**
@@ -90,7 +95,8 @@ public class UpdateMembershipRoleServiceImpl implements UpdateMembershipRoleServ
                         .findValidExpiryForMembership(user, communityId, OneTimeTokenPurpose.INVITATION)
                         .orElse(null),
                 LastActiveCommunityAdminRule.blocksRemoval(membership,
-                        () -> getMembershipsRepository.countActiveAdmins(communityId)));
+                        () -> getMembershipsRepository.countActiveAdmins(communityId)),
+                getSupplyRepository.existsByOwnerAndCommunity(user, communityId));
     }
 
     /**

@@ -14,7 +14,7 @@ import java.time.Instant;
  */
 @Schema(description = "A community's admin: this community's member record, the personal id, and the state of the membership and its invitation.",
         requiredProperties = {"user", "personalId", "fullName", "contactEmail", "phoneNumber", "acceptedAt", "enabled",
-                "invitedAt", "invitationExpiresAt"})
+                "invitedAt", "invitationExpiresAt", "ownsSupplies"})
 public class CommunityAdminResponse {
 
     @Schema(description = "The admin's account, by id only: the {userId} the admin endpoints take.")
@@ -52,6 +52,11 @@ public class CommunityAdminResponse {
             example = "2026-01-08T00:00:00Z", types = {"string", "null"})
     private final Instant invitationExpiresAt;
 
+    @Schema(description = "Whether deleting this admin's membership would be refused right now with "
+            + "MEMBERSHIP_OWNS_SUPPLIES: true when the admin owns a supply in this community, enabled or not. "
+            + "Supplies in other communities do not count.")
+    private final boolean ownsSupplies;
+
     public CommunityAdminResponse(CommunityAdmin admin) {
         CommunityMembership membership = admin.membership();
         this.user = new UserReferenceResponse(membership.getUser().getId());
@@ -63,6 +68,7 @@ public class CommunityAdminResponse {
         this.enabled = membership.isEnabled();
         this.invitedAt = membership.getInvitedAt();
         this.invitationExpiresAt = admin.invitationExpiresAt();
+        this.ownsSupplies = admin.ownsSupplies();
     }
 
     public UserReferenceResponse getUser() {
@@ -99,5 +105,9 @@ public class CommunityAdminResponse {
 
     public Instant getInvitationExpiresAt() {
         return invitationExpiresAt;
+    }
+
+    public boolean isOwnsSupplies() {
+        return ownsSupplies;
     }
 }

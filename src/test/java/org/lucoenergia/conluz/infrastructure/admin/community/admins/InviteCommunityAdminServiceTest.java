@@ -14,6 +14,7 @@ import org.lucoenergia.conluz.domain.admin.community.admins.notification.Communi
 import org.lucoenergia.conluz.domain.admin.community.membership.MemberRecord;
 import org.lucoenergia.conluz.domain.admin.community.membership.MembershipWithInvitation;
 import org.lucoenergia.conluz.domain.admin.community.membership.register.RegisteredMember;
+import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.UserPersonalId;
@@ -47,6 +48,8 @@ class InviteCommunityAdminServiceTest {
     private static final MemberRecord RECORD = new MemberRecord("Marta Ruiz", null, "marta@example.org", null, null);
 
     @Mock
+    private GetSupplyRepository getSupplyRepository;
+    @Mock
     private MembershipRegistration registration;
     @Mock
     private InvitationSending sending;
@@ -54,7 +57,7 @@ class InviteCommunityAdminServiceTest {
     private CommunityAdminChangeNotifier notifier;
 
     private InviteCommunityAdminService service() {
-        return new InviteCommunityAdminServiceImpl(registration, sending, notifier);
+        return new InviteCommunityAdminServiceImpl(registration, sending, notifier, getSupplyRepository);
     }
 
     @Test

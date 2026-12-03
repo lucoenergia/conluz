@@ -9,6 +9,7 @@ import org.lucoenergia.conluz.domain.admin.community.admins.notification.AdminCh
 import org.lucoenergia.conluz.domain.admin.community.admins.notification.CommunityAdminChange;
 import org.lucoenergia.conluz.domain.admin.community.admins.notification.CommunityAdminChangeNotifier;
 import org.lucoenergia.conluz.domain.admin.community.get.GetCommunityRepository;
+import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.infrastructure.admin.community.membership.invitation.InvitationResending;
 import org.lucoenergia.conluz.infrastructure.admin.community.membership.invitation.InvitationSending;
@@ -17,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -29,14 +31,17 @@ public class ResendCommunityAdminInvitationServiceImpl implements ResendCommunit
     private final InvitationResending resending;
     private final InvitationSending sending;
     private final CommunityAdminChangeNotifier notifier;
+    private final GetSupplyRepository getSupplyRepository;
 
     public ResendCommunityAdminInvitationServiceImpl(GetCommunityRepository getCommunityRepository,
                                                      InvitationResending resending, InvitationSending sending,
-                                                     CommunityAdminChangeNotifier notifier) {
+                                                     CommunityAdminChangeNotifier notifier,
+                                                     GetSupplyRepository getSupplyRepository) {
         this.getCommunityRepository = getCommunityRepository;
         this.resending = resending;
         this.sending = sending;
         this.notifier = notifier;
+        this.getSupplyRepository = getSupplyRepository;
     }
 
     @Override
@@ -52,6 +57,7 @@ public class ResendCommunityAdminInvitationServiceImpl implements ResendCommunit
 
         LOGGER.info("Community admin invitation resent: userId={}, communityId={}", userId.getId(), communityId);
         return new CommunityAdmin(invited.getUser().getPersonalId(), invited,
-                sending.withInvitation(invited).invitationExpiresAt());
+                sending.withInvitation(invited).invitationExpiresAt(),
+                getSupplyRepository.existsByOwnerAndCommunity(UserId.of(invited.getUser().getId()), communityId));
     }
 }

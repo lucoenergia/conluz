@@ -9,6 +9,7 @@ import org.lucoenergia.conluz.domain.admin.community.admins.notification.Communi
 import org.lucoenergia.conluz.domain.admin.community.admins.notification.CommunityAdminChangeNotifier;
 import org.lucoenergia.conluz.domain.admin.community.membership.MemberRecord;
 import org.lucoenergia.conluz.domain.admin.community.membership.register.RegisteredMember;
+import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.UserPersonalId;
 import org.lucoenergia.conluz.infrastructure.admin.community.membership.invitation.InvitationSending;
@@ -18,6 +19,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -29,12 +31,15 @@ public class InviteCommunityAdminServiceImpl implements InviteCommunityAdminServ
     private final MembershipRegistration registration;
     private final InvitationSending sending;
     private final CommunityAdminChangeNotifier notifier;
+    private final GetSupplyRepository getSupplyRepository;
 
     public InviteCommunityAdminServiceImpl(MembershipRegistration registration, InvitationSending sending,
-                                           CommunityAdminChangeNotifier notifier) {
+                                           CommunityAdminChangeNotifier notifier,
+                                           GetSupplyRepository getSupplyRepository) {
         this.registration = registration;
         this.sending = sending;
         this.notifier = notifier;
+        this.getSupplyRepository = getSupplyRepository;
     }
 
     @Override
@@ -54,6 +59,7 @@ public class InviteCommunityAdminServiceImpl implements InviteCommunityAdminServ
 
         LOGGER.info("Community admin invited: userId={}, communityId={}", userId.getId(), communityId);
         return new CommunityAdmin(registered.personalId(), invited,
-                sending.withInvitation(invited).invitationExpiresAt());
+                sending.withInvitation(invited).invitationExpiresAt(),
+                getSupplyRepository.existsByOwnerAndCommunity(UserId.of(invited.getUser().getId()), communityId));
     }
 }

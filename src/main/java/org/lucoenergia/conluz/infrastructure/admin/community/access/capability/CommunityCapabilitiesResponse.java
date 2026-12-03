@@ -26,7 +26,7 @@ public class CommunityCapabilitiesResponse {
     @Schema(description = "Whether the caller may disable this community (POST /api/v1/communities/{communityId}/disable). A platform-wide decision.")
     private final boolean canDisable;
 
-    @Schema(description = "Whether the caller may invite, list, re-invite, enable and disable this community's admins (/api/v1/communities/{communityId}/admins). A platform-wide decision: being a community admin does not confer it.")
+    @Schema(description = "Whether the caller may invite, list, re-invite, enable, disable and delete this community's admins (/api/v1/communities/{communityId}/admins). A platform-wide decision: being a community admin does not confer it.")
     private final boolean canManageAdmins;
 
     @Schema(description = "Whether the caller administers this community: creating and importing its supplies, reading and writing its Datadis and Shelly configuration, and triggering its synchronisation endpoints.")

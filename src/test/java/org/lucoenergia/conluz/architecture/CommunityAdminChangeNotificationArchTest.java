@@ -11,6 +11,7 @@ import org.lucoenergia.conluz.domain.admin.community.membership.UpdateMembership
 import org.lucoenergia.conluz.domain.admin.community.membership.accept.AcceptMembershipRepository;
 import org.lucoenergia.conluz.domain.admin.user.token.RevokeOneTimeTokenRepository;
 import org.lucoenergia.conluz.domain.admin.user.token.RevokeOneTimeTokenService;
+import org.lucoenergia.conluz.infrastructure.admin.community.admins.DeleteCommunityAdminServiceImpl;
 import org.lucoenergia.conluz.infrastructure.admin.community.admins.DisableCommunityAdminServiceImpl;
 import org.lucoenergia.conluz.infrastructure.admin.community.admins.EnableCommunityAdminServiceImpl;
 import org.lucoenergia.conluz.infrastructure.admin.community.admins.InviteCommunityAdminServiceImpl;
@@ -66,6 +67,7 @@ public class CommunityAdminChangeNotificationArchTest extends BaseArchTest {
             DeleteMembershipServiceImpl.class,
             DisableCommunityAdminServiceImpl.class,
             EnableCommunityAdminServiceImpl.class,
+            DeleteCommunityAdminServiceImpl.class,
             // A community admin may send or resend a pending admin's invitation through the member endpoints (#482);
             // the notifier skips a member's membership
             SendInvitationServiceImpl.class,

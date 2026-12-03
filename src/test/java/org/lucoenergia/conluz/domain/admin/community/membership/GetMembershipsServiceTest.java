@@ -8,10 +8,12 @@ import org.lucoenergia.conluz.domain.admin.community.CommunityMembership;
 import org.lucoenergia.conluz.domain.admin.community.CommunityMother;
 import org.lucoenergia.conluz.domain.admin.community.CommunityNotFoundException;
 import org.lucoenergia.conluz.domain.admin.community.CommunityRole;
+import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.UserMother;
 import org.lucoenergia.conluz.domain.admin.user.token.GetOneTimeTokenService;
 import org.lucoenergia.conluz.domain.admin.user.token.OneTimeTokenPurpose;
+import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.infrastructure.admin.community.membership.GetMembershipsServiceImpl;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -19,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -28,29 +31,39 @@ import static org.mockito.Mockito.*;
 class GetMembershipsServiceTest {
 
     @Mock
+    private GetSupplyRepository getSupplyRepository;
+    @Mock
     private GetMembershipsRepository getMembershipsRepository;
     @Mock
     private GetOneTimeTokenService getOneTimeTokenService;
 
     private GetMembershipsService service() {
-        return new GetMembershipsServiceImpl(getMembershipsRepository, getOneTimeTokenService);
+        return new GetMembershipsServiceImpl(getMembershipsRepository, getOneTimeTokenService, getSupplyRepository);
     }
 
     @Test
+    @DisplayName("MEM-042 the roster reports, from one query, which members own supplies in the community")
     void findByCommunityId_delegatesToRepository() {
         Community community = CommunityMother.random().build();
-        CommunityMembership invited = new CommunityMembership.Builder().withId(UUID.randomUUID()).build();
-        CommunityMembership notInvited = new CommunityMembership.Builder().withId(UUID.randomUUID()).build();
+        User owner = UserMother.randomUser();
+        CommunityMembership invited = new CommunityMembership.Builder().withId(UUID.randomUUID()).withUser(owner)
+                .build();
+        CommunityMembership notInvited = new CommunityMembership.Builder().withId(UUID.randomUUID())
+                .withUser(UserMother.randomUser()).build();
         Instant expiry = Instant.parse("2026-01-08T00:00:00Z");
 
         when(getMembershipsRepository.findByCommunityId(community.getId())).thenReturn(List.of(invited, notInvited));
         when(getOneTimeTokenService.findValidExpiriesInCommunity(community.getId(), OneTimeTokenPurpose.INVITATION))
                 .thenReturn(Map.of(invited.getId(), expiry));
+        when(getSupplyRepository.findOwnersInCommunity(community.getId()))
+                .thenReturn(Set.of(UserId.of(owner.getId()), UserId.of(UUID.randomUUID())));
 
         List<MembershipInRoster> result = service().findByCommunityId(community.getId());
 
-        assertEquals(List.of(new MembershipInRoster(invited, expiry, false),
-                new MembershipInRoster(notInvited, null, false)), result);
+        assertEquals(List.of(new MembershipInRoster(invited, expiry, false, true),
+                new MembershipInRoster(notInvited, null, false, false)), result);
+        verify(getSupplyRepository).findOwnersInCommunity(community.getId());
+        verifyNoMoreInteractions(getSupplyRepository);
         verify(getMembershipsRepository).findByCommunityId(community.getId());
         verify(getOneTimeTokenService).findValidExpiriesInCommunity(community.getId(), OneTimeTokenPurpose.INVITATION);
     }

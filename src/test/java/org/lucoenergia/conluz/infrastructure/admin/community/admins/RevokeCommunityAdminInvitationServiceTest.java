@@ -11,6 +11,7 @@ import org.lucoenergia.conluz.domain.admin.community.admins.CommunityAdmin;
 import org.lucoenergia.conluz.domain.admin.community.admins.RevokeCommunityAdminInvitationService;
 import org.lucoenergia.conluz.domain.admin.community.get.GetCommunityRepository;
 import org.lucoenergia.conluz.domain.admin.community.membership.MembershipWithInvitation;
+import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.infrastructure.admin.community.membership.invitation.InvitationRevoking;
@@ -41,6 +42,8 @@ class RevokeCommunityAdminInvitationServiceTest {
     private static final UUID USER_ID = UUID.randomUUID();
 
     @Mock
+    private GetSupplyRepository getSupplyRepository;
+    @Mock
     private GetCommunityRepository getCommunityRepository;
     @Mock
     private InvitationRevoking revoking;
@@ -48,7 +51,8 @@ class RevokeCommunityAdminInvitationServiceTest {
     private InvitationSending sending;
 
     private RevokeCommunityAdminInvitationService service() {
-        return new RevokeCommunityAdminInvitationServiceImpl(getCommunityRepository, revoking, sending);
+        return new RevokeCommunityAdminInvitationServiceImpl(getCommunityRepository, revoking, sending,
+                getSupplyRepository);
     }
 
     @Test

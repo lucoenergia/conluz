@@ -16,7 +16,7 @@ import java.util.UUID;
  */
 @Schema(requiredProperties = {"id", "user", "communityId", "role", "personalId", "fullName", "memberNumber",
         "contactEmail", "address", "phoneNumber", "enabled", "acceptedAt", "invitedAt", "invitationExpiresAt",
-        "lastActiveAdmin", "capabilities"})
+        "lastActiveAdmin", "ownsSupplies", "capabilities"})
 public class MembershipResponse {
 
     private final UUID id;
@@ -58,6 +58,11 @@ public class MembershipResponse {
             + "suspended admin, or one whose account is disabled, is never the last one. Independent of "
             + "capabilities.canUpdateRole and capabilities.canDelete, which say whether the caller may ask for it.")
     private final boolean lastActiveAdmin;
+    @Schema(description = "Whether deleting this membership would be refused right now with "
+            + "MEMBERSHIP_OWNS_SUPPLIES: true when the member owns a supply in this community, enabled or not. "
+            + "Supplies in other communities do not count. Independent of capabilities.canDelete, which says whether "
+            + "the caller may ask for it.")
+    private final boolean ownsSupplies;
 
     @Schema(description = "What the caller may do with this membership.")
     private final MembershipCapabilitiesResponse capabilities;
@@ -79,6 +84,7 @@ public class MembershipResponse {
         this.invitedAt = membership.getInvitedAt();
         this.invitationExpiresAt = member.invitationExpiresAt();
         this.lastActiveAdmin = member.lastActiveAdmin();
+        this.ownsSupplies = member.ownsSupplies();
         this.capabilities = capabilities;
     }
 
@@ -140,6 +146,10 @@ public class MembershipResponse {
 
     public boolean isLastActiveAdmin() {
         return lastActiveAdmin;
+    }
+
+    public boolean isOwnsSupplies() {
+        return ownsSupplies;
     }
 
     public MembershipCapabilitiesResponse getCapabilities() {
