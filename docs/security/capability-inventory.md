@@ -112,7 +112,7 @@ with no guard".
 | `canUpdate` | `canUpdateCommunity` |
 | `canEnable` | `canEnableCommunity` |
 | `canDisable` | `canDisableCommunity` |
-| `canManageAdmins` | `canManageCommunityAdmins` (invite, list, resend and revoke the invitation of, enable, disable and delete the community's admins) |
+| `canManageAdmins` | `canManageCommunityAdmins` (invite, list, resend and revoke the invitation of and delete the community's admins; enabling and disabling them is guarded by `canChangeCommunityAdminState`, the same callers less their own admin membership, reported to nobody — see below) |
 | `canManage` | `canManageCommunity`; `canManageCommunityContact` (replace the contact channels: the same callers allowed, but a non-member platform admin is answered 404 rather than 403) |
 | `canManageMemberships` | `canManageMemberships` |
 | `canRegisterMembers` | `canRegisterMembers` |
@@ -203,20 +203,18 @@ web gate the link on both capabilities.
 | Capability | Guard |
 |---|---|
 | `canRead` | `canReadUser` |
-| `canEnable` | `canEnableUser` |
-| `canDisable` | `canDisableUser` |
 | `canRevokePlatformAdmin` | `canRevokePlatformAdmin` |
 | `canListSupplies` | `canListSuppliesOfUser` |
 
-`canEnable` and `canDisable` are `false` for every caller on any other user: a community
-admin may not change another user's account, whatever their role in that user's communities (#415,
-ACC-008), and neither may a platform admin (#446, ACC-020). A platform admin receives another user's
+A community admin may not change another user's account, whatever their role in that user's
+communities (#415, ACC-008), and neither may a platform admin (#446, ACC-020). A platform admin receives another user's
 `UserResponse` only through a community it administers, and then gets what a community admin gets,
 plus `canRevokePlatformAdmin`, which stays for the role management. `canEdit` and
 `canGrantPlatformAdmin` were removed in #447 with the endpoints they reported: an account is no longer
 edited by id, and the role is granted only by accepting an invitation (ACC-014). `canDelete` was removed
 in #663 with `DELETE /users/{userId}` (ADR-0009 §7): an account is deleted only with its last membership
-(MEM-040).
+(MEM-040). `canEnable` and `canDisable`, which were `false` for every caller and target, were removed in #667 with
+`POST /users/{userId}/enable|disable` (ADR-0009 §2, ACC-024): an account is disabled only by the operator.
 
 `canListSupplies` predicts whether `GET /users/{userId}/supplies` is **allowed**, and it predicts
 that exactly: the guard behind it is unchanged by what the listing returns. What the listing is
@@ -245,8 +243,8 @@ any of them.
 does not reveal what the listing withholds.
 
 Contact details go through `PUT /users/profile`, which any authenticated caller may use and so needs
-no capability. `canEnable`, `canDisable` and `canRevokePlatformAdmin` are always `false` when the user
-is the caller — nobody may act on themselves that way, admins included.
+no capability. `canRevokePlatformAdmin` is always `false` when the user is the caller — nobody may strip their
+own role, admins included.
 
 ### Platform admin — `PlatformAdminResponse.capabilities`
 
@@ -310,7 +308,8 @@ A client offers the removal only when `ownsSupplies` is `false` too.
 disable the account (#415, MEM-027). They are decided on the membership in hand, role included: only
 an active admin of the community, and only on a `COMMUNITY_MEMBER` membership, so an admin's row
 reports both `false` — the platform admin suspends admins through `/communities/{communityId}/admins`
-(`canManageAdmins`). Both stay `true` whatever the membership's current state; whether it is enabled
+(`canManageAdmins`). The caller's own row reports both `false` too: nobody suspends their own membership (MEM-043),
+which the guard refuses with 403 rather than the 404 an admin's membership gets. Both stay `true` whatever the membership's current state; whether it is enabled
 right now is `MembershipResponse.enabled`. They are separate fields, like the user's and the
 community's `canEnable`/`canDisable`, because they are separate controls to offer.
 
@@ -339,6 +338,8 @@ membership capability that may query — once for a single membership, once for 
 | `visibleSuppliesOfUser` | As above: it bounds which of a user's supplies `GET /users/{userId}/supplies` returns, after `canListSuppliesOfUser` — reported as `user.canListSupplies` and `membership.canListSupplies` — has let the request through. |
 | `visibleUsers` | As above: it bounds which users `GET /users` returns, and which of their memberships each row carries, after `canListUsers` — reported as `platform.canListUsers` — has let the request through. |
 | `isCurrentUser` | A fact the client already has. The rules that care about it fold it in and are reported themselves. |
+| `canChangeCommunityAdminState` | `canManageCommunityAdmins` — reported as `community.canManageAdmins` — with the caller's own admin membership left out (MEM-043). Which row is the caller's own is a fact the client already has, and the admins listing carries no capabilities per row. |
+| `canReadCommunityContact` | `canReadCommunity` — reported as `community.canRead` — and, beyond it, the holder of a suspended membership of the community (MEM-043, CTC-001). That holder is never sent the community, so no capability could reach them; they learn of it from `suspendedMemberships` on the current user, which exists to offer this one read. |
 
 ### Capabilities with no guard
 
