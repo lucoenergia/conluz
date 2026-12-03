@@ -8,6 +8,7 @@ import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusChange;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusChangeNotFoundException;
 import org.lucoenergia.conluz.domain.shared.SupplyId;
 import org.lucoenergia.conluz.domain.shared.UserId;
+import org.lucoenergia.conluz.infrastructure.admin.user.lock.ActingAccountLock;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,19 +24,24 @@ public class CorrectSupplyStatusDateServiceImpl implements CorrectSupplyStatusDa
     private final GetSupplyStatusChangeRepository getStatusChangeRepository;
     private final CorrectSupplyStatusChangeRepository correctStatusChangeRepository;
     private final Clock clock;
+    private final ActingAccountLock actingAccountLock;
 
     public CorrectSupplyStatusDateServiceImpl(SupplyStatusChanges statusChanges,
                                               GetSupplyStatusChangeRepository getStatusChangeRepository,
                                               CorrectSupplyStatusChangeRepository correctStatusChangeRepository,
-                                              Clock clock) {
+                                              Clock clock,
+                                              ActingAccountLock actingAccountLock) {
         this.statusChanges = statusChanges;
         this.getStatusChangeRepository = getStatusChangeRepository;
         this.correctStatusChangeRepository = correctStatusChangeRepository;
         this.clock = clock;
+        this.actingAccountLock = actingAccountLock;
     }
 
     @Override
     public Supply correct(SupplyId supplyId, LocalDate effectiveDate, UserId correctedBy) {
+        // The correction names who made it (ACC-023); the user row comes before the supply in the lock order
+        actingAccountLock.lock(correctedBy);
         Supply supply = statusChanges.lockAndGet(supplyId);
         // The last change and, when there is one, the change before it, which bounds the new date (SUP-015)
         List<SupplyStatusChange> latest = getStatusChangeRepository.findLatest(supplyId, 2);

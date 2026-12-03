@@ -16,4 +16,14 @@ public interface LockUserRepository {
      * @return {@code true} if the user exists and is now locked, {@code false} if there is no such user
      */
     boolean lock(UserId userId);
+
+    /**
+     * Locks the user row as a row another row is about to reference, until the end of the caller's transaction:
+     * {@code FOR KEY SHARE}, the lock the foreign-key check itself takes. It waits for a deletion of the account in
+     * progress and blocks one until the caller's transaction ends, and conflicts with no other lock on the row. Taken
+     * at the user's place in the lock order, before the rows the caller writes.
+     *
+     * @return {@code true} if the user exists and is now locked, {@code false} if there is no such user
+     */
+    boolean lockAsReferenced(UserId userId);
 }

@@ -13,6 +13,7 @@ import org.lucoenergia.conluz.domain.admin.user.platformadmin.invitation.UserAlr
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.UserPersonalId;
 import org.lucoenergia.conluz.infrastructure.admin.user.create.PasswordlessAccountRegistration;
+import org.lucoenergia.conluz.infrastructure.admin.user.lock.ActingAccountLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -34,6 +35,7 @@ public class InvitePlatformAdminServiceImpl implements InvitePlatformAdminServic
     private final CreatePlatformAdminInvitationRepository createInvitationRepository;
     private final PlatformAdminInvitationSending sending;
     private final Clock clock;
+    private final ActingAccountLock actingAccountLock;
 
     public InvitePlatformAdminServiceImpl(PasswordlessAccountRegistration passwordlessAccountRegistration,
                                           LockUserRepository lockUserRepository,
@@ -41,7 +43,8 @@ public class InvitePlatformAdminServiceImpl implements InvitePlatformAdminServic
                                           LockPlatformAdminInvitationRepository lockInvitationRepository,
                                           CreatePlatformAdminInvitationRepository createInvitationRepository,
                                           PlatformAdminInvitationSending sending,
-                                          Clock clock) {
+                                          Clock clock,
+                                          ActingAccountLock actingAccountLock) {
         this.passwordlessAccountRegistration = passwordlessAccountRegistration;
         this.lockUserRepository = lockUserRepository;
         this.getUserRepository = getUserRepository;
@@ -49,6 +52,7 @@ public class InvitePlatformAdminServiceImpl implements InvitePlatformAdminServic
         this.createInvitationRepository = createInvitationRepository;
         this.sending = sending;
         this.clock = clock;
+        this.actingAccountLock = actingAccountLock;
     }
 
     @Override
@@ -58,6 +62,8 @@ public class InvitePlatformAdminServiceImpl implements InvitePlatformAdminServic
         sending.requireAvailable();
 
         String normalized = passwordlessAccountRegistration.requireValid(personalId);
+        // The invitation names who sent it (ACC-023)
+        actingAccountLock.lock(invitedBy);
         // An existing account is found silently and never written: everything below reads it only to refuse, and
         // the invitation holds the name and email the inviter typed
         UserId userId = passwordlessAccountRegistration.findOrCreate(normalized, fullName, email);

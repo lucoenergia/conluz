@@ -12,6 +12,7 @@ import org.lucoenergia.conluz.domain.admin.user.lock.LockUserRepository;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.UserPersonalId;
 import org.lucoenergia.conluz.infrastructure.admin.user.create.PasswordlessAccountRegistration;
+import org.lucoenergia.conluz.infrastructure.admin.user.lock.ActingAccountLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -38,15 +39,18 @@ public class MembershipRegistration {
     private final PasswordlessAccountRegistration passwordlessAccountRegistration;
     private final LockUserRepository lockUserRepository;
     private final CreateMembershipRepository createMembershipRepository;
+    private final ActingAccountLock actingAccountLock;
 
     public MembershipRegistration(GetCommunityRepository getCommunityRepository,
                                   PasswordlessAccountRegistration passwordlessAccountRegistration,
                                   LockUserRepository lockUserRepository,
-                                  CreateMembershipRepository createMembershipRepository) {
+                                  CreateMembershipRepository createMembershipRepository,
+                                  ActingAccountLock actingAccountLock) {
         this.getCommunityRepository = getCommunityRepository;
         this.passwordlessAccountRegistration = passwordlessAccountRegistration;
         this.lockUserRepository = lockUserRepository;
         this.createMembershipRepository = createMembershipRepository;
+        this.actingAccountLock = actingAccountLock;
     }
 
     /**
@@ -62,6 +66,8 @@ public class MembershipRegistration {
 
         getCommunityRepository.findById(communityId)
                 .orElseThrow(() -> new CommunityNotFoundException(communityId));
+        // The membership names who invited it (ACC-023)
+        actingAccountLock.lock(registeredBy);
 
         UserId userId = passwordlessAccountRegistration.findOrCreate(normalized, record.fullName(),
                 record.contactEmail());
