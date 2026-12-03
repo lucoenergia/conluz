@@ -7800,14 +7800,6 @@
       "UserCapabilitiesResponse" : {
         "description" : "What the caller may do with this user.",
         "properties" : {
-          "canDisable" : {
-            "description" : "Whether the caller may disable this user. Always false when the user is the caller. False on any other user, for every caller: nobody may disable another user's account; a community admin disables the membership instead.",
-            "type" : "boolean"
-          },
-          "canEnable" : {
-            "description" : "Whether the caller may enable this user. Always false when the user is the caller. False on any other user, for every caller: nobody may enable another user's account.",
-            "type" : "boolean"
-          },
           "canListSupplies" : {
             "description" : "Whether the caller may list this user's supplies (GET /api/v1/users/{userId}/supplies). Deliberately narrower than canRead: reading a user is not reading their supply data, so a community admin may list only the supplies in the communities they administer. Predicts whether the call is allowed, not what it returns: the listing carries only the supplies the caller may read one by one — all of them for the user themselves, otherwise those in communities the caller administers.",
             "type" : "boolean"
@@ -7822,8 +7814,6 @@
           }
         },
         "required" : [
-          "canDisable",
-          "canEnable",
           "canListSupplies",
           "canRead",
           "canRevokePlatformAdmin"
@@ -13449,7 +13439,7 @@
     },
     "/api/v1/communities/{communityId}/memberships/{userId}/disable" : {
       "post" : {
-        "description" : "Disables a member's membership of this community: from the member's next request it grants no access to this community, while their other communities are unaffected, and no invitation is sent to it. Only the membership is written, never the account, which the person shares with their other communities. Disabling a disabled membership changes nothing. A pending membership's invitation link is revoked in the same request; enabling the membership again issues none, so the invitation must be resent.\n\nThis is how a community suspends a member: a community admin cannot disable the account itself (`POST /api/v1/users/{userId}/disable`).\n\nOnly memberships with the COMMUNITY_MEMBER role, pending or accepted: a membership with any other role, or none, is answered 404. Admin memberships are disabled by the platform admin (`POST /api/v1/communities/{communityId}/admins/{userId}/disable`).\n\n**Required: Community Admin of this community.** A platform admin who is not one is refused with 403. Nobody may disable their own membership: that request is refused with 403 and changes nothing.\n",
+        "description" : "Disables a member's membership of this community: from the member's next request it grants no access to this community, while their other communities are unaffected, and no invitation is sent to it. Only the membership is written, never the account, which the person shares with their other communities. Disabling a disabled membership changes nothing. A pending membership's invitation link is revoked in the same request; enabling the membership again issues none, so the invitation must be resent.\n\nThis is how a community suspends a member: no operation disables the account itself.\n\nOnly memberships with the COMMUNITY_MEMBER role, pending or accepted: a membership with any other role, or none, is answered 404. Admin memberships are disabled by the platform admin (`POST /api/v1/communities/{communityId}/admins/{userId}/disable`).\n\n**Required: Community Admin of this community.** A platform admin who is not one is refused with 403. Nobody may disable their own membership: that request is refused with 403 and changes nothing.\n",
         "operationId" : "disableMembership",
         "parameters" : [
           {
@@ -29149,246 +29139,6 @@
           }
         ],
         "summary" : "Retrieves a single user by ID",
-        "tags" : [
-          "Users"
-        ]
-      }
-    },
-    "/api/v1/users/{userId}/disable" : {
-      "post" : {
-        "description" : "    This endpoint is designed to disable a user within the system by specifying the user's unique identifier in the endpoint path.\n\n    This operation requires proper authentication, through an authentication token, to ensure secure access.\n    **Required: nobody may use it on another user's account, and you cannot disable your own account.** Nobody may disable another user's account: neither a Community Admin, whatever their role in the user's communities (#415), nor a Platform Admin (#446). A caller who cannot see the user is answered 404; one who can is answered 403.\n\n    The account is shared by every community the person belongs to (#415). To suspend a member in one community, enable or disable their membership instead (`POST /api/v1/communities/{communityId}/memberships/{userId}/enable` or `/disable`).\n\n    Upon a successful request, the server responds with an HTTP status code of 200, indicating that the user has been disabled.\n\n    The endpoint provides an effective means to temporarily suspend user accounts or restrict access, crucial for security and user management purposes.\n\n    In cases where the disablement encounters errors, the server returns an appropriate error status code along with a descriptive error message to guide clients in addressing and resolving the issue.\n",
-        "operationId" : "disableUser",
-        "parameters" : [
-          {
-            "in" : "path",
-            "name" : "userId",
-            "required" : true,
-            "schema" : {
-              "format" : "uuid",
-              "type" : "string"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "description" : "User disabled successfully"
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "The request contains invalid data.",
-                  "status" : 400,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "The request contains invalid data."
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "You are not authorized to make this request.",
-                  "status" : 401,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "You are not authorized to make this request."
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "examples" : {
-                  "Not authorized" : {
-                    "description" : "Not authorized",
-                    "value" : {
-                      "message" : "You are not authorized to make this request.",
-                      "status" : 403,
-                      "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                    }
-                  },
-                  "Password change required" : {
-                    "description" : "Password change required",
-                    "value" : {
-                      "errors" : [
-                        {
-                          "code" : "USER_PASSWORD_CHANGE_REQUIRED",
-                          "message" : "You must change your password before you can continue.",
-                          "params" : null
-                        }
-                      ],
-                      "message" : "You must change your password before you can continue.",
-                      "status" : 403,
-                      "timestamp" : "2026-10-06T10:10:25.534035352+02:00",
-                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                    }
-                  }
-                },
-                "schema" : {
-                  "$ref" : "#/components/schemas/RestError"
-                }
-              }
-            },
-            "description" : "You are not authorized to make this request, or your password must be changed first (`USER_PASSWORD_CHANGE_REQUIRED`). Nobody may change another user's account: a caller who can see the user is refused, whatever their role in that user's communities and whether or not they are a platform admin, because the account is shared by every community the person belongs to. While `mustChangePassword` is true on `GET /api/v1/users/current`, every request other than reading the current user, changing the password and logging out is refused."
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "The requested data can not be found. Please check you are authorised or this content exists.",
-                  "status" : 404,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "The requested data can not be found. Please check you are authorised or this content exists."
-          },
-          "500" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "There was a problem processing your request.",
-                  "status" : 500,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "There was a problem processing your request."
-          }
-        },
-        "security" : [
-          {
-            "bearerToken" : [ ]
-          }
-        ],
-        "summary" : "Disables a user by ID",
-        "tags" : [
-          "Users"
-        ]
-      }
-    },
-    "/api/v1/users/{userId}/enable" : {
-      "post" : {
-        "description" : "This endpoint serves the purpose of enabling a previously disabled user within the system, with the user's unique identifier specified in the endpoint path.\n\nProper authentication, through an authentication token, is required for secure access.\n**Required: nobody may use it on another user's account, and you cannot enable your own account.** Nobody may enable another user's account: neither a Community Admin, whatever their role in the user's communities (#415), nor a Platform Admin (#446). A caller who cannot see the user is answered 404; one who can is answered 403.\n\nThe account is shared by every community the person belongs to (#415). To suspend a member in one community, enable or disable their membership instead (`POST /api/v1/communities/{communityId}/memberships/{userId}/enable` or `/disable`).\n\nUpon a successful request, the server responds with an HTTP status code of 200, indicating that the user has been successfully enabled.\n\nThis endpoint provides a crucial mechanism for restoring user access or lifting restrictions, supporting effective user management.\n\nIn situations where the enabling process encounters errors, the server responds with an appropriate error status code, accompanied by a descriptive error message to assist clients in diagnosing and resolving the issue.",
-        "operationId" : "enableUser",
-        "parameters" : [
-          {
-            "in" : "path",
-            "name" : "userId",
-            "required" : true,
-            "schema" : {
-              "format" : "uuid",
-              "type" : "string"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "description" : "User enabled successfully"
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "The request contains invalid data.",
-                  "status" : 400,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "The request contains invalid data."
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "You are not authorized to make this request.",
-                  "status" : 401,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "You are not authorized to make this request."
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "examples" : {
-                  "Not authorized" : {
-                    "description" : "Not authorized",
-                    "value" : {
-                      "message" : "You are not authorized to make this request.",
-                      "status" : 403,
-                      "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                    }
-                  },
-                  "Password change required" : {
-                    "description" : "Password change required",
-                    "value" : {
-                      "errors" : [
-                        {
-                          "code" : "USER_PASSWORD_CHANGE_REQUIRED",
-                          "message" : "You must change your password before you can continue.",
-                          "params" : null
-                        }
-                      ],
-                      "message" : "You must change your password before you can continue.",
-                      "status" : 403,
-                      "timestamp" : "2026-10-06T10:10:25.534035352+02:00",
-                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                    }
-                  }
-                },
-                "schema" : {
-                  "$ref" : "#/components/schemas/RestError"
-                }
-              }
-            },
-            "description" : "You are not authorized to make this request, or your password must be changed first (`USER_PASSWORD_CHANGE_REQUIRED`). Nobody may change another user's account: a caller who can see the user is refused, whatever their role in that user's communities and whether or not they are a platform admin, because the account is shared by every community the person belongs to. While `mustChangePassword` is true on `GET /api/v1/users/current`, every request other than reading the current user, changing the password and logging out is refused."
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "The requested data can not be found. Please check you are authorised or this content exists.",
-                  "status" : 404,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "The requested data can not be found. Please check you are authorised or this content exists."
-          },
-          "500" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "There was a problem processing your request.",
-                  "status" : 500,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "There was a problem processing your request."
-          }
-        },
-        "security" : [
-          {
-            "bearerToken" : [ ]
-          }
-        ],
-        "summary" : "Enables a user by ID",
         "tags" : [
           "Users"
         ]

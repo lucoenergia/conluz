@@ -59,9 +59,9 @@ class UserCapabilitiesEndpointTest extends BaseControllerTest {
                 .andExpect(jsonPath("$.platformCapabilities.canAdministerPlatform").value(true))
                 .andExpect(jsonPath("$.platformCapabilities.canSyncPrices").value(true))
                 .andExpect(jsonPath("$.capabilities.canRead").value(true))
-                // Nobody may delete, disable or de-admin themselves, platform admins included.
+                // No operation deletes or disables an account, and nobody may de-admin themselves.
                 .andExpect(jsonPath("$.capabilities.canDelete").doesNotExist())
-                .andExpect(jsonPath("$.capabilities.canDisable").value(false))
+                .andExpect(jsonPath("$.capabilities.canDisable").doesNotExist())
                 .andExpect(jsonPath("$.capabilities.canRevokePlatformAdmin").value(false));
     }
 
@@ -127,6 +127,24 @@ class UserCapabilitiesEndpointTest extends BaseControllerTest {
     }
 
     @Test
+    @DisplayName("ACC-024 enabling and disabling an account are no longer operations: neither is published, nor "
+            + "the user capabilities that offered them")
+    void enablingAndDisablingAnAccountAreNotOperations() throws Exception {
+        mockMvc.perform(get("/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/v1/users/{userId}/enable']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/v1/users/{userId}/disable']").doesNotExist())
+                .andExpect(jsonPath("$.components.schemas.UserCapabilitiesResponse.properties.canEnable")
+                        .doesNotExist())
+                .andExpect(jsonPath("$.components.schemas.UserCapabilitiesResponse.properties.canDisable")
+                        .doesNotExist())
+                .andExpect(jsonPath("$.components.schemas.MembershipCapabilitiesResponse.properties.canEnable")
+                        .exists())
+                .andExpect(jsonPath("$.components.schemas.MembershipCapabilitiesResponse.properties.canDisable")
+                        .exists());
+    }
+
+    @Test
     @DisplayName("ACC-008 a community admin is offered reading a member, but no change to their account")
     void theDetailEndpointReportsWhatAnAdminMayDoToAMember() throws Exception {
         Community community = createCommunityRepository.create(CommunityMother.random().build());
@@ -137,8 +155,8 @@ class UserCapabilitiesEndpointTest extends BaseControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.capabilities.canRead").value(true))
                 .andExpect(jsonPath("$.capabilities.canDelete").doesNotExist())
-                .andExpect(jsonPath("$.capabilities.canEnable").value(false))
-                .andExpect(jsonPath("$.capabilities.canDisable").value(false))
+                .andExpect(jsonPath("$.capabilities.canEnable").doesNotExist())
+                .andExpect(jsonPath("$.capabilities.canDisable").doesNotExist())
                 .andExpect(jsonPath("$.capabilities.canListSupplies").value(true))
                 // Managing the platform-admin role is not a community admin's to do.
                 .andExpect(jsonPath("$.capabilities.canRevokePlatformAdmin").value(false));
@@ -172,8 +190,8 @@ class UserCapabilitiesEndpointTest extends BaseControllerTest {
                 .andExpect(jsonPath("$.capabilities.canRead").value(true))
                 .andExpect(jsonPath("$.capabilities.canListSupplies").value(true))
                 .andExpect(jsonPath("$.capabilities.canDelete").doesNotExist())
-                .andExpect(jsonPath("$.capabilities.canEnable").value(false))
-                .andExpect(jsonPath("$.capabilities.canDisable").value(false))
+                .andExpect(jsonPath("$.capabilities.canEnable").doesNotExist())
+                .andExpect(jsonPath("$.capabilities.canDisable").doesNotExist())
                 .andExpect(jsonPath("$.capabilities.canRevokePlatformAdmin").value(true));
     }
 
@@ -186,8 +204,8 @@ class UserCapabilitiesEndpointTest extends BaseControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, loginAsCommunityAdmin(community.getId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.capabilities.canDelete").doesNotExist())
-                .andExpect(jsonPath("$.capabilities.canEnable").value(false))
-                .andExpect(jsonPath("$.capabilities.canDisable").value(false));
+                .andExpect(jsonPath("$.capabilities.canEnable").doesNotExist())
+                .andExpect(jsonPath("$.capabilities.canDisable").doesNotExist());
     }
 
     @Test

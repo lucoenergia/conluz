@@ -5,11 +5,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.community.Community;
 import org.lucoenergia.conluz.domain.admin.user.User;
-import org.lucoenergia.conluz.domain.admin.user.disable.DisableUserRepository;
 import org.lucoenergia.conluz.domain.admin.user.platformadmin.GetPlatformAdminsRepository;
 import org.lucoenergia.conluz.domain.admin.user.platformadmin.LastPlatformAdminException;
 import org.lucoenergia.conluz.domain.admin.user.platformadmin.ManagePlatformAdminAccessService;
 import org.lucoenergia.conluz.domain.shared.UserId;
+import org.lucoenergia.conluz.infrastructure.admin.user.AccountStateTestSupport;
+import org.lucoenergia.conluz.infrastructure.admin.user.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.Map;
@@ -25,7 +26,7 @@ class PlatformAdminInvitationAcceptanceTest extends BasePlatformAdminInvitationT
     private static final String WRONG_CODE_LOG = "Refused invitation token: ip=%s, reason=WRONG_CONFIRMATION_CODE";
 
     @Autowired
-    private DisableUserRepository disableUserRepository;
+    private UserRepository userRepository;
     @Autowired
     private ManagePlatformAdminAccessService managePlatformAdminAccessService;
     @Autowired
@@ -323,7 +324,7 @@ class PlatformAdminInvitationAcceptanceTest extends BasePlatformAdminInvitationT
     @DisplayName("ACC-014 MEM-015 a disabled account that accepts gets the role and still cannot log in")
     void aDisabledAccount_getsTheRole_andCannotLogIn() throws Exception {
         PlatformInvitation invitation = invited(loginAsPlatformAdmin());
-        disableUserRepository.disable(UserId.of(invitation.userId()), clock.instant());
+        AccountStateTestSupport.markDisabled(userRepository, invitation.userId(), clock.instant());
         String password = newPassword();
 
         inspect(invitation.token(), "192.0.2.170").andExpect(status().isOk());

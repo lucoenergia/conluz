@@ -183,16 +183,6 @@ public class CommunityAccessGuardImpl implements CommunityAccessGuard {
     }
 
     @Override
-    public boolean canEnableUser(UUID userId) {
-        return userAccessGuard.canEnableUser(userId);
-    }
-
-    @Override
-    public boolean canDisableUser(UUID userId) {
-        return userAccessGuard.canDisableUser(userId);
-    }
-
-    @Override
     public boolean canListUsers() {
         return userAccessGuard.canListUsers();
     }

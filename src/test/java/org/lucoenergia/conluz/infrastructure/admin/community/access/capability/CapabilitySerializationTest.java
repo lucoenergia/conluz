@@ -51,8 +51,7 @@ class CapabilitySerializationTest {
                 Set.of("canRead", "canManage"));
 
         assertKeys(UserCapabilitiesResponse.builder().build(),
-                Set.of("canRead", "canEnable", "canDisable",
-                        "canRevokePlatformAdmin", "canListSupplies"));
+                Set.of("canRead", "canRevokePlatformAdmin", "canListSupplies"));
 
         assertKeys(MembershipCapabilitiesResponse.builder().build(),
                 Set.of("canUpdateRole", "canDelete", "canManageInvestment", "canReadPayback", "canInvite",

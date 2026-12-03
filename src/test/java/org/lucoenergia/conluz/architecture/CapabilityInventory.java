@@ -124,8 +124,6 @@ final class CapabilityInventory {
 
         // --- user ---
         report("canReadUser", capability(USER, "canRead"));
-        report("canEnableUser", capability(USER, "canEnable"));
-        report("canDisableUser", capability(USER, "canDisable"));
         report("canRevokePlatformAdmin",
                 capability(USER, "canRevokePlatformAdmin"),
                 capability(PLATFORM_ADMIN, "canRevoke"));

@@ -8,11 +8,12 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.lucoenergia.conluz.domain.admin.community.Community;
 import org.lucoenergia.conluz.domain.admin.community.CommunityRole;
 import org.lucoenergia.conluz.domain.admin.user.User;
-import org.lucoenergia.conluz.domain.admin.user.disable.DisableUserService;
 import org.lucoenergia.conluz.domain.admin.user.token.CreateOneTimeTokenService;
 import org.lucoenergia.conluz.domain.admin.user.token.OneTimeTokenPurpose;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.infrastructure.admin.community.MembershipStateTestSupport;
+import org.lucoenergia.conluz.infrastructure.admin.user.AccountStateTestSupport;
+import org.lucoenergia.conluz.infrastructure.admin.user.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -34,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class UnusableInvitationTokenControllerTest extends BaseInvitationAcceptanceTest {
 
     @Autowired
-    private DisableUserService disableUserService;
+    private UserRepository userRepository;
     @Autowired
     private CreateOneTimeTokenService createOneTimeTokenService;
     @Autowired
@@ -166,7 +167,7 @@ class UnusableInvitationTokenControllerTest extends BaseInvitationAcceptanceTest
             }
             case DISABLED_ACCOUNT -> {
                 InvitedAccount invited = invitedAccountWithPassword();
-                disableUserService.disable(UserId.of(invited.user().getId()));
+                AccountStateTestSupport.markDisabled(userRepository, invited.user().getId(), clock.instant());
                 // A disabled account cannot log in, so the token is presented by someone else on the authenticated
                 // endpoint
                 yield new Case(invited.member().token(), loginUser(newUser()));

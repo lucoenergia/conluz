@@ -49,15 +49,12 @@ class UserCapabilitiesAssemblerTest {
                 assembler().assembleWithLoadedMemberships(CapabilityFixtures.platformAdmin(), target);
 
         assertFalse(capabilities.isCanRead());
-        assertFalse(capabilities.isCanEnable());
-        assertFalse(capabilities.isCanDisable());
         assertFalse(capabilities.isCanListSupplies());
         assertTrue(capabilities.isCanRevokePlatformAdmin());
     }
 
     /**
-     * Nobody may delete, enable or disable themselves, admins included -- and an admin may not strip
-     * their own platform-admin flag either. Reading stays open; editing through the administrative
+     * An admin may not strip their own platform-admin flag. Reading stays open; editing through the administrative
      * endpoint needs a community the caller administers, which a platform admin with no membership
      * does not have, so it changes its own contact details through PUT /api/v1/users/profile.
      */
@@ -68,13 +65,11 @@ class UserCapabilitiesAssemblerTest {
         UserCapabilitiesResponse capabilities = assembler().assembleWithLoadedMemberships(caller, caller);
 
         assertTrue(capabilities.isCanRead());
-        assertFalse(capabilities.isCanEnable());
-        assertFalse(capabilities.isCanDisable());
         assertFalse(capabilities.isCanRevokePlatformAdmin());
     }
 
     @Test
-    @DisplayName("ACC-008 a community admin may read a member of their community, but not change their account")
+    @DisplayName("ACC-008 a community admin may read a member of their community, and list their supplies, but not manage the platform-admin role")
     void aCommunityAdminMayReadAMemberOfTheirCommunityButNotChangeTheirAccount() {
         Community community = CapabilityFixtures.community();
         User target = CapabilityFixtures.memberOf(community);
@@ -83,8 +78,6 @@ class UserCapabilitiesAssemblerTest {
                 assembler().assembleWithLoadedMemberships(CapabilityFixtures.adminOf(community), target);
 
         assertTrue(capabilities.isCanRead());
-        assertFalse(capabilities.isCanEnable());
-        assertFalse(capabilities.isCanDisable());
         assertTrue(capabilities.isCanListSupplies());
         assertFalse(capabilities.isCanRevokePlatformAdmin());
     }
@@ -122,8 +115,6 @@ class UserCapabilitiesAssemblerTest {
 
         assertTrue(capabilities.isCanRead());
         assertTrue(capabilities.isCanListSupplies());
-        assertFalse(capabilities.isCanEnable());
-        assertFalse(capabilities.isCanDisable());
     }
 
     @Test
@@ -133,8 +124,6 @@ class UserCapabilitiesAssemblerTest {
                         CapabilityFixtures.userWithNoMemberships());
 
         assertFalse(capabilities.isCanRead());
-        assertFalse(capabilities.isCanEnable());
-        assertFalse(capabilities.isCanDisable());
         assertFalse(capabilities.isCanRevokePlatformAdmin());
         assertFalse(capabilities.isCanListSupplies());
     }
@@ -288,7 +277,6 @@ class UserCapabilitiesAssemblerTest {
     }
 
     private static List<Boolean> flags(UserCapabilitiesResponse c) {
-        return List.of(c.isCanRead(), c.isCanEnable(), c.isCanDisable(),
-                c.isCanRevokePlatformAdmin(), c.isCanListSupplies());
+        return List.of(c.isCanRead(), c.isCanRevokePlatformAdmin(), c.isCanListSupplies());
     }
 }

@@ -125,9 +125,7 @@ class PlatformAdminRefusedEndpointsControllerTest extends BaseControllerTest {
         assertEveryCallIsRefused(List.of(
                 call(403, HttpMethod.GET, "/api/v1/users"),
                 call(404, HttpMethod.GET, "/api/v1/users/{u}"),
-                call(404, HttpMethod.GET, "/api/v1/users/{u}/supplies"),
-                call(404, HttpMethod.POST, "/api/v1/users/{u}/enable"),
-                call(404, HttpMethod.POST, "/api/v1/users/{u}/disable")));
+                call(404, HttpMethod.GET, "/api/v1/users/{u}/supplies")));
     }
 
     @Test

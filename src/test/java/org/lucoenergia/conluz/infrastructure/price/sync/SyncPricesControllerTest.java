@@ -19,7 +19,6 @@ import org.lucoenergia.conluz.domain.admin.community.create.CreateCommunityRepos
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.UserMother;
 import org.lucoenergia.conluz.domain.admin.user.create.CreateUserRepository;
-import org.lucoenergia.conluz.domain.admin.user.disable.DisableUserRepository;
 import org.lucoenergia.conluz.domain.admin.user.platformadmin.ManagePlatformAdminRepository;
 import org.lucoenergia.conluz.domain.price.PriceByHour;
 import org.lucoenergia.conluz.domain.price.get.GetPriceRepository;
@@ -28,6 +27,8 @@ import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.infrastructure.price.OmieConfig;
 import org.lucoenergia.conluz.infrastructure.shared.BaseControllerTest;
 import org.lucoenergia.conluz.infrastructure.shared.db.influxdb.InfluxDbConnectionManager;
+import org.lucoenergia.conluz.infrastructure.admin.user.AccountStateTestSupport;
+import org.lucoenergia.conluz.infrastructure.admin.user.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.ResultActions;
@@ -85,13 +86,13 @@ class SyncPricesControllerTest extends BaseControllerTest {
     private static final String WRONG_COUNT = "omie_quarter_prices_wrong_count.txt";
 
     @Autowired
+    private UserRepository userRepository;
+    @Autowired
     private CreateUserRepository createUserRepository;
     @Autowired
     private CreateCommunityRepository createCommunityRepository;
     @Autowired
     private ManagePlatformAdminRepository managePlatformAdminRepository;
-    @Autowired
-    private DisableUserRepository disableUserRepository;
     @Autowired
     private PersistOmiePricesRepository persistOmiePricesRepository;
     @Autowired
@@ -334,7 +335,7 @@ class SyncPricesControllerTest extends BaseControllerTest {
     void aDisabledPlatformAdminIsUnauthorized() throws Exception {
         User user = persistedPlatformAdmin();
         String token = loginUser(user);
-        disableUserRepository.disable(UserId.of(user.getId()), clock.instant());
+        AccountStateTestSupport.markDisabled(userRepository, user.getId(), clock.instant());
 
         sync(token, "2026-03-28", "2026-03-30")
                 .andExpect(status().isUnauthorized());
