@@ -68,6 +68,8 @@ class RequestPasswordResetControllerTest extends BasePasswordResetTest {
     }
 
     @Test
+    @DisplayName("ACC-024 an unknown personal ID, a user without email and a disabled account are answered exactly "
+            + "like an eligible user, and only the eligible one is sent a link")
     void anUnknownPersonalId_aUserWithoutEmail_andADisabledUser_areAnsweredExactlyLikeAnEligibleUser()
             throws Exception {
         User eligible = newUser();
