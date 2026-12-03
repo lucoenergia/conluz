@@ -56,6 +56,11 @@ public class GetSupplyYearlyConsumptionController {
 
                     Data is aggregated by year within the specified date range.
 
+                    **Supply out of its community:** a year the supply spent wholly in its community is the
+                    stored yearly total. A year it spent partly out of it counts only its hourly records in
+                    the hours it was in it, and a year it spent wholly out of it is left out, as a year with
+                    no record is.
+
                     **`date` and `time`:** `date` is 1 January and `time` is `00:00`: the local midnight,
                     in the time zone the application is configured with, at which the year starts.
 
