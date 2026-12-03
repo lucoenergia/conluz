@@ -89,6 +89,14 @@ final class ObservationFixture {
         return supply;
     }
 
+    /**
+     * Another plant's own supply of the community: it may hold rows in this plant's agreements, but it is neither
+     * analysed nor not computable (OBS-006), so the input carries only its rows.
+     */
+    ObservedSupply otherPlantSupply(String code) {
+        return new ObservedSupply(UUID.randomUUID(), code, "Supply " + code);
+    }
+
     ObservedAgreement agreement(String name, LocalDate sentOn) {
         return agreement(name, SharingAgreementStatus.PUBLISHED, sentOn);
     }

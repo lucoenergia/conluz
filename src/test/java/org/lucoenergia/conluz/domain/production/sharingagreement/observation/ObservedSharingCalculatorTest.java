@@ -15,6 +15,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -3170,14 +3171,14 @@ class ObservedSharingCalculatorTest {
          * plant on 1 December 2025 by C and D. A (2.0509 % → 4.1667 %) receives 3.3333 % from October, back to its
          * agreement 1 value in January and February 2026; B (4.1017 % → 3.3333 %) receives 4.1667 % from December.
          */
-        private RealCase realCase() {
+        private static RealCase realCase() {
             return realCase(0.041667);
         }
 
         /**
          * @param bReceives what B receives from 1 December 2025
          */
-        private RealCase realCase(double bReceives) {
+        private static RealCase realCase(double bReceives) {
             ObservationFixture fixture = new ObservationFixture(REAL_FROM, REAL_TO);
             ObservedSupply a = fixture.supply("S1");
             ObservedSupply b = fixture.supply("S2");
@@ -3711,6 +3712,224 @@ class ObservedSharingCalculatorTest {
                 }
                 return supply;
             }
+        }
+    }
+
+    @Nested
+    class UnallocatedBreakdown {
+
+        private static final Offset<Double> IDENTITY = Offset.offset(1e-9);
+
+        @Test
+        @DisplayName("OBS-023 AC1 the worked example: a supply without data on one day carries 0.2 without data and a deviation of −0.05, adding up to 0.25")
+        void workedExample() {
+            // #664 uses two 10 kWh days, never plant-valid under the 12 kWh floor (OBS-001): the same days at 100 kWh
+            // give the same shares.
+            LocalDate first = day("2024-04-01");
+            LocalDate second = day("2024-04-02");
+            ObservationFixture fixture = new ObservationFixture(first, second).consecutiveDays(1);
+            ObservedSupply s1 = fixture.supply("S1");
+            ObservedSupply s2 = fixture.supply("S2");
+            ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
+            ObservedAgreement never = fixture.agreement("Never", day("2024-03-20"));
+            fixture.row(s1, a, "0.6", first, null);
+            fixture.row(s2, a, "0.4", first, null);
+            fixture.row(s1, never, "0.5", (LocalDate) null, null);
+            fixture.row(s2, never, "0.5", (LocalDate) null, null);
+            fixture.beta(s1, first, second, 0.6).beta(s2, first, first, 0.3);
+
+            UnallocatedShare share = agreementOf(fixture.calculate(), a).unallocatedShare();
+
+            assertThat(share.supplies()).extracting(part -> part.supply().code(),
+                            UnallocatedSupplyShare::registeredBeta, UnallocatedSupplyShare::daysWithoutData)
+                    .containsExactly(tuple("S2", new BigDecimal("0.400000"), 1),
+                            tuple("S1", new BigDecimal("0.600000"), 0));
+            UnallocatedSupplyShare second2 = share.supplies().get(0);
+            UnallocatedSupplyShare first1 = share.supplies().get(1);
+            assertThat(second2.shareWithoutData()).isCloseTo(0.2, IDENTITY);
+            assertThat(second2.deviation()).isCloseTo(-0.05, IDENTITY);
+            assertThat(first1.shareWithoutData()).isCloseTo(0, IDENTITY);
+            assertThat(first1.deviation()).isCloseTo(0, IDENTITY);
+            assertThat(share.unregisteredShare()).isCloseTo(0, IDENTITY);
+            assertThat(share.unallocated()).isCloseTo(0.25, IDENTITY);
+            assertThat(share.unregisteredShare() + 0.2 - (-0.05)).isCloseTo(share.unallocated(), IDENTITY);
+        }
+
+        @Test
+        @DisplayName("OBS-023 AC2 a supply with energy and no row is listed with β 0 and its energy as a positive deviation; one without energy is not listed")
+        void supplyWithEnergyAndNoRowIsADeviation() {
+            ObservationFixture fixture = new ObservationFixture(FROM, TO);
+            ObservedSupply s1 = fixture.supply("S1");
+            ObservedSupply s2 = fixture.supply("S2");
+            ObservedSupply outside = fixture.supply("S3");
+            ObservedSupply nothing = fixture.supply("S4");
+            ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-08-01"));
+            fixture.row(s1, a, "0.6", day("2024-03-01"), null);
+            fixture.row(s2, a, "0.4", day("2024-03-01"), null);
+            fixture.row(outside, b, "0.5", (LocalDate) null, null);
+            fixture.row(nothing, b, "0.5", (LocalDate) null, null);
+            fixture.beta(s1, FROM, TO, 0.55).beta(s2, FROM, TO, 0.4).beta(outside, FROM, TO, 0.05)
+                    .beta(nothing, FROM, TO, 0.0);
+
+            UnallocatedShare share = agreementOf(fixture.calculate(), a).unallocatedShare();
+
+            assertThat(share.supplies()).extracting(part -> part.supply().code(),
+                            UnallocatedSupplyShare::registeredBeta, UnallocatedSupplyShare::daysWithoutData)
+                    .containsExactlyInAnyOrder(tuple("S1", new BigDecimal("0.600000"), 0),
+                            tuple("S2", new BigDecimal("0.400000"), 0),
+                            tuple("S3", new BigDecimal("0.000000"), 0));
+            assertThat(partOf(share, outside).deviation()).isCloseTo(0.05, IDENTITY);
+            assertThat(partOf(share, s1).deviation()).isCloseTo(-0.05, IDENTITY);
+            assertThat(share.unregisteredShare()).isCloseTo(0, IDENTITY);
+            assertBreakdownAddsUp(share);
+        }
+
+        @Test
+        @DisplayName("OBS-023 AC3 rows adding up to 0.98 leave an unregistered share of 0.02")
+        void rowsAddingUpTo98LeaveTwoPercentUnregistered() {
+            ObservationFixture fixture = new ObservationFixture(FROM, TO);
+            ObservedSupply s1 = fixture.supply("S1");
+            ObservedSupply s2 = fixture.supply("S2");
+            ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-08-01"));
+            fixture.row(s1, a, "0.6", day("2024-03-01"), null);
+            fixture.row(s2, a, "0.38", day("2024-03-01"), null);
+            fixture.row(s1, b, "0.5", (LocalDate) null, null);
+            fixture.row(s2, b, "0.5", (LocalDate) null, null);
+            fixture.beta(s1, FROM, TO, 0.6).beta(s2, FROM, TO, 0.38);
+
+            UnallocatedShare share = agreementOf(fixture.calculate(), a).unallocatedShare();
+
+            assertThat(share.unregisteredShare()).isCloseTo(0.02, IDENTITY);
+            assertThat(share.unallocated()).isCloseTo(0.02, IDENTITY);
+            assertBreakdownAddsUp(share);
+        }
+
+        @Test
+        @DisplayName("OBS-023 AC5 the plant's own supply and a not-computable supply are listed with every window day without data")
+        void plantAndNotComputableSuppliesAreWithoutDataEveryDay() {
+            ObservationFixture fixture = new ObservationFixture(FROM, TO);
+            ObservedSupply s1 = fixture.supply("S1");
+            ObservedSupply s2 = fixture.supply("S2");
+            ObservedSupply plant = fixture.plantSupply();
+            ObservedSupply shared = fixture.notComputableSupply("S9");
+            ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-08-01"));
+            fixture.row(s1, a, "0.5", day("2024-03-01"), null);
+            fixture.row(s2, a, "0.47", day("2024-03-01"), null);
+            fixture.row(plant, a, "0.01", day("2024-03-01"), null);
+            fixture.row(shared, a, "0.02", day("2024-03-01"), null);
+            fixture.row(s1, b, "0.5", (LocalDate) null, null);
+            fixture.row(s2, b, "0.5", (LocalDate) null, null);
+            fixture.beta(s1, FROM, TO, 0.5).beta(s2, FROM, TO, 0.47);
+
+            UnallocatedShare share = agreementOf(fixture.calculate(), a).unallocatedShare();
+
+            assertThat(share.days()).isEqualTo(91);
+            assertThat(share.supplies()).extracting(part -> part.supply().code(),
+                            UnallocatedSupplyShare::daysWithoutData)
+                    .containsExactly(tuple("S9", 91), tuple("PLANT", 91), tuple("S1", 0), tuple("S2", 0));
+            assertThat(partOf(share, shared).shareWithoutData()).isCloseTo(0.02, IDENTITY);
+            assertThat(partOf(share, shared).deviation()).isEqualTo(0);
+            assertThat(partOf(share, plant).shareWithoutData()).isCloseTo(0.01, IDENTITY);
+            assertThat(partOf(share, plant).deviation()).isEqualTo(0);
+            assertBreakdownAddsUp(share);
+        }
+
+        @Test
+        @DisplayName("OBS-023 AC6 supplies are ordered by |shareWithoutData − deviation|, largest first, a tie broken by CUPS")
+        void suppliesAreOrderedByTheirPart() {
+            // Values a double holds exactly, so the tie between S1 and S3 is exact.
+            ObservationFixture fixture = new ObservationFixture(FROM, TO);
+            ObservedSupply s4 = fixture.supply("S4");
+            ObservedSupply s3 = fixture.supply("S3");
+            ObservedSupply s2 = fixture.supply("S2");
+            ObservedSupply s1 = fixture.supply("S1");
+            ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-08-01"));
+            // Registered in reverse CUPS order, so the order is not the rows'.
+            fixture.row(s4, a, "0.125", day("2024-03-01"), null);
+            fixture.row(s3, a, "0.5", day("2024-03-01"), null);
+            fixture.row(s2, a, "0.125", day("2024-03-01"), null);
+            fixture.row(s1, a, "0.25", day("2024-03-01"), null);
+            fixture.row(s1, b, "0.7", (LocalDate) null, null);
+            fixture.row(s3, b, "0.3", (LocalDate) null, null);
+            fixture.beta(s4, FROM, TO, 0.125).beta(s3, FROM, TO, 0.25).beta(s1, FROM, TO, 0.5);
+
+            UnallocatedShare share = agreementOf(fixture.calculate(), a).unallocatedShare();
+
+            assertThat(share.supplies()).extracting(part -> part.supply().code(),
+                            UnallocatedSupplyShare::shareWithoutData, UnallocatedSupplyShare::deviation)
+                    .containsExactly(tuple("S1", 0.0, 0.25), tuple("S3", 0.0, -0.25), tuple("S2", 0.125, 0.0),
+                            tuple("S4", 0.0, 0.0));
+            assertBreakdownAddsUp(share);
+        }
+
+        @Test
+        @DisplayName("OBS-023 AC7 an agreement without an unattributed production share reports no breakdown")
+        void noShareNoBreakdown() {
+            CompleteRegression regression = completeRegressionFixture();
+
+            // D is sent but never applied: it has no applied window.
+            assertThat(agreementOf(regression.fixture().calculate(), regression.d()).unallocatedShare()).isNull();
+        }
+
+        @Test
+        @DisplayName("OBS-023 a row held by another plant's own supply in the community is not listed, and its β counts in the unregistered share")
+        void otherPlantSupplyRowCountsInTheUnregisteredShare() {
+            ObservationFixture fixture = new ObservationFixture(FROM, TO);
+            ObservedSupply s1 = fixture.supply("S1");
+            ObservedSupply s2 = fixture.supply("S2");
+            ObservedSupply otherPlant = fixture.otherPlantSupply("OTHER");
+            ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-08-01"));
+            fixture.row(s1, a, "0.5", day("2024-03-01"), null);
+            fixture.row(s2, a, "0.47", day("2024-03-01"), null);
+            fixture.row(otherPlant, a, "0.03", day("2024-03-01"), null);
+            fixture.row(s1, b, "0.5", (LocalDate) null, null);
+            fixture.row(s2, b, "0.5", (LocalDate) null, null);
+            fixture.beta(s1, FROM, TO, 0.5).beta(s2, FROM, TO, 0.47);
+
+            UnallocatedShare share = agreementOf(fixture.calculate(), a).unallocatedShare();
+
+            assertThat(share.supplies()).extracting(part -> part.supply().code()).containsExactly("S1", "S2");
+            assertThat(share.unregisteredShare()).isCloseTo(0.03, IDENTITY);
+            // Its β is in neither the share without data nor a deviation (#664 findings).
+            assertThat(share.registeredShareWithoutData()).isCloseTo(0, IDENTITY);
+            assertThat(share.unallocated()).isCloseTo(0.03, IDENTITY);
+            assertBreakdownAddsUp(share);
+        }
+
+        @Test
+        @DisplayName("OBS-023 AC4 the breakdown adds up to the unattributed production on every agreement of the complete regression and the real case")
+        void breakdownAddsUpOnEveryAgreement() {
+            List<AgreementObservation> agreements = new ArrayList<>(
+                    completeRegressionFixture().fixture().calculate().agreements());
+            agreements.addAll(NotApplied.realCase().fixture().calculate().agreements());
+
+            List<UnallocatedShare> shares = agreements.stream()
+                    .map(AgreementObservation::unallocatedShare)
+                    .filter(Objects::nonNull)
+                    .toList();
+
+            // A, B and C of the complete regression (D is never applied), 1 and 2 of the real case.
+            assertThat(shares).hasSize(5);
+            shares.forEach(this::assertBreakdownAddsUp);
+        }
+
+        private void assertBreakdownAddsUp(UnallocatedShare share) {
+            double withoutData = share.supplies().stream().mapToDouble(UnallocatedSupplyShare::shareWithoutData).sum();
+            double deviation = share.supplies().stream().mapToDouble(UnallocatedSupplyShare::deviation).sum();
+            assertThat(share.unregisteredShare() + withoutData - deviation).isCloseTo(share.unallocated(), IDENTITY);
+            assertThat(withoutData).isCloseTo(share.registeredShareWithoutData(), IDENTITY);
+        }
+
+        private static UnallocatedSupplyShare partOf(UnallocatedShare share, ObservedSupply supply) {
+            return share.supplies().stream()
+                    .filter(part -> part.supply().id().equals(supply.id()))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError(supply.code() + " is not in the breakdown"));
         }
     }
 }
