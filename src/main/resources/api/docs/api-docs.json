@@ -8931,7 +8931,7 @@
     },
     "/api/v1/communities/{communityId}/admins/{userId}/disable" : {
       "post" : {
-        "description" : "Disables a community admin's membership of this community: from the admin's next request it grants no access to this community, while their other communities are unaffected. Only the membership is written, never the account. Disabling a disabled membership changes nothing. Only memberships with the COMMUNITY_ADMIN role: any other is answered 404. Only a platform admin may disable them.\n",
+        "description" : "Disables a community admin's membership of this community: from the admin's next request it grants no access to this community, while their other communities are unaffected. Only the membership is written, never the account. Disabling a disabled membership changes nothing. A pending membership's invitation link is revoked in the same request; enabling the membership again issues none, so the invitation must be resent. Only memberships with the COMMUNITY_ADMIN role: any other is answered 404. Only a platform admin may disable them, and never their own membership: that request is refused with 403 and changes nothing.\n",
         "operationId" : "disableCommunityAdmin",
         "parameters" : [
           {
@@ -9060,7 +9060,7 @@
     },
     "/api/v1/communities/{communityId}/admins/{userId}/enable" : {
       "post" : {
-        "description" : "Enables a community admin's membership of this community, so that it grants admin access again once it is accepted. Only the membership is written, never the account. Enabling an enabled membership changes nothing. Only memberships with the COMMUNITY_ADMIN role: any other is answered 404. Only a platform admin may enable them.\n",
+        "description" : "Enables a community admin's membership of this community, so that it grants admin access again once it is accepted. Only the membership is written, never the account. Enabling an enabled membership changes nothing. No invitation link is issued: a pending membership's invitation must be resent. Only memberships with the COMMUNITY_ADMIN role: any other is answered 404. Only a platform admin may enable them, and never their own membership: that request is refused with 403 and changes nothing.\n",
         "operationId" : "enableCommunityAdmin",
         "parameters" : [
           {
@@ -13428,7 +13428,7 @@
     },
     "/api/v1/communities/{communityId}/memberships/{userId}/disable" : {
       "post" : {
-        "description" : "Disables a member's membership of this community: from the member's next request it grants no access to this community, while their other communities are unaffected, and no invitation is sent to it. Only the membership is written, never the account, which the person shares with their other communities. Disabling a disabled membership changes nothing.\n\nThis is how a community suspends a member: a community admin cannot disable the account itself (`POST /api/v1/users/{userId}/disable`).\n\nOnly memberships with the COMMUNITY_MEMBER role, pending or accepted: a membership with any other role, or none, is answered 404. Admin memberships are disabled by the platform admin (`POST /api/v1/communities/{communityId}/admins/{userId}/disable`).\n\n**Required: Community Admin of this community.** A platform admin who is not one is refused with 403.\n",
+        "description" : "Disables a member's membership of this community: from the member's next request it grants no access to this community, while their other communities are unaffected, and no invitation is sent to it. Only the membership is written, never the account, which the person shares with their other communities. Disabling a disabled membership changes nothing. A pending membership's invitation link is revoked in the same request; enabling the membership again issues none, so the invitation must be resent.\n\nThis is how a community suspends a member: a community admin cannot disable the account itself (`POST /api/v1/users/{userId}/disable`).\n\nOnly memberships with the COMMUNITY_MEMBER role, pending or accepted: a membership with any other role, or none, is answered 404. Admin memberships are disabled by the platform admin (`POST /api/v1/communities/{communityId}/admins/{userId}/disable`).\n\n**Required: Community Admin of this community.** A platform admin who is not one is refused with 403. Nobody may disable their own membership: that request is refused with 403 and changes nothing.\n",
         "operationId" : "disableMembership",
         "parameters" : [
           {
@@ -13557,7 +13557,7 @@
     },
     "/api/v1/communities/{communityId}/memberships/{userId}/enable" : {
       "post" : {
-        "description" : "Enables a member's membership of this community, so that it grants access to this community again once it is accepted. Only the membership is written, never the account, which the person shares with their other communities. Enabling an enabled membership changes nothing.\n\nOnly memberships with the COMMUNITY_MEMBER role, pending or accepted: a membership with any other role, or none, is answered 404. Admin memberships are enabled by the platform admin (`POST /api/v1/communities/{communityId}/admins/{userId}/enable`).\n\n**Required: Community Admin of this community.** A platform admin who is not one is refused with 403.\n",
+        "description" : "Enables a member's membership of this community, so that it grants access to this community again once it is accepted. Only the membership is written, never the account, which the person shares with their other communities. Enabling an enabled membership changes nothing. No invitation link is issued: a pending membership's invitation must be resent.\n\nOnly memberships with the COMMUNITY_MEMBER role, pending or accepted: a membership with any other role, or none, is answered 404. Admin memberships are enabled by the platform admin (`POST /api/v1/communities/{communityId}/admins/{userId}/enable`).\n\n**Required: Community Admin of this community.** A platform admin who is not one is refused with 403. Nobody may enable their own membership: that request is refused with 403 and changes nothing.\n",
         "operationId" : "enableMembership",
         "parameters" : [
           {

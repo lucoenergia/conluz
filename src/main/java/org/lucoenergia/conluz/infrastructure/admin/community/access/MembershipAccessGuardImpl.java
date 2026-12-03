@@ -67,7 +67,7 @@ class MembershipAccessGuardImpl implements MembershipAccessGuard {
         if (community != AccessDecision.ALLOWED) {
             return resolve(community, communityId);
         }
-        AccessDecision decision = policy.canChangeMemberState(user, communityId,
+        AccessDecision decision = policy.canChangeMemberState(user, communityId, userId,
                 () -> getMembershipsRepository.findByUserIdAndCommunityId(userId, communityId).orElse(null));
         if (decision == AccessDecision.NOT_VISIBLE) {
             throw new MembershipNotFoundException(communityId, userId);

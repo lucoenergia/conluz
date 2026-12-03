@@ -98,7 +98,8 @@ class CommunityAdminStateControllerTest extends BaseCommunityAdminTest {
                 .filteredOn(event -> event.getFormattedMessage().startsWith("Community admin "))
                 .extracting(event -> event.getFormattedMessage())
                 .containsExactly(
-                        "Community admin disabled: userId=" + admin.getId() + ", communityId=" + community.getId(),
+                        "Community admin disabled: userId=" + admin.getId() + ", communityId=" + community.getId()
+                                + ", invitationRevoked=false",
                         "Community admin enabled: userId=" + admin.getId() + ", communityId=" + community.getId());
     }
 

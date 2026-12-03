@@ -159,9 +159,13 @@ final class CapabilityInventory {
                         + "memberships each row carries, after canListUsers -- reported as "
                         + "platform.canListUsers -- has let the request through. Each returned user "
                         + "carries its own capabilities.");
+        serverOnly("canChangeCommunityAdminState",
+                "canManageCommunityAdmins -- reported as community.canManageAdmins -- with the caller's own "
+                        + "membership left out (MEM-043). Which row is the caller's own is a fact the client "
+                        + "already has, and the admins listing carries no capabilities per row.");
         serverOnly("isCurrentUser",
                 "A fact the client already has -- it knows who it is. The rules that care about it "
-                        + "(canEnableUser and friends) fold it in and are reported themselves.");
+                        + "(canRevokePlatformAdmin and friends) fold it in and are reported themselves.");
 
         // --- capabilities with no guard of their own ---
         // Creating a plant always names a supply, so no endpoint asks this question community-wide.

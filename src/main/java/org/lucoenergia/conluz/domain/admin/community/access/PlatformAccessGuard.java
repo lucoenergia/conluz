@@ -29,6 +29,13 @@ public interface PlatformAccessGuard {
     boolean canManageCommunityAdmins(UUID communityId);
 
     /**
+     * Enabling or disabling one community admin's membership: {@link #canManageCommunityAdmins}, except on the
+     * caller's own membership, which nobody suspends or reactivates (MEM-043). Like {@link #canRevokePlatformAdmin}
+     * it reads {@code userId} to absorb that self-exclusion.
+     */
+    boolean canChangeCommunityAdminState(UUID communityId, UUID userId);
+
+    /**
      * Listing the platform admins. Only a platform admin may see who else holds the role.
      */
     boolean canListPlatformAdmins();

@@ -224,22 +224,22 @@ class AcceptInvitationControllerTest extends BaseInvitationAcceptanceTest {
     }
 
     @Test
-    @DisplayName("MEM-018 a disabled membership is accepted, and still grants no access")
-    void aDisabledMembership_isAccepted_andStillGrantsNoAccess() throws Exception {
+    @DisplayName("MEM-015 an unrevoked link of a disabled membership is an invalid token, and nothing is written")
+    void aDisabledMembershipsLink_isAnInvalidToken_andNothingIsWritten() throws Exception {
         InvitedMember member = invitedMember();
         UUID communityId = member.community().getId();
+        // Only the flag, as a membership disabled before MEM-043 revoked its link
         MembershipStateTestSupport.markDisabled(membershipJpaRepository, member.userId(), communityId);
-        String password = newPassword();
+        Map<String, Object> accountBefore = accountRow(member.personalId());
+        Map<String, Object> membershipBefore = membershipRow(member.personalId(), communityId);
 
-        accept(member.token(), password, "192.0.2.26").andExpect(status().isNoContent());
+        accept(member.token(), newPassword(), "192.0.2.26")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].code").value("MEMBERSHIP_INVITATION_TOKEN_INVALID"));
 
-        assertThat(acceptedAt(member.personalId(), communityId)).isNotNull();
-        assertThat(membershipRow(member.personalId(), communityId).get("enabled")).isEqualTo(false);
-        String bearer = bearerOf(login(member.personalId(), password));
-        currentUser(bearer)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.memberships['" + communityId + "']").doesNotExist());
-        community(bearer, communityId).andExpect(status().isNotFound());
+        assertThat(accountRow(member.personalId())).isEqualTo(accountBefore);
+        assertThat(membershipRow(member.personalId(), communityId)).isEqualTo(membershipBefore);
+        verify(consumeOneTimeTokenService, never()).consumeForMembership(any(), any());
     }
 
     @Test

@@ -98,6 +98,10 @@ public class CommunityAdminChangeNotificationArchTest extends BaseArchTest {
             // An edit of a pending membership's contact email revokes its link: the new address is reached only by a
             // send or a resend, which is notified for an admin's membership (MEM-028)
             UpdateMemberRecordServiceImpl.class,
+            // Disabling a member's pending membership revokes its link (MEM-043); only memberships with the member
+            // role, so no admin is concerned. The platform admin's suspension of an admin revokes it too, and is
+            // notified
+            DisableMembershipServiceImpl.class,
             // The revoking rules, shared by the member and the admin revoke; its callers are checked here
             InvitationRevoking.class,
             // The implementation of the port; its callers are checked here

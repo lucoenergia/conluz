@@ -69,20 +69,23 @@ public class MembershipAccessPolicy {
     }
 
     /**
-     * Enabling or disabling one membership: {@link #canChangeMemberStates} for its community, and then only a
-     * membership with the {@code COMMUNITY_MEMBER} role, pending or accepted, enabled or not. A membership with any
-     * other role is not visible, as one that does not exist: admin memberships are the platform admin's to suspend
-     * (#395).
+     * Enabling or disabling one membership: {@link #canChangeMemberStates} for its community, then never the caller's
+     * own membership, which is forbidden whatever its role (MEM-043), and then only a membership with the
+     * {@code COMMUNITY_MEMBER} role, pending or accepted, enabled or not. A membership with any other role is not
+     * visible, as one that does not exist: admin memberships are the platform admin's to suspend (#395).
      *
      * <p>The target is the user's membership of {@code communityId}, {@code null} when they have none. It arrives as
      * a {@link Supplier} so that a caller refused on the community never pays for loading it; a capability assembler
      * passes the membership it already holds.</p>
      */
-    public AccessDecision canChangeMemberState(User caller, UUID communityId,
+    public AccessDecision canChangeMemberState(User caller, UUID communityId, UUID userId,
                                                Supplier<CommunityMembership> targetMembership) {
         AccessDecision community = canChangeMemberStates(caller, communityId);
         if (community != AccessDecision.ALLOWED) {
             return community;
+        }
+        if (CallerMemberships.isCurrentUser(caller, userId)) {
+            return AccessDecision.FORBIDDEN;
         }
         CommunityMembership target = targetMembership.get();
         return target != null && target.getRole() == CommunityRole.COMMUNITY_MEMBER

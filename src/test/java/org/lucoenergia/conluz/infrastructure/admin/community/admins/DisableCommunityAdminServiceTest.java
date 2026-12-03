@@ -15,6 +15,7 @@ import org.lucoenergia.conluz.domain.admin.community.membership.GetMembershipsRe
 import org.lucoenergia.conluz.domain.admin.community.membership.SetMembershipEnabledRepository;
 import org.lucoenergia.conluz.domain.admin.community.membership.lock.LockMembershipRepository;
 import org.lucoenergia.conluz.domain.admin.user.lock.LockUserRepository;
+import org.lucoenergia.conluz.domain.admin.user.token.RevokeOneTimeTokenService;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -47,11 +48,13 @@ class DisableCommunityAdminServiceTest {
     private GetMembershipsRepository getMembershipsRepository;
     @Mock
     private CommunityAdminChangeNotifier notifier;
+    @Mock
+    private RevokeOneTimeTokenService revokeOneTimeTokenService;
 
     private DisableCommunityAdminService service() {
         return new DisableCommunityAdminServiceImpl(getCommunityRepository, lockUserRepository,
                 lockMembershipRepository, setMembershipEnabledRepository,
-                getMembershipsRepository, notifier);
+                getMembershipsRepository, notifier, revokeOneTimeTokenService);
     }
 
     @Test

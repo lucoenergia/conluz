@@ -13,6 +13,8 @@ import org.lucoenergia.conluz.domain.admin.community.membership.GetMembershipsRe
 import org.lucoenergia.conluz.domain.admin.community.membership.SetMembershipEnabledRepository;
 import org.lucoenergia.conluz.domain.admin.community.membership.lock.LockMembershipRepository;
 import org.lucoenergia.conluz.domain.admin.user.lock.LockUserRepository;
+import org.lucoenergia.conluz.domain.admin.user.token.OneTimeTokenPurpose;
+import org.lucoenergia.conluz.domain.admin.user.token.RevokeOneTimeTokenService;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,19 +35,22 @@ public class DisableCommunityAdminServiceImpl implements DisableCommunityAdminSe
     private final SetMembershipEnabledRepository setMembershipEnabledRepository;
     private final GetMembershipsRepository getMembershipsRepository;
     private final CommunityAdminChangeNotifier notifier;
+    private final RevokeOneTimeTokenService revokeOneTimeTokenService;
 
     public DisableCommunityAdminServiceImpl(GetCommunityRepository getCommunityRepository,
                                           LockUserRepository lockUserRepository,
                                           LockMembershipRepository lockMembershipRepository,
                                           SetMembershipEnabledRepository setMembershipEnabledRepository,
                                           GetMembershipsRepository getMembershipsRepository,
-                                          CommunityAdminChangeNotifier notifier) {
+                                          CommunityAdminChangeNotifier notifier,
+                                          RevokeOneTimeTokenService revokeOneTimeTokenService) {
         this.getCommunityRepository = getCommunityRepository;
         this.lockUserRepository = lockUserRepository;
         this.lockMembershipRepository = lockMembershipRepository;
         this.setMembershipEnabledRepository = setMembershipEnabledRepository;
         this.getMembershipsRepository = getMembershipsRepository;
         this.notifier = notifier;
+        this.revokeOneTimeTokenService = revokeOneTimeTokenService;
     }
 
     @Override
@@ -64,10 +69,14 @@ public class DisableCommunityAdminServiceImpl implements DisableCommunityAdminSe
         if (!setMembershipEnabledRepository.setEnabled(communityId, userId, CommunityRole.COMMUNITY_ADMIN, false)) {
             throw new MembershipNotFoundException(communityId, userId.getId());
         }
+        // A disabled membership keeps no usable link (MEM-043): its token rows are taken after the membership lock
+        boolean invitationRevoked = before.isPending()
+                && revokeOneTimeTokenService.revokeForMembership(userId, communityId, OneTimeTokenPurpose.INVITATION);
         CommunityMembership after = getMembershipsRepository.findByUserIdAndCommunityId(userId.getId(), communityId)
                 .orElseThrow(() -> new MembershipNotFoundException(communityId, userId.getId()));
         notifier.notify(CommunityAdminChange.SUSPENDED, before, after, AdminChangeActor.platformOperator(disabledBy));
 
-        LOGGER.info("Community admin disabled: userId={}, communityId={}", userId.getId(), communityId);
+        LOGGER.info("Community admin disabled: userId={}, communityId={}, invitationRevoked={}", userId.getId(),
+                communityId, invitationRevoked);
     }
 }

@@ -53,15 +53,16 @@ class InspectInvitationControllerTest extends BaseInvitationAcceptanceTest {
     }
 
     @Test
-    @DisplayName("MEM-018 inspecting the invitation of a disabled membership is answered like any other")
-    void aDisabledMembership_canBeInspected() throws Exception {
+    @DisplayName("MEM-015 inspecting the link of a membership disabled without revoking it is an invalid token")
+    void aDisabledMembershipsLink_isAnInvalidToken() throws Exception {
         InvitedMember member = invitedMember();
+        // Only the flag, as a membership disabled before MEM-043 revoked its link
         MembershipStateTestSupport.markDisabled(
                 membershipJpaRepository, member.userId(), member.community().getId());
 
         inspect(member.token(), "192.0.2.12")
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.loginRequired").value(false));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].code").value("MEMBERSHIP_INVITATION_TOKEN_INVALID"));
     }
 
     @Test

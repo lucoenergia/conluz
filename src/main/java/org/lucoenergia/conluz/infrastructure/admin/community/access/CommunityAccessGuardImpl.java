@@ -277,6 +277,11 @@ public class CommunityAccessGuardImpl implements CommunityAccessGuard {
     }
 
     @Override
+    public boolean canChangeCommunityAdminState(UUID communityId, UUID userId) {
+        return platformAccessGuard.canChangeCommunityAdminState(communityId, userId);
+    }
+
+    @Override
     public boolean canListPlatformAdmins() {
         return platformAccessGuard.canListPlatformAdmins();
     }

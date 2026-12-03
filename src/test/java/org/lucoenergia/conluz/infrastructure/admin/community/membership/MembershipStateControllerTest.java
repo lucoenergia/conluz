@@ -109,7 +109,8 @@ class MembershipStateControllerTest extends BaseRegisterMemberTest {
                 .filteredOn(event -> event.getFormattedMessage().startsWith("Membership "))
                 .extracting(event -> event.getFormattedMessage())
                 .containsExactly(
-                        "Membership disabled: userId=" + member.getId() + ", communityId=" + community.getId(),
+                        "Membership disabled: userId=" + member.getId() + ", communityId=" + community.getId()
+                                + ", invitationRevoked=false",
                         "Membership enabled: userId=" + member.getId() + ", communityId=" + community.getId());
     }
 
