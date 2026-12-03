@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -30,14 +29,15 @@ final class AgreementObservationSummarizer {
      * @param energy        each analysed supply's energy on its valid days, keyed by supply id
      * @param betas         each analysed supply's observed β on its valid days, keyed by supply id
      * @param coefficients  the rows of the agreements in scope, not-computable supplies included
-     * @param notCounted    the supplies whose energy is not counted: the not-computable ones and the plant's own
+     * @param notCounted    the supplies whose energy is not counted, keyed by supply id: the not-computable ones and
+     *                      the plant's own
      * @param applied       the agreements' observed dates and applied windows, from {@link #appliedWindows}
      */
     record Context(List<ObservedAgreement> agreements, List<ObservedSupply> supplies, Map<UUID, SupplyRows> rows,
                    List<SharingAnomaly> anomalies, NavigableMap<LocalDate, Double> plantValid,
                    Map<UUID, Map<LocalDate, Double>> energy, Map<UUID, NavigableMap<LocalDate, Double>> betas,
                    List<ObservedCoefficient> coefficients,
-                   Set<UUID> notCounted, AppliedWindows applied) {
+                   Map<UUID, ObservedSupply> notCounted, AppliedWindows applied) {
     }
 
     /**
@@ -211,7 +211,7 @@ final class AgreementObservationSummarizer {
         for (ObservedCoefficient coefficient : context.coefficients()) {
             if (coefficient.sharingAgreementId().equals(agreement.id())
                     && (context.energy().containsKey(coefficient.supplyId())
-                    || context.notCounted().contains(coefficient.supplyId()))) {
+                    || context.notCounted().containsKey(coefficient.supplyId()))) {
                 rows.add(coefficient);
             }
         }
