@@ -242,8 +242,8 @@ class DeleteMembershipControllerTest extends BaseControllerTest {
     }
 
     @Test
-    @DisplayName("MEM-029 deleting the membership of a member who owns no supply deletes it with its invitation tokens, "
-            + "and no other token")
+    @DisplayName("MEM-029 MEM-040 deleting the only membership of a member who owns no supply deletes it with its "
+            + "invitation tokens and the account, and no other token")
     void deletingTheMembershipOfAMemberWithoutSuppliesDeletesItAndItsTokens() throws Exception {
         UUID community = newCommunity();
         User member = registerInvitedMember(community);
@@ -256,7 +256,7 @@ class DeleteMembershipControllerTest extends BaseControllerTest {
 
         assertFalse(membershipExists(community, member.getId()), "the membership should have been deleted");
         assertEquals(0, count("SELECT count(*) FROM one_time_token WHERE user_id = ?", member.getId()));
-        assertEquals(1, count("SELECT count(*) FROM users WHERE id = ?", member.getId()));
+        assertEquals(0, count("SELECT count(*) FROM users WHERE id = ?", member.getId()));
         assertEquals(1, count("SELECT count(*) FROM one_time_token WHERE user_id = ?", other.getId()));
     }
 

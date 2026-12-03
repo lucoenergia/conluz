@@ -51,11 +51,6 @@ class UserAccessGuardImpl implements UserAccessGuard {
     }
 
     @Override
-    public boolean canDeleteUser(UUID userId) {
-        return canEditSomeoneElse(userId);
-    }
-
-    @Override
     public boolean canEnableUser(UUID userId) {
         return canEditSomeoneElse(userId);
     }

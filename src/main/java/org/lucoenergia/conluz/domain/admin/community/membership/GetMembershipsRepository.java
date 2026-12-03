@@ -17,6 +17,11 @@ public interface GetMembershipsRepository {
     List<CommunityMembership> findByUserId(UUID userId);
 
     /**
+     * Whether the user has a membership in any community, whatever its role and state.
+     */
+    boolean existsByUserId(UserId userId);
+
+    /**
      * The memberships of a community with the given role, in every state, with their accounts, by full name and then
      * user id.
      *

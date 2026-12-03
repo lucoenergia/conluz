@@ -49,7 +49,6 @@ class UserCapabilitiesAssemblerTest {
                 assembler().assembleWithLoadedMemberships(CapabilityFixtures.platformAdmin(), target);
 
         assertFalse(capabilities.isCanRead());
-        assertFalse(capabilities.isCanDelete());
         assertFalse(capabilities.isCanEnable());
         assertFalse(capabilities.isCanDisable());
         assertFalse(capabilities.isCanListSupplies());
@@ -69,7 +68,6 @@ class UserCapabilitiesAssemblerTest {
         UserCapabilitiesResponse capabilities = assembler().assembleWithLoadedMemberships(caller, caller);
 
         assertTrue(capabilities.isCanRead());
-        assertFalse(capabilities.isCanDelete());
         assertFalse(capabilities.isCanEnable());
         assertFalse(capabilities.isCanDisable());
         assertFalse(capabilities.isCanRevokePlatformAdmin());
@@ -85,7 +83,6 @@ class UserCapabilitiesAssemblerTest {
                 assembler().assembleWithLoadedMemberships(CapabilityFixtures.adminOf(community), target);
 
         assertTrue(capabilities.isCanRead());
-        assertFalse(capabilities.isCanDelete());
         assertFalse(capabilities.isCanEnable());
         assertFalse(capabilities.isCanDisable());
         assertTrue(capabilities.isCanListSupplies());
@@ -106,7 +103,6 @@ class UserCapabilitiesAssemblerTest {
 
         assertTrue(capabilities.isCanRead());
         assertTrue(capabilities.isCanListSupplies());
-        assertFalse(capabilities.isCanDelete());
     }
 
     /**
@@ -126,7 +122,6 @@ class UserCapabilitiesAssemblerTest {
 
         assertTrue(capabilities.isCanRead());
         assertTrue(capabilities.isCanListSupplies());
-        assertFalse(capabilities.isCanDelete());
         assertFalse(capabilities.isCanEnable());
         assertFalse(capabilities.isCanDisable());
     }
@@ -138,7 +133,6 @@ class UserCapabilitiesAssemblerTest {
                         CapabilityFixtures.userWithNoMemberships());
 
         assertFalse(capabilities.isCanRead());
-        assertFalse(capabilities.isCanDelete());
         assertFalse(capabilities.isCanEnable());
         assertFalse(capabilities.isCanDisable());
         assertFalse(capabilities.isCanRevokePlatformAdmin());
@@ -294,7 +288,7 @@ class UserCapabilitiesAssemblerTest {
     }
 
     private static List<Boolean> flags(UserCapabilitiesResponse c) {
-        return List.of(c.isCanRead(), c.isCanDelete(), c.isCanEnable(), c.isCanDisable(),
+        return List.of(c.isCanRead(), c.isCanEnable(), c.isCanDisable(),
                 c.isCanRevokePlatformAdmin(), c.isCanListSupplies());
     }
 }

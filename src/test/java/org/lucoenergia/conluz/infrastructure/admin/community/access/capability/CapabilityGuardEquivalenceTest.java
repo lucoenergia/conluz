@@ -288,7 +288,6 @@ class CapabilityGuardEquivalenceTest extends BaseIntegrationTest {
             UserCapabilitiesResponse capabilities =
                     userAssembler.assembleFetchingMemberships(caller, owner);
             assertSame("canRead", capabilities.isCanRead(), () -> guard.canReadUser(targetId));
-            assertSame("canDelete", capabilities.isCanDelete(), () -> guard.canDeleteUser(targetId));
             assertSame("canEnable", capabilities.isCanEnable(), () -> guard.canEnableUser(targetId));
             assertSame("canDisable", capabilities.isCanDisable(), () -> guard.canDisableUser(targetId));
             assertSame("canRevokePlatformAdmin", capabilities.isCanRevokePlatformAdmin(),
@@ -310,7 +309,6 @@ class CapabilityGuardEquivalenceTest extends BaseIntegrationTest {
             UserCapabilitiesResponse capabilities =
                     userAssembler.assembleFetchingMemberships(caller, target);
             assertSame("canRead", capabilities.isCanRead(), () -> guard.canReadUser(targetId));
-            assertSame("canDelete", capabilities.isCanDelete(), () -> guard.canDeleteUser(targetId));
             assertSame("canEnable", capabilities.isCanEnable(), () -> guard.canEnableUser(targetId));
             assertSame("canDisable", capabilities.isCanDisable(), () -> guard.canDisableUser(targetId));
             assertSame("canRevokePlatformAdmin", capabilities.isCanRevokePlatformAdmin(),
@@ -322,7 +320,7 @@ class CapabilityGuardEquivalenceTest extends BaseIntegrationTest {
 
     /**
      * Also covers the self case, which the matrix above cannot reach: every caller acting on
-     * themselves, where canDelete and canRevokePlatformAdmin must both come out false however
+     * themselves, where canEnable and canRevokePlatformAdmin must both come out false however
      * privileged they are.
      */
     @Test
@@ -332,7 +330,7 @@ class CapabilityGuardEquivalenceTest extends BaseIntegrationTest {
             UserCapabilitiesResponse capabilities =
                     userAssembler.assembleFetchingMemberships(caller, caller);
             assertSame("canRead", capabilities.isCanRead(), () -> guard.canReadUser(selfId));
-            assertSame("canDelete", capabilities.isCanDelete(), () -> guard.canDeleteUser(selfId));
+            assertSame("canEnable", capabilities.isCanEnable(), () -> guard.canEnableUser(selfId));
             assertSame("canRevokePlatformAdmin", capabilities.isCanRevokePlatformAdmin(),
                     () -> guard.canRevokePlatformAdmin(selfId));
         });

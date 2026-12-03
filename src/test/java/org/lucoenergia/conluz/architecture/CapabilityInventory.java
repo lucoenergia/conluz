@@ -124,7 +124,6 @@ final class CapabilityInventory {
 
         // --- user ---
         report("canReadUser", capability(USER, "canRead"));
-        report("canDeleteUser", capability(USER, "canDelete"));
         report("canEnableUser", capability(USER, "canEnable"));
         report("canDisableUser", capability(USER, "canDisable"));
         report("canRevokePlatformAdmin",
@@ -162,7 +161,7 @@ final class CapabilityInventory {
                         + "carries its own capabilities.");
         serverOnly("isCurrentUser",
                 "A fact the client already has -- it knows who it is. The rules that care about it "
-                        + "(canDeleteUser and friends) fold it in and are reported themselves.");
+                        + "(canEnableUser and friends) fold it in and are reported themselves.");
 
         // --- capabilities with no guard of their own ---
         // Creating a plant always names a supply, so no endpoint asks this question community-wide.

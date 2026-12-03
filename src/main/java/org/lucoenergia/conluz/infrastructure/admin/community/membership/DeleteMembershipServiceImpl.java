@@ -16,6 +16,7 @@ import org.lucoenergia.conluz.domain.admin.community.membership.lock.LockMembers
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.user.lock.LockUserRepository;
 import org.lucoenergia.conluz.domain.shared.UserId;
+import org.lucoenergia.conluz.infrastructure.admin.user.delete.AccountWithoutMembershipCleanup;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +33,7 @@ public class DeleteMembershipServiceImpl implements DeleteMembershipService {
     private final GetMembershipsRepository getMembershipsRepository;
     private final GetSupplyRepository getSupplyRepository;
     private final CommunityAdminChangeNotifier notifier;
+    private final AccountWithoutMembershipCleanup accountCleanup;
 
     public DeleteMembershipServiceImpl(DeleteMembershipRepository deleteMembershipRepository,
                                        LockCommunityRepository lockCommunityRepository,
@@ -39,7 +41,8 @@ public class DeleteMembershipServiceImpl implements DeleteMembershipService {
                                        LockMembershipRepository lockMembershipRepository,
                                        GetMembershipsRepository getMembershipsRepository,
                                        GetSupplyRepository getSupplyRepository,
-                                       CommunityAdminChangeNotifier notifier) {
+                                       CommunityAdminChangeNotifier notifier,
+                                       AccountWithoutMembershipCleanup accountCleanup) {
         this.deleteMembershipRepository = deleteMembershipRepository;
         this.lockCommunityRepository = lockCommunityRepository;
         this.lockUserRepository = lockUserRepository;
@@ -47,6 +50,7 @@ public class DeleteMembershipServiceImpl implements DeleteMembershipService {
         this.getMembershipsRepository = getMembershipsRepository;
         this.getSupplyRepository = getSupplyRepository;
         this.notifier = notifier;
+        this.accountCleanup = accountCleanup;
     }
 
     /**
@@ -57,6 +61,8 @@ public class DeleteMembershipServiceImpl implements DeleteMembershipService {
      * community locks the community row first, so the second of two counts the active admins the first one left.
      * Supply creation locks the user row before checking the owner's membership, so a supply created concurrently is
      * either seen here, and refuses the deletion, or finds the membership gone.
+     * The account is deleted with its last membership (MEM-040), under the same user lock, after the change is
+     * notified: the notification reads its recipients before anything of the account is gone.
      */
     @Override
     public void delete(UUID communityId, UUID userId, UserId deletedBy) {
@@ -77,5 +83,6 @@ public class DeleteMembershipServiceImpl implements DeleteMembershipService {
         deleteMembershipRepository.delete(communityId, userId);
         // The membership read under the locks, before the deletion, still names the person and how to reach them
         notifier.notify(CommunityAdminChange.REMOVED, membership, null, AdminChangeActor.person(deletedBy));
+        accountCleanup.deleteIfLeftWithoutMembership(user);
     }
 }

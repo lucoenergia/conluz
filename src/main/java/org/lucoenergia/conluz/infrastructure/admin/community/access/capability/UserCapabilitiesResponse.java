@@ -11,14 +11,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * the agreement's {@code status} that says the action would be rejected right now. Clients read
  * both.</p>
  */
-@Schema(description = "What the caller may do with this user.", requiredProperties = {"canRead", "canDelete", "canEnable", "canDisable", "canRevokePlatformAdmin", "canListSupplies"})
+@Schema(description = "What the caller may do with this user.", requiredProperties = {"canRead", "canEnable", "canDisable", "canRevokePlatformAdmin", "canListSupplies"})
 public class UserCapabilitiesResponse {
 
     @Schema(description = "Whether the caller may read this user (GET /api/v1/users/{userId}): the user themselves, or an active community admin of one of their communities. A platform admin is no exception.")
     private final boolean canRead;
-
-    @Schema(description = "Whether the caller may delete this user. Always false when the user is the caller: nobody may delete themselves, admins included. False on any other user, for every caller: nobody may delete another user's account.")
-    private final boolean canDelete;
 
     @Schema(description = "Whether the caller may enable this user. Always false when the user is the caller. False on any other user, for every caller: nobody may enable another user's account.")
     private final boolean canEnable;
@@ -34,7 +31,6 @@ public class UserCapabilitiesResponse {
 
     private UserCapabilitiesResponse(Builder builder) {
         this.canRead = builder.canRead;
-        this.canDelete = builder.canDelete;
         this.canEnable = builder.canEnable;
         this.canDisable = builder.canDisable;
         this.canRevokePlatformAdmin = builder.canRevokePlatformAdmin;
@@ -43,10 +39,6 @@ public class UserCapabilitiesResponse {
 
     public boolean isCanRead() {
         return canRead;
-    }
-
-    public boolean isCanDelete() {
-        return canDelete;
     }
 
     public boolean isCanEnable() {
@@ -76,7 +68,6 @@ public class UserCapabilitiesResponse {
     public static final class Builder {
 
         private boolean canRead;
-        private boolean canDelete;
         private boolean canEnable;
         private boolean canDisable;
         private boolean canRevokePlatformAdmin;
@@ -84,11 +75,6 @@ public class UserCapabilitiesResponse {
 
         public Builder withCanRead(boolean canRead) {
             this.canRead = canRead;
-            return this;
-        }
-
-        public Builder withCanDelete(boolean canDelete) {
-            this.canDelete = canDelete;
             return this;
         }
 
