@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.lucoenergia.conluz.infrastructure.shared.db.liquibase.LiquibaseTestSupport.applyRest;
 import static org.lucoenergia.conluz.infrastructure.shared.db.liquibase.LiquibaseTestSupport.applyUpToChangeSet;
+import static org.lucoenergia.conluz.infrastructure.shared.db.liquibase.LiquibaseTestSupport.continueUpToChangeSet;
 import static org.lucoenergia.conluz.infrastructure.shared.db.liquibase.LiquibaseTestSupport.freshDatabase;
 import static org.lucoenergia.conluz.infrastructure.shared.db.liquibase.LiquibaseTestSupport.rollbackToChangeSet;
 import static org.lucoenergia.conluz.infrastructure.shared.db.liquibase.LiquibaseTestSupport.seed;
@@ -96,7 +97,8 @@ class CommunityMembershipsMemberRecordMigrationIntegrationTest {
     void addsTheColumns_withOnlyTheFullNameRequired_andTheInviterSetToNullOnDelete() throws Exception {
         try (Connection connection = freshDatabase(POSTGRES, "schema")) {
             applyUpToChangeSet(connection, BOUNDARY_CHANGESET_ID);
-            applyRest(connection);
+            // The schema these changesets leave, before later changesets added columns
+            continueUpToChangeSet(connection, NOT_NULL_CHANGESET_ID);
 
             Set<String> expected = new HashSet<>(COLUMNS_BEFORE);
             expected.addAll(NEW_COLUMNS);

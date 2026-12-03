@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!-- Audit copies of invited_by (#663, ADR-0009 §8, ACC-023). An audit attribution records who did something, for
+         the record. Deleting the account sets the reference to NULL, so each attribution keeps its own copy of the
+         person's full name and personal ID, taken from the account when the attribution is written. The copies are
+         filled here for the existing rows, from the account each row references.
+
+         invited_by_full_name and invited_by_personal_id NULL mean that invited_by was already NULL when this
+         changeset ran: the account had been deleted before the copies existed.
+
+         A NULL reference next to filled copies means the account was deleted after the row was written. -->
+    <changeSet id="add_audit_copies_to_platform_admin_invitation" author="Víctor Cañizares">
+        <preConditions onFail="HALT"
+                       onFailMessage="Cannot add the audit copies to platform_admin_invitation: an attribution column is missing or a copy column already exists.">
+            <columnExists tableName="platform_admin_invitation" columnName="invited_by"/>
+            <not>
+                <columnExists tableName="platform_admin_invitation" columnName="invited_by_full_name"/>
+            </not>
+            <not>
+                <columnExists tableName="platform_admin_invitation" columnName="invited_by_personal_id"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="platform_admin_invitation">
+            <column name="invited_by_full_name" type="VARCHAR(250)"
+                    remarks="The full name of the platform admin who sent the invitation (invited_by), as their account held it when it was written."/>
+            <column name="invited_by_personal_id" type="VARCHAR(250)"
+                    remarks="The personal ID of the platform admin who sent the invitation (invited_by), as their account held it when it was written."/>
+        </addColumn>
+        <sql>
+            UPDATE platform_admin_invitation t
+            SET invited_by_full_name = u.full_name, invited_by_personal_id = u.personal_id
+            FROM users u
+            WHERE u.id = t.invited_by
+        </sql>
+        <rollback>
+            <dropColumn tableName="platform_admin_invitation" columnName="invited_by_full_name"/>
+            <dropColumn tableName="platform_admin_invitation" columnName="invited_by_personal_id"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

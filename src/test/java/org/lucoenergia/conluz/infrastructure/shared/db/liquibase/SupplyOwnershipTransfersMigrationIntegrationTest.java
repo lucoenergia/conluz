@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.lucoenergia.conluz.infrastructure.shared.db.liquibase.LiquibaseTestSupport.applyRest;
 import static org.lucoenergia.conluz.infrastructure.shared.db.liquibase.LiquibaseTestSupport.applyUpToChangeSet;
+import static org.lucoenergia.conluz.infrastructure.shared.db.liquibase.LiquibaseTestSupport.continueUpToChangeSet;
 import static org.lucoenergia.conluz.infrastructure.shared.db.liquibase.LiquibaseTestSupport.freshDatabase;
 import static org.lucoenergia.conluz.infrastructure.shared.db.liquibase.LiquibaseTestSupport.rollbackToChangeSet;
 import static org.lucoenergia.conluz.infrastructure.shared.db.liquibase.LiquibaseTestSupport.seed;
@@ -42,7 +43,8 @@ class SupplyOwnershipTransfersMigrationIntegrationTest {
     void theConstraintsHaveTheirExactDefinitions() throws Exception {
         try (Connection connection = freshDatabase(POSTGRES, "applied")) {
             applyUpToChangeSet(connection, BOUNDARY_CHANGESET_ID);
-            applyRest(connection);
+            // The schema this changeset leaves, before later changesets changed it
+            continueUpToChangeSet(connection, TABLE_CHANGESET_ID);
 
             assertEquals("CASCADE", deleteRule(connection, "supply_ownership_transfers_supply_id_fk"));
             assertEquals("NO ACTION", deleteRule(connection, "supply_ownership_transfers_previous_user_id_fk"));
@@ -93,7 +95,8 @@ class SupplyOwnershipTransfersMigrationIntegrationTest {
     void aUserNamedInARecordCannotBeDeleted() throws Exception {
         try (Connection connection = freshDatabase(POSTGRES, "users_fk")) {
             applyUpToChangeSet(connection, BOUNDARY_CHANGESET_ID);
-            applyRest(connection);
+            // The schema this changeset leaves, before later changesets changed it
+            continueUpToChangeSet(connection, TABLE_CHANGESET_ID);
             UUID community = insertCommunity(connection);
             UUID owner = insertUser(connection, "11111111H");
             UUID previous = insertUser(connection, "22222222J");
