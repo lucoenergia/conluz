@@ -508,6 +508,48 @@ class SharingObservationControllerTest extends BaseControllerTest {
     }
 
     @Test
+    @DisplayName("OBS-023 both operations break down each agreement's unattributed production by supply")
+    void bothOperationsBreakDownTheUnattributedProduction() throws Exception {
+        // The silent supply has no data: its 2 % in B is without data on each of B's 61 days.
+        data.coefficient(silent, plant, b, "0.02", CHANGE, null);
+        String admin = loginAsCommunityAdmin(community.getId());
+
+        // In A, both supplies receive their value; the leaving one, with no row and no energy in B, is not listed.
+        perform(plantUrl(plant.getId()), admin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sharingAgreements[0].unallocatedShare.unregisteredShare")
+                        .value(closeTo(0, 1e-9), Double.class))
+                .andExpect(jsonPath("$.sharingAgreements[0].unallocatedShare.supplies[*].supply.id")
+                        .value(containsInAnyOrder(staying.getId().toString(), leaving.getId().toString())))
+                .andExpect(jsonPath("$.sharingAgreements[0].unallocatedShare.supplies[*].deviation")
+                        .value(contains(closeTo(0, 1e-6), closeTo(0, 1e-6))))
+                .andExpect(jsonPath("$.sharingAgreements[1].unallocatedShare.unregisteredShare")
+                        .value(closeTo(-0.02, 1e-9), Double.class))
+                .andExpect(jsonPath("$.sharingAgreements[1].unallocatedShare.supplies[*].supply.id")
+                        .value(contains(silent.getId().toString(), staying.getId().toString())));
+        perform(agreementUrl(plant.getId(), b.getId()), admin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary.unallocatedShare.unregisteredShare")
+                        .value(closeTo(-0.02, 1e-9), Double.class))
+                .andExpect(jsonPath("$.summary.unallocatedShare.supplies[*].supply.id")
+                        .value(contains(silent.getId().toString(), staying.getId().toString())))
+                .andExpect(jsonPath("$.summary.unallocatedShare.supplies[0].registeredBeta")
+                        .value(closeTo(0.02, 1e-9), Double.class))
+                .andExpect(jsonPath("$.summary.unallocatedShare.supplies[0].shareWithoutData")
+                        .value(closeTo(0.02, 1e-9), Double.class))
+                .andExpect(jsonPath("$.summary.unallocatedShare.supplies[0].deviation")
+                        .value(closeTo(0, 1e-9), Double.class))
+                .andExpect(jsonPath("$.summary.unallocatedShare.supplies[0].daysWithoutData").value(61))
+                .andExpect(jsonPath("$.summary.unallocatedShare.supplies[1].registeredBeta")
+                        .value(closeTo(1, 1e-9), Double.class))
+                .andExpect(jsonPath("$.summary.unallocatedShare.supplies[1].shareWithoutData")
+                        .value(closeTo(0, 1e-9), Double.class))
+                .andExpect(jsonPath("$.summary.unallocatedShare.supplies[1].deviation")
+                        .value(closeTo(0, 1e-6), Double.class))
+                .andExpect(jsonPath("$.summary.unallocatedShare.supplies[1].daysWithoutData").value(0));
+    }
+
+    @Test
     @DisplayName("OBS-013 the agreement's coefficient and leaving rows report the first and last local day of their row window")
     void rowsReportTheirWindowDates() throws Exception {
         String admin = loginAsCommunityAdmin(community.getId());

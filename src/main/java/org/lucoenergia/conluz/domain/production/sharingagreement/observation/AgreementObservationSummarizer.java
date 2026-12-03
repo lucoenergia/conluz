@@ -1,15 +1,17 @@
 package org.lucoenergia.conluz.domain.production.sharingagreement.observation;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -30,14 +32,15 @@ final class AgreementObservationSummarizer {
      * @param energy        each analysed supply's energy on its valid days, keyed by supply id
      * @param betas         each analysed supply's observed β on its valid days, keyed by supply id
      * @param coefficients  the rows of the agreements in scope, not-computable supplies included
-     * @param notCounted    the supplies whose energy is not counted: the not-computable ones and the plant's own
+     * @param notCounted    the supplies whose energy is not counted, keyed by supply id: the not-computable ones and
+     *                      the plant's own
      * @param applied       the agreements' observed dates and applied windows, from {@link #appliedWindows}
      */
     record Context(List<ObservedAgreement> agreements, List<ObservedSupply> supplies, Map<UUID, SupplyRows> rows,
                    List<SharingAnomaly> anomalies, NavigableMap<LocalDate, Double> plantValid,
                    Map<UUID, Map<LocalDate, Double>> energy, Map<UUID, NavigableMap<LocalDate, Double>> betas,
                    List<ObservedCoefficient> coefficients,
-                   Set<UUID> notCounted, AppliedWindows applied) {
+                   Map<UUID, ObservedSupply> notCounted, AppliedWindows applied) {
     }
 
     /**
@@ -75,6 +78,10 @@ final class AgreementObservationSummarizer {
     List<AgreementObservation> summarize(Context context) {
         Map<UUID, ObservedDate[]> datesByAgreement = context.applied().datesByAgreement();
         Map<UUID, LocalDate[]> windows = context.applied().windows();
+
+        // Every supply the breakdown may list: the analysed ones, the plant's own and the not-computable ones.
+        Map<UUID, ObservedSupply> references = new HashMap<>(context.notCounted());
+        context.supplies().forEach(supply -> references.put(supply.id(), supply));
 
         List<AgreementObservation> observations = new ArrayList<>();
         for (ObservedAgreement agreement : context.agreements()) {
@@ -127,7 +134,7 @@ final class AgreementObservationSummarizer {
                             .filter(CoefficientObservation::leavesDistribution)
                             .map(CoefficientObservation::status)
                             .toList()), anomalies,
-                    countTypes(anomalies), unallocatedShare(context, agreement, window),
+                    countTypes(anomalies), unallocatedShare(context, references, agreement, window),
                     recommendations(agreement, coefficients, leavings, anomalies), coefficients, leavings));
         }
         return observations;
@@ -200,9 +207,12 @@ final class AgreementObservationSummarizer {
     /**
      * 1 − ΣE / ΣG over the plant's valid days in the agreement's window, and the share it registers for the
      * supplies without a valid day, the not-computable ones and the plant's own supply included (OBS-011), both
-     * weighted by production. Null when no valid day falls in the window.
+     * weighted by production. Broken down per supply over the same days and weights (OBS-023): each row counted in
+     * the share without data, and each supply with energy in the window and no row, at β 0. Null when no valid day
+     * falls in the window.
      */
-    private static UnallocatedShare unallocatedShare(Context context, ObservedAgreement agreement, LocalDate[] window) {
+    private static UnallocatedShare unallocatedShare(Context context, Map<UUID, ObservedSupply> references,
+                                                     ObservedAgreement agreement, LocalDate[] window) {
         if (window == null || window[1].isBefore(window[0])) {
             return null;
         }
@@ -211,10 +221,16 @@ final class AgreementObservationSummarizer {
         for (ObservedCoefficient coefficient : context.coefficients()) {
             if (coefficient.sharingAgreementId().equals(agreement.id())
                     && (context.energy().containsKey(coefficient.supplyId())
-                    || context.notCounted().contains(coefficient.supplyId()))) {
+                    || context.notCounted().containsKey(coefficient.supplyId()))) {
                 rows.add(coefficient);
             }
         }
+        Map<UUID, SupplyPart> parts = new LinkedHashMap<>();
+        // At the stored scale, as the expected β (OBS-012), so the value does not depend on how the row was read.
+        rows.forEach(row -> parts.put(row.supplyId(), new SupplyPart(row.supplyId(),
+                row.coefficient().setScale(ObservedBeta.SCALE, RoundingMode.HALF_UP), true)));
+        context.energy().keySet().forEach(supplyId -> parts.putIfAbsent(supplyId,
+                new SupplyPart(supplyId, BigDecimal.ZERO.setScale(ObservedBeta.SCALE), false)));
         double production = 0;
         double energy = 0;
         double weightedShareWithoutData = 0;
@@ -234,12 +250,62 @@ final class AgreementObservationSummarizer {
                 }
             }
             weightedShareWithoutData += g * shareWithoutData;
+            for (SupplyPart part : parts.values()) {
+                part.add(context.energy().get(part.supplyId), day.getKey(), g);
+            }
         }
         if (days == 0) {
             return null;
         }
-        return new UnallocatedShare(1 - energy / production, weightedShareWithoutData / production, days, window[0],
-                window[1]);
+        List<UnallocatedSupplyShare> supplies = new ArrayList<>();
+        BigDecimal listedBeta = BigDecimal.ZERO;
+        for (SupplyPart part : parts.values()) {
+            // A supply without a row is listed only for the energy it received.
+            if (part.hasRow || part.energy > 0) {
+                supplies.add(new UnallocatedSupplyShare(references.get(part.supplyId), part.registeredBeta,
+                        part.weightedWithoutData / production, part.weightedDeviation / production,
+                        part.daysWithoutData));
+                listedBeta = listedBeta.add(part.registeredBeta);
+            }
+        }
+        supplies.sort(UnallocatedSupplyShare.ORDER);
+        return new UnallocatedShare(1 - energy / production, weightedShareWithoutData / production,
+                BigDecimal.ONE.subtract(listedBeta).doubleValue(), List.copyOf(supplies), days, window[0], window[1]);
+    }
+
+    /**
+     * One supply's sums over the agreement's window, before they are divided by ΣG (OBS-023).
+     */
+    private static final class SupplyPart {
+
+        private final UUID supplyId;
+        private final BigDecimal registeredBeta;
+        private final boolean hasRow;
+        private double weightedWithoutData;
+        private double weightedDeviation;
+        private double energy;
+        private int daysWithoutData;
+
+        private SupplyPart(UUID supplyId, BigDecimal registeredBeta, boolean hasRow) {
+            this.supplyId = supplyId;
+            this.registeredBeta = registeredBeta;
+            this.hasRow = hasRow;
+        }
+
+        /**
+         * Adds a plant-valid day of production {@code g}: the registered share when the supply has no data that day,
+         * else what it received beyond it.
+         */
+        private void add(Map<LocalDate, Double> supplyEnergy, LocalDate day, double g) {
+            Double e = supplyEnergy == null ? null : supplyEnergy.get(day);
+            if (e == null) {
+                weightedWithoutData += registeredBeta.doubleValue() * g;
+                daysWithoutData++;
+            } else {
+                weightedDeviation += e - registeredBeta.doubleValue() * g;
+                energy += e;
+            }
+        }
     }
 
     private static List<SharingRecommendation> recommendations(ObservedAgreement agreement,

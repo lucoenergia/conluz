@@ -6,7 +6,7 @@
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tag `Sharing agreements`; operations `getPlantSharingObservation`, `getSharingAgreementObservation` |
 | **Related ADRs** | ADR-0007 |
-| **Last reviewed against code** | #658 |
+| **Last reviewed against code** | #664 |
 
 ## Purpose
 
@@ -42,6 +42,9 @@ observes: it never writes, and never proposes a coefficient.
 | Leaves the distribution | A supply leaves the distribution in an agreement when it has a leaving row in it (absent from it) or its coefficient row there is a leaving by zero. |
 | Applied window | The days an agreement is taken as applied to the plant: from its most frequent observed application date to the day before the next agreement's in that order, or to the end of the analysed range. An agreement none of whose coefficient rows was observed has none, nor one whose window would end before it starts. 1 − Σβ is computed over it, and its first and last local day are reported with it (OBS-014). |
 | Share without data | The share an agreement registers for the supplies without a valid day on each plant-valid day of its applied window, the plant's own supply always among them (OBS-011), weighted by G (`registeredShareWithoutData`). Set next to 1 − Σβ, it tells how much of the production no supply with data received is explained. |
+| Unattributed production (1 − Σβ) | The share of G no analysed supply was observed to receive over the plant-valid days of an agreement's applied window: 1 − ΣE / ΣG, E summed over the valid days of every analysed supply, in the agreement or not (`unallocated`). |
+| Deviation | A supply's Σ (E − registered β × G) over its valid days in an agreement's applied window, divided by ΣG over the window's plant-valid days. Its registered β is its row's value in the agreement, 0 when it holds none. Positive when it received more than registered. |
+| Unregistered share | 1 − the β of the listed supplies: the part the agreement does not register, plus rows of supplies the analysis cannot observe (another plant's own supply in the same community). |
 | Row window | The days a coefficient or leaving row is taken as applied to its supply: from the row's observed application or leaving date (the end of a range, or the day of an open date) to the end of its agreement's applied window; the whole applied window when the row has no observed date. None when the agreement has no applied window or the row's start falls after its end. Its first and last local day are reported with the row (OBS-013). |
 
 ## Rules
@@ -432,6 +435,42 @@ When a community admin reads the plant's observed sharing
 Then the agreement reports a legal activation date of 1 January 2025
 And the supply's row is APPLIED_LATE from 1 January 2025 to 30 November 2025, attributed to that agreement
 And a row of the agreement observed in a range from 1 January 2025 to 1 September 2025 is not late
+```
+
+### OBS-023 — An agreement's unattributed production is broken down per supply
+
+- **Status:** Active
+- **Rule:** An agreement's unattributed production MUST be broken down per supply, over the same plant-valid days of
+  its applied window and the same ΣG: its registered β, its share without data (its registered β × G on the days it
+  has no valid day, over ΣG), its deviation, and its days without data. The breakdown MUST list every supply whose row
+  counts in the share without data, the plant's own supply (OBS-011) and the not-computable supplies (OBS-006)
+  included, and every analysed supply with energy in the window and no row, which counts with β 0. It MUST report the
+  unregistered share, so that the unattributed production equals the unregistered share plus Σ share without data
+  minus Σ deviation, and Σ share without data equals the agreement's share without data. Supplies MUST be ordered by
+  |share without data − deviation|, largest first, then by CUPS, then by id. An agreement without an unattributed
+  production share MUST report no breakdown. It MUST NOT change any other figure, status, date, anomaly or
+  recommendation.
+- **Rationale:** The global figures hide which supplies they come from, and compensations cancel out: a swap nets to
+  nothing and a reverted agreement shows only as a small negative rest. An exact identity lets the admin find the
+  origin without recomputing it from Datadis. The same days and weights as the global figures make the parts add up
+  to them; a supply with energy and no row is the energy no agreement registers, so all of it is a deviation. A
+  supply with neither a row nor energy explains nothing and is left out. The registered β is given at the scale the
+  rows are stored at, as the expected β (OBS-012), so it does not depend on how a row was read. A row the analysis
+  cannot place in either part, held by another plant's own supply of the community (OBS-006), is not listed: its β
+  falls in the unregistered share, which says so, so that the identity holds.
+- **Source:** #664, OBS-006, OBS-011, OBS-012, OBS-014
+
+**Scenarios**
+
+```gherkin
+Given an agreement registering 60 % for supply S1 and 40 % for supply S2
+And two plant-valid days of equal production, on which S1 receives 60 %
+And S2 receives 30 % on the first day and has no data on the second
+When a community admin reads the plant's observed sharing
+Then the agreement's unattributed production is 25 %
+And S2 is listed first, with 20 % without data over 1 day and a deviation of −5 %
+And S1 is listed with no share without data and a deviation of 0
+And the unregistered share is 0, so that 25 % = 0 + 20 % − (−5 %)
 ```
 
 ## Impossible states

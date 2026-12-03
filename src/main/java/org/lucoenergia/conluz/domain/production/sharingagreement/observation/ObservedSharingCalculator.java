@@ -7,7 +7,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -111,8 +110,9 @@ public final class ObservedSharingCalculator {
         List<ObservedSupply> listed = new ArrayList<>(supplies);
         listed.add(plantSupply);
         listed.sort(BY_CODE);
-        Set<UUID> notCounted = new HashSet<>(notComputable);
-        notCounted.add(plantSupply.id());
+        Map<UUID, ObservedSupply> notCounted = new HashMap<>();
+        input.notComputableSupplies().forEach(supply -> notCounted.put(supply.id(), supply));
+        notCounted.put(plantSupply.id(), plantSupply);
 
         // The applied windows only rest on the rows' observed dates, so they are known before the anomalies.
         AgreementObservationSummarizer.AppliedWindows applied =
