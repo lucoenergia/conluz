@@ -49,6 +49,9 @@ public class SupplyOwnershipTransfer {
         return Optional.ofNullable(previousOwnerId);
     }
 
+    /**
+     * @return the owner after the transfer, or {@code null} once that owner's account has been deleted (ACC-023)
+     */
     public UserId getNewOwnerId() {
         return newOwnerId;
     }
@@ -61,6 +64,9 @@ public class SupplyOwnershipTransfer {
         return historyIncluded;
     }
 
+    /**
+     * @return who made the transfer, or {@code null} once their account has been deleted (ACC-023)
+     */
     public UserId getTransferredBy() {
         return transferredBy;
     }

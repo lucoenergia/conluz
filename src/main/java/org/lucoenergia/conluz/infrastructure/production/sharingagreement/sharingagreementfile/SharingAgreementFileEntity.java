@@ -31,6 +31,10 @@ public class SharingAgreementFileEntity {
     private Instant uploadedAt;
     @Column(name = "uploaded_by")
     private UUID uploadedBy;
+    @Column(name = "uploaded_by_full_name", updatable = false)
+    private String uploadedByFullName;
+    @Column(name = "uploaded_by_personal_id", updatable = false)
+    private String uploadedByPersonalId;
 
     public UUID getId() {
         return id;
@@ -87,4 +91,21 @@ public class SharingAgreementFileEntity {
     public void setUploadedBy(UUID uploadedBy) {
         this.uploadedBy = uploadedBy;
     }
+
+    public String getUploadedByFullName() {
+        return uploadedByFullName;
+    }
+
+    public void setUploadedByFullName(String uploadedByFullName) {
+        this.uploadedByFullName = uploadedByFullName;
+    }
+
+    public String getUploadedByPersonalId() {
+        return uploadedByPersonalId;
+    }
+
+    public void setUploadedByPersonalId(String uploadedByPersonalId) {
+        this.uploadedByPersonalId = uploadedByPersonalId;
+    }
+
 }

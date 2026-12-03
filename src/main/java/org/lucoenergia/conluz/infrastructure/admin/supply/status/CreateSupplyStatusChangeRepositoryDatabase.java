@@ -2,6 +2,8 @@ package org.lucoenergia.conluz.infrastructure.admin.supply.status;
 
 import org.lucoenergia.conluz.domain.admin.supply.status.CreateSupplyStatusChangeRepository;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusChange;
+import org.lucoenergia.conluz.domain.admin.user.audit.AuditIdentity;
+import org.lucoenergia.conluz.domain.admin.user.audit.GetAuditIdentityRepository;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,11 +13,14 @@ public class CreateSupplyStatusChangeRepositoryDatabase implements CreateSupplyS
 
     private final SupplyStatusChangeJpaRepository repository;
     private final SupplyStatusChangeEntityMapper mapper;
+    private final GetAuditIdentityRepository getAuditIdentityRepository;
 
     public CreateSupplyStatusChangeRepositoryDatabase(SupplyStatusChangeJpaRepository repository,
-                                                      SupplyStatusChangeEntityMapper mapper) {
+                                                      SupplyStatusChangeEntityMapper mapper,
+                                                      GetAuditIdentityRepository getAuditIdentityRepository) {
         this.repository = repository;
         this.mapper = mapper;
+        this.getAuditIdentityRepository = getAuditIdentityRepository;
     }
 
     /**
@@ -24,6 +29,10 @@ public class CreateSupplyStatusChangeRepositoryDatabase implements CreateSupplyS
      */
     @Override
     public SupplyStatusChange create(SupplyStatusChange change) {
-        return mapper.map(repository.saveAndFlush(mapper.map(change)));
+        SupplyStatusChangeEntity entity = mapper.map(change);
+        AuditIdentity changedBy = getAuditIdentityRepository.find(change.getChangedBy().orElse(null));
+        entity.setChangedByFullName(changedBy.fullName());
+        entity.setChangedByPersonalId(changedBy.personalId());
+        return mapper.map(repository.saveAndFlush(entity));
     }
 }

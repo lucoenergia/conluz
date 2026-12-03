@@ -6015,7 +6015,7 @@
             "type" : "string"
           },
           "createdBy" : {
-            "description" : "Identifier of the user who created the agreement. Null means it was created by the system (a migration), not by a person",
+            "description" : "Identifier of the user who created the agreement. Null means it was created by the system (a migration), not by a person, or that the creator's account has been deleted",
             "format" : "uuid",
             "type" : [
               "string",
@@ -6087,7 +6087,7 @@
             ]
           },
           "updatedBy" : {
-            "description" : "Identifier of the user who last edited the agreement. Null means it has never been edited since creation",
+            "description" : "Identifier of the user who last edited the agreement. Null means it has never been edited since creation, or that the last editor's account has been deleted",
             "format" : "uuid",
             "type" : [
               "string",

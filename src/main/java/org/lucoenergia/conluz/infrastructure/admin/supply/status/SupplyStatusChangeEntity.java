@@ -37,6 +37,12 @@ public class SupplyStatusChangeEntity {
     @Column(name = "changed_at", nullable = false)
     private Instant changedAt;
 
+    @Column(name = "changed_by_full_name")
+    private String changedByFullName;
+
+    @Column(name = "changed_by_personal_id")
+    private String changedByPersonalId;
+
     // Assigned by the database on insert
     @Column(name = "recorded_sequence", insertable = false, updatable = false)
     private Long recordedSequence;
@@ -92,4 +98,21 @@ public class SupplyStatusChangeEntity {
     public Long getRecordedSequence() {
         return recordedSequence;
     }
+
+    public String getChangedByFullName() {
+        return changedByFullName;
+    }
+
+    public void setChangedByFullName(String changedByFullName) {
+        this.changedByFullName = changedByFullName;
+    }
+
+    public String getChangedByPersonalId() {
+        return changedByPersonalId;
+    }
+
+    public void setChangedByPersonalId(String changedByPersonalId) {
+        this.changedByPersonalId = changedByPersonalId;
+    }
+
 }

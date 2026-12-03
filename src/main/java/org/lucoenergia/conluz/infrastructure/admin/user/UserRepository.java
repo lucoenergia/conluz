@@ -45,6 +45,19 @@ public interface UserRepository extends JpaRepository<UserEntity, UUID> {
 
     boolean existsByPersonalId(String personalId);
 
+    /**
+     * The values an audit attribution copies from the account (ACC-023).
+     */
+    @Query("SELECT u.fullName AS fullName, u.personalId AS personalId FROM users u WHERE u.id = :userId")
+    Optional<AuditIdentityView> findAuditIdentityById(@Param("userId") UUID userId);
+
+    interface AuditIdentityView {
+
+        String getFullName();
+
+        String getPersonalId();
+    }
+
     long countByIsPlatformAdminTrueAndEnabledTrue();
 
     List<UserEntity> findAllByIsPlatformAdminTrueOrderByFullNameAscIdAsc();
