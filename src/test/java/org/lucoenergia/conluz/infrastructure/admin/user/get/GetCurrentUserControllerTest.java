@@ -19,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.nullValue;
+import static org.lucoenergia.conluz.infrastructure.shared.web.apidocs.ResponseContractAssertions.assertMatchesContract;
 import static org.lucoenergia.conluz.domain.admin.community.CommunityMother.random;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
@@ -120,6 +121,64 @@ class GetCurrentUserControllerTest extends BaseControllerTest {
                 .andExpect(jsonPath("$.memberships.['" + active.getId() + "']").value(CommunityRole.COMMUNITY_MEMBER.name()))
                 .andExpect(jsonPath("$.memberships.['" + pending.getId() + "']").doesNotExist())
                 .andExpect(jsonPath("$.memberships.['" + disabled.getId() + "']").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("MEM-006 the current user's suspended memberships list only the accepted and disabled ones, by "
+            + "community name, with the community's id and name, and the response matches the contract")
+    void theCurrentUsersSuspendedMembershipsListOnlyTheAcceptedAndDisabledOnes() throws Exception {
+        Community active = createCommunityRepository.create(random().withName("Active community").build());
+        Community suspendedB = createCommunityRepository.create(random().withName("B suspended community").build());
+        Community suspendedA = createCommunityRepository.create(random().withName("A suspended community").build());
+        Community pendingAndDisabled = createCommunityRepository.create(random().build());
+        Community pending = createCommunityRepository.create(random().build());
+        User user = UserMother.randomUser();
+        user.enable();
+        createUserRepository.create(user);
+        createMembershipRepository.create(active.getId(), user.getId(), CommunityRole.COMMUNITY_MEMBER);
+        createMembershipRepository.create(suspendedB.getId(), user.getId(), CommunityRole.COMMUNITY_MEMBER);
+        createMembershipRepository.create(suspendedA.getId(), user.getId(), CommunityRole.COMMUNITY_ADMIN);
+        createMembershipRepository.create(pendingAndDisabled.getId(), user.getId(), CommunityRole.COMMUNITY_MEMBER);
+        createMembershipRepository.create(pending.getId(), user.getId(), CommunityRole.COMMUNITY_MEMBER);
+        MembershipStateTestSupport.markDisabled(communityMembershipJpaRepository, user.getId(), suspendedB.getId());
+        MembershipStateTestSupport.markDisabled(communityMembershipJpaRepository, user.getId(), suspendedA.getId());
+        MembershipStateTestSupport.markPending(communityMembershipJpaRepository, user.getId(),
+                pendingAndDisabled.getId());
+        MembershipStateTestSupport.markDisabled(communityMembershipJpaRepository, user.getId(),
+                pendingAndDisabled.getId());
+        MembershipStateTestSupport.markPending(communityMembershipJpaRepository, user.getId(), pending.getId());
+
+        String body = mockMvc.perform(get(URL)
+                        .header(HttpHeaders.AUTHORIZATION, loginUser(user)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.memberships.length()").value(1))
+                .andExpect(jsonPath("$.memberships.['" + active.getId() + "']").value(CommunityRole.COMMUNITY_MEMBER.name()))
+                .andExpect(jsonPath("$.suspendedMemberships.length()").value(2))
+                .andExpect(jsonPath("$.suspendedMemberships[0].community.id").value(suspendedA.getId().toString()))
+                .andExpect(jsonPath("$.suspendedMemberships[0].community.name").value("A suspended community"))
+                .andExpect(jsonPath("$.suspendedMemberships[1].community.id").value(suspendedB.getId().toString()))
+                .andExpect(jsonPath("$.suspendedMemberships[1].community.name").value("B suspended community"))
+                .andReturn().getResponse().getContentAsString();
+        assertMatchesContract(mockMvc, objectMapper, "CurrentUserResponse", body);
+    }
+
+    @Test
+    @DisplayName("MEM-006 a user with no suspended membership reads an empty list, and the response matches the "
+            + "contract")
+    void aUserWithNoSuspendedMembershipReadsAnEmptyList() throws Exception {
+        Community community = createCommunityRepository.create(random().build());
+        User user = UserMother.randomUser();
+        user.enable();
+        createUserRepository.create(user);
+        createMembershipRepository.create(community.getId(), user.getId(), CommunityRole.COMMUNITY_MEMBER);
+
+        String body = mockMvc.perform(get(URL)
+                        .header(HttpHeaders.AUTHORIZATION, loginUser(user)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.suspendedMemberships").isArray())
+                .andExpect(jsonPath("$.suspendedMemberships").isEmpty())
+                .andReturn().getResponse().getContentAsString();
+        assertMatchesContract(mockMvc, objectMapper, "CurrentUserResponse", body);
     }
 
     @Test

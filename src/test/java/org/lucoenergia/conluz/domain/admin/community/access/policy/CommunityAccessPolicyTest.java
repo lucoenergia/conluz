@@ -47,6 +47,42 @@ class CommunityAccessPolicyTest {
         assertEquals(AccessDecision.NOT_VISIBLE, policy.canRead(null, UUID.randomUUID()));
     }
 
+    // --- canReadContact ---
+
+    @Test
+    @DisplayName("CTC-001 the contact is readable by a member, a community admin and a platform admin")
+    void canReadContact_allows_whoeverCanReadTheCommunity() {
+        Community community = PolicyFixtures.community();
+        for (User caller : new User[]{PolicyFixtures.memberOf(community), PolicyFixtures.adminOf(community),
+                PolicyFixtures.platformAdmin()}) {
+            assertEquals(AccessDecision.ALLOWED, policy.canReadContact(caller, community.getId()));
+        }
+    }
+
+    @Test
+    @DisplayName("CTC-001 MEM-043 the contact is readable by the holder of a suspended membership of the community, "
+            + "who still cannot read the community")
+    void canReadContact_allows_theHolderOfASuspendedMembership() {
+        Community community = PolicyFixtures.community();
+        for (User suspended : new User[]{PolicyFixtures.disabledMemberOf(community),
+                PolicyFixtures.disabledAdminOf(community)}) {
+            assertEquals(AccessDecision.ALLOWED, policy.canReadContact(suspended, community.getId()));
+            assertEquals(AccessDecision.NOT_VISIBLE, policy.canRead(suspended, community.getId()));
+        }
+    }
+
+    @Test
+    @DisplayName("CTC-001 the contact is not visible to a pending holder, disabled or not, to the suspended holder of "
+            + "another community's membership, and to a stranger")
+    void canReadContact_isNotVisible_toAnyoneElse() {
+        Community community = PolicyFixtures.community();
+        for (User caller : new User[]{PolicyFixtures.pending(PolicyFixtures.disabledMemberOf(community)),
+                PolicyFixtures.pendingMemberOf(community),
+                PolicyFixtures.disabledMemberOf(PolicyFixtures.community()), PolicyFixtures.stranger(), null}) {
+            assertEquals(AccessDecision.NOT_VISIBLE, policy.canReadContact(caller, community.getId()));
+        }
+    }
+
     // --- isMember ---
 
     @Test
