@@ -150,6 +150,49 @@ class CommunityAdminStateControllerTest extends BaseCommunityAdminTest {
         assertThat(membershipRow(admin.getPersonalId(), community.getId()).get("enabled")).isEqualTo(true);
     }
 
+    // --- Suspension and the invitation link, suspending oneself (MEM-043) ---
+
+    @Test
+    @DisplayName("MEM-043 disabling a pending admin revokes their link; reactivating issues none until it is resent")
+    void disablingAPendingAdmin_revokesTheirLink_andReactivatingIssuesNone() throws Exception {
+        InvitedAdmin admin = invitedAdmin();
+        UUID communityId = admin.community().getId();
+        assertThat(linkWorks(admin.token())).isTrue();
+        logs.clear();
+
+        disableAdmin(admin.platformAdmin(), communityId, admin.userId()).andExpect(status().isOk());
+
+        assertThat(linkWorks(admin.token())).isFalse();
+        assertThat(logs.allOfThisThread()).anyMatch(event -> event.getFormattedMessage().equals(
+                "Community admin disabled: userId=" + admin.userId() + ", communityId=" + communityId
+                        + ", invitationRevoked=true"));
+
+        enableAdmin(admin.platformAdmin(), communityId, admin.userId()).andExpect(status().isOk());
+
+        assertThat(linkWorks(admin.token())).isFalse();
+        resendAdmin(admin.platformAdmin(), communityId, admin.userId()).andExpect(status().isOk());
+        assertThat(linkWorks(tokenFrom(awaitEmailTo(admin.contactEmail())))).isTrue();
+    }
+
+    @Test
+    @DisplayName("MEM-043 a platform admin who is also a community admin may neither disable nor enable their own "
+            + "admin membership: 403, and nothing changes")
+    void aPlatformAdmin_mayNotChangeTheirOwnAdminMembership() throws Exception {
+        Community community = newCommunity();
+        User platformAdmin = newPlatformAdmin();
+        createMembershipRepository.create(community.getId(), platformAdmin.getId(), CommunityRole.COMMUNITY_ADMIN);
+        User otherAdmin = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        String bearer = loginUser(platformAdmin);
+        Map<String, Object> before = membershipRow(platformAdmin.getPersonalId(), community.getId());
+
+        disableAdmin(bearer, community.getId(), platformAdmin.getId()).andExpect(status().isForbidden());
+        enableAdmin(bearer, community.getId(), platformAdmin.getId()).andExpect(status().isForbidden());
+
+        assertThat(membershipRow(platformAdmin.getPersonalId(), community.getId())).isEqualTo(before);
+        // Another admin's membership is still theirs to suspend
+        disableAdmin(bearer, community.getId(), otherAdmin.getId()).andExpect(status().isOk());
+    }
+
     /**
      * The community's roster: an endpoint only an active community admin of the community, or the platform admin,
      * may read.

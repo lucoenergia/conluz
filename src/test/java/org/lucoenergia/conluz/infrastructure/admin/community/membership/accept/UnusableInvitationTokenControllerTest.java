@@ -12,6 +12,7 @@ import org.lucoenergia.conluz.domain.admin.user.disable.DisableUserService;
 import org.lucoenergia.conluz.domain.admin.user.token.CreateOneTimeTokenService;
 import org.lucoenergia.conluz.domain.admin.user.token.OneTimeTokenPurpose;
 import org.lucoenergia.conluz.domain.shared.UserId;
+import org.lucoenergia.conluz.infrastructure.admin.community.MembershipStateTestSupport;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -22,6 +23,7 @@ import java.util.Arrays;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -41,7 +43,7 @@ class UnusableInvitationTokenControllerTest extends BaseInvitationAcceptanceTest
     enum Endpoint { INSPECT, ACCEPT, ACCEPT_AS_USER }
 
     enum Unusable { UNKNOWN, MALFORMED, TOO_SHORT, TOO_LONG, EMPTY, EXPIRED, USED, REVOKED, REPLACED,
-        ACCEPTED_MEMBERSHIP, DISABLED_ACCOUNT }
+        ACCEPTED_MEMBERSHIP, DISABLED_ACCOUNT, SUSPENDED_MEMBERSHIP, DISABLED_MEMBERSHIP_UNREVOKED_LINK }
 
     /**
      * An unusable token, and a session to present it with on the authenticated endpoint: its own account's
@@ -169,7 +171,24 @@ class UnusableInvitationTokenControllerTest extends BaseInvitationAcceptanceTest
                 // endpoint
                 yield new Case(invited.member().token(), loginUser(newUser()));
             }
+            case SUSPENDED_MEMBERSHIP, DISABLED_MEMBERSHIP_UNREVOKED_LINK -> suspended(unusable);
         };
+    }
+
+    private Case suspended(Unusable unusable) throws Exception {
+        InvitedAccount invited = invitedAccountWithPassword();
+        InvitedMember member = invited.member();
+        if (unusable == Unusable.SUSPENDED_MEMBERSHIP) {
+            mockMvc.perform(post("/api/v1/communities/{communityId}/memberships/{userId}/disable",
+                            member.community().getId(), member.userId())
+                            .header(HttpHeaders.AUTHORIZATION, member.bearer()))
+                    .andExpect(status().isOk());
+        } else {
+            // Only the flag, as a membership disabled before MEM-043 revoked its link
+            MembershipStateTestSupport.markDisabled(membershipJpaRepository, member.userId(),
+                    member.community().getId());
+        }
+        return new Case(member.token(), loginUser(invited.user()));
     }
 
     private Case withAnyCaller(String token) throws Exception {

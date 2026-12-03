@@ -1,5 +1,6 @@
 package org.lucoenergia.conluz.domain.admin.community.access.policy;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.user.User;
 
@@ -48,6 +49,8 @@ class PlatformAccessPolicyTest {
     }
 
     @Test
+    @DisplayName("MEM-043 a platform admin may not act on themselves, so neither suspend nor reactivate their own "
+            + "admin membership")
     void canAdministerOtherUser_forbids_aPlatformAdminActingOnThemselves() {
         User admin = PolicyFixtures.platformAdmin();
         assertEquals(AccessDecision.FORBIDDEN, policy.canAdministerOtherUser(admin, admin.getId()));

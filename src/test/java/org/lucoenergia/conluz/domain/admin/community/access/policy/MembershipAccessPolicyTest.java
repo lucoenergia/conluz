@@ -304,6 +304,22 @@ class MembershipAccessPolicyTest {
     }
 
     @Test
+    @DisplayName("MEM-043 a community admin may not enable or disable their own membership, which is forbidden "
+            + "rather than not visible, and is not loaded")
+    void canChangeMemberState_forbids_theCallersOwnMembership() {
+        Community community = PolicyFixtures.community();
+        User admin = PolicyFixtures.adminOf(community);
+        AtomicInteger loads = new AtomicInteger();
+
+        assertEquals(AccessDecision.FORBIDDEN, policy.canChangeMemberState(admin, community.getId(), admin.getId(),
+                () -> {
+                    loads.incrementAndGet();
+                    return admin.getMemberships().get(0);
+                }));
+        assertEquals(0, loads.get());
+    }
+
+    @Test
     void canChangeMemberState_doesNotLoadTheMembership_forACallerRefusedOnTheCommunity() {
         Community community = PolicyFixtures.community();
         AtomicInteger loads = new AtomicInteger();

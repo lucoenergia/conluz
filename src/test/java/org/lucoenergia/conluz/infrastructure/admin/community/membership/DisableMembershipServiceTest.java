@@ -14,6 +14,7 @@ import org.lucoenergia.conluz.domain.admin.community.membership.GetMembershipsRe
 import org.lucoenergia.conluz.domain.admin.community.membership.SetMembershipEnabledRepository;
 import org.lucoenergia.conluz.domain.admin.community.membership.lock.LockMembershipRepository;
 import org.lucoenergia.conluz.domain.admin.user.lock.LockUserRepository;
+import org.lucoenergia.conluz.domain.admin.user.token.OneTimeTokenPurpose;
 import org.lucoenergia.conluz.domain.admin.user.token.RevokeOneTimeTokenService;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.mockito.InOrder;
@@ -71,6 +72,43 @@ class DisableMembershipServiceTest {
         order.verify(lockMembershipRepository).lock(USER_ID, COMMUNITY_ID);
         order.verify(setMembershipEnabledRepository).setEnabled(COMMUNITY_ID, USER_ID, CommunityRole.COMMUNITY_MEMBER,
                 false);
+    }
+
+    @Test
+    @DisplayName("MEM-043 a pending membership's link is revoked after the membership is locked and disabled")
+    void aPendingMembershipsLink_isRevokedUnderTheLocks() {
+        communityExists();
+        when(lockUserRepository.lock(USER_ID)).thenReturn(true);
+        when(lockMembershipRepository.lock(USER_ID, COMMUNITY_ID)).thenReturn(true);
+        when(setMembershipEnabledRepository.setEnabled(COMMUNITY_ID, USER_ID, CommunityRole.COMMUNITY_MEMBER, false))
+                .thenReturn(true);
+        membershipExists(new CommunityMembership.Builder().build());
+
+        service().disable(COMMUNITY_ID, USER_ID);
+
+        InOrder order = inOrder(lockUserRepository, lockMembershipRepository, setMembershipEnabledRepository,
+                revokeOneTimeTokenService);
+        order.verify(lockUserRepository).lock(USER_ID);
+        order.verify(lockMembershipRepository).lock(USER_ID, COMMUNITY_ID);
+        order.verify(setMembershipEnabledRepository).setEnabled(COMMUNITY_ID, USER_ID, CommunityRole.COMMUNITY_MEMBER,
+                false);
+        order.verify(revokeOneTimeTokenService).revokeForMembership(USER_ID, COMMUNITY_ID,
+                OneTimeTokenPurpose.INVITATION);
+    }
+
+    @Test
+    @DisplayName("MEM-043 an accepted membership has no link to revoke")
+    void anAcceptedMembership_hasNoLinkToRevoke() {
+        communityExists();
+        when(lockUserRepository.lock(USER_ID)).thenReturn(true);
+        when(lockMembershipRepository.lock(USER_ID, COMMUNITY_ID)).thenReturn(true);
+        when(setMembershipEnabledRepository.setEnabled(COMMUNITY_ID, USER_ID, CommunityRole.COMMUNITY_MEMBER, false))
+                .thenReturn(true);
+        membershipExists(new CommunityMembership.Builder().withAcceptedAt(Instant.EPOCH).build());
+
+        service().disable(COMMUNITY_ID, USER_ID);
+
+        verifyNoInteractions(revokeOneTimeTokenService);
     }
 
     @Test

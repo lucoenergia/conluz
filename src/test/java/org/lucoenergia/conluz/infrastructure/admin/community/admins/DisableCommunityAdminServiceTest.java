@@ -15,12 +15,14 @@ import org.lucoenergia.conluz.domain.admin.community.membership.GetMembershipsRe
 import org.lucoenergia.conluz.domain.admin.community.membership.SetMembershipEnabledRepository;
 import org.lucoenergia.conluz.domain.admin.community.membership.lock.LockMembershipRepository;
 import org.lucoenergia.conluz.domain.admin.user.lock.LockUserRepository;
+import org.lucoenergia.conluz.domain.admin.user.token.OneTimeTokenPurpose;
 import org.lucoenergia.conluz.domain.admin.user.token.RevokeOneTimeTokenService;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -74,6 +76,44 @@ class DisableCommunityAdminServiceTest {
         order.verify(lockMembershipRepository).lock(USER_ID, COMMUNITY_ID);
         order.verify(setMembershipEnabledRepository).setEnabled(COMMUNITY_ID, USER_ID, CommunityRole.COMMUNITY_ADMIN,
                 false);
+    }
+
+    @Test
+    @DisplayName("MEM-043 a pending admin membership's link is revoked after the membership is locked and disabled")
+    void aPendingAdminMembershipsLink_isRevokedUnderTheLocks() {
+        communityExists();
+        when(lockUserRepository.lock(USER_ID)).thenReturn(true);
+        when(lockMembershipRepository.lock(USER_ID, COMMUNITY_ID)).thenReturn(true);
+        membershipExists();
+        when(setMembershipEnabledRepository.setEnabled(COMMUNITY_ID, USER_ID, CommunityRole.COMMUNITY_ADMIN, false))
+                .thenReturn(true);
+
+        service().disable(COMMUNITY_ID, USER_ID, PLATFORM_ADMIN);
+
+        InOrder order = inOrder(lockUserRepository, lockMembershipRepository, setMembershipEnabledRepository,
+                revokeOneTimeTokenService);
+        order.verify(lockUserRepository).lock(USER_ID);
+        order.verify(lockMembershipRepository).lock(USER_ID, COMMUNITY_ID);
+        order.verify(setMembershipEnabledRepository).setEnabled(COMMUNITY_ID, USER_ID, CommunityRole.COMMUNITY_ADMIN,
+                false);
+        order.verify(revokeOneTimeTokenService).revokeForMembership(USER_ID, COMMUNITY_ID,
+                OneTimeTokenPurpose.INVITATION);
+    }
+
+    @Test
+    @DisplayName("MEM-043 an accepted admin membership has no link to revoke")
+    void anAcceptedAdminMembership_hasNoLinkToRevoke() {
+        communityExists();
+        when(lockUserRepository.lock(USER_ID)).thenReturn(true);
+        when(lockMembershipRepository.lock(USER_ID, COMMUNITY_ID)).thenReturn(true);
+        when(getMembershipsRepository.findByUserIdAndCommunityId(USER_ID.getId(), COMMUNITY_ID))
+                .thenReturn(Optional.of(new CommunityMembership.Builder().withAcceptedAt(Instant.EPOCH).build()));
+        when(setMembershipEnabledRepository.setEnabled(COMMUNITY_ID, USER_ID, CommunityRole.COMMUNITY_ADMIN, false))
+                .thenReturn(true);
+
+        service().disable(COMMUNITY_ID, USER_ID, PLATFORM_ADMIN);
+
+        verifyNoInteractions(revokeOneTimeTokenService);
     }
 
     @Test
