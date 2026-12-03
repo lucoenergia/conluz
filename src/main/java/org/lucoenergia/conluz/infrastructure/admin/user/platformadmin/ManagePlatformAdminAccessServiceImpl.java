@@ -34,8 +34,8 @@ public class ManagePlatformAdminAccessServiceImpl implements ManagePlatformAdmin
     }
 
     /**
-     * Revokes the role, or refuses (ACC-013). The platform-admin set is locked before the target is read, so a
-     * revoke, a deletion or a disabling running at the same time is waited for, and the count sees what it left.
+     * Revokes the role, or refuses (ACC-013). The platform-admin set is locked before the target is read, so another
+     * revoke running at the same time is waited for, and the count sees what it left.
      */
     @Override
     public void revoke(UserId id) {

@@ -1,10 +1,7 @@
 package org.lucoenergia.conluz.domain.admin.user.platformadmin;
 
 /**
- * Raised when any of these actions would leave the system with zero platform admins:
- * - revoking the platform-admin flag.
- * - removing the last platform-admin.
- * - disabling the last platform-admin.
+ * Raised when revoking the platform-admin role would leave the system without an enabled platform admin (ACC-013).
  */
 public class LastPlatformAdminException extends RuntimeException {
 
