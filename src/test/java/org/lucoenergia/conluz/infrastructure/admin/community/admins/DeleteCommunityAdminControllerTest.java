@@ -47,8 +47,9 @@ class DeleteCommunityAdminControllerTest extends BaseCommunityAdminTest {
     private DisableSupplyService disableSupplyService;
 
     @Test
-    @DisplayName("MEM-041 MEM-035 MEM-040 the platform admin deletes the last active admin, who is told as removed by "
-            + "the platform operator, and whose account goes with the membership")
+    @DisplayName("MEM-041 MEM-031 MEM-034 MEM-035 MEM-040 the platform admin, without a membership of the community, "
+            + "deletes its last active admin, who is told as removed by the platform operator, and whose account goes "
+            + "with the membership")
     void thePlatformAdminDeletesTheLastActiveAdmin() throws Exception {
         Community community = newCommunity();
         User admin = memberOf(community, CommunityRole.COMMUNITY_ADMIN);

@@ -17,9 +17,13 @@ import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.infrastructure.shared.BaseControllerTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.lucoenergia.conluz.domain.admin.community.CommunityMother.DEFAULT_COMMUNITY_ID;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -41,6 +45,8 @@ class UserCapabilitiesEndpointTest extends BaseControllerTest {
     private ManagePlatformAdminRepository managePlatformAdminRepository;
     @Autowired
     private CreateSupplyRepository createSupplyRepository;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void theCurrentUserCarriesBothItsOwnAndThePlatformCapabilities() throws Exception {
@@ -94,6 +100,30 @@ class UserCapabilitiesEndpointTest extends BaseControllerTest {
                 .andExpect(jsonPath("$.platformCapabilities.canCreateCommunity").value(false))
                 .andExpect(jsonPath("$.platformCapabilities.canAdministerPlatform").value(false))
                 .andExpect(jsonPath("$.platformCapabilities.canSyncPrices").value(false));
+    }
+
+    @Test
+    @DisplayName("ACC-008 ACC-020 deleting another user's account is no longer an operation: it is not published, "
+            + "and a request for it deletes nothing")
+    void deletingAUsersAccountIsNotAnOperation() throws Exception {
+        Community community = createCommunityRepository.create(CommunityMother.random().build());
+        User member = persistMemberOf(community);
+        User platformAdmin = UserMother.randomUser();
+        platformAdmin.enable();
+        createUserRepository.create(platformAdmin);
+        managePlatformAdminRepository.grant(UserId.of(platformAdmin.getId()));
+
+        mockMvc.perform(get("/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/v1/users/{userId}'].delete").doesNotExist())
+                .andExpect(jsonPath("$.components.schemas.UserCapabilitiesResponse.properties.canDelete")
+                        .doesNotExist());
+        mockMvc.perform(delete("/api/v1/users/{userId}", member.getId())
+                        .header(HttpHeaders.AUTHORIZATION, loginUser(platformAdmin)))
+                .andExpect(result -> assertTrue(result.getResponse().getStatus() >= 400));
+
+        assertEquals(1, jdbcTemplate.queryForObject("SELECT count(*) FROM users WHERE id = ?", Integer.class,
+                member.getId()));
     }
 
     @Test
