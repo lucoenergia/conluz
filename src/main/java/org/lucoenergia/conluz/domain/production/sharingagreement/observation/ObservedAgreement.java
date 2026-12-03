@@ -13,4 +13,11 @@ import java.util.UUID;
  */
 public record ObservedAgreement(UUID id, String name, SharingAgreementStatus status,
                                 LocalDate distributorFileSentOn, Instant createdAt) {
+
+    /**
+     * The day its coefficients take effect by law (OBS-021), or null when no sent date is recorded.
+     */
+    public LocalDate legalActivationDate() {
+        return LegalActivationDate.of(distributorFileSentOn);
+    }
 }

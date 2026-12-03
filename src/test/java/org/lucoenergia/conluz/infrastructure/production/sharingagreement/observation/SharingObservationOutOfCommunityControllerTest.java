@@ -93,9 +93,9 @@ class SharingObservationOutOfCommunityControllerTest extends BaseControllerTest 
         leaving = data.supply(community);
 
         a = data.agreement(plant, "A", SharingAgreementStatus.SUPERSEDED,
-                LocalDate.parse("2025-08-20"));
+                LocalDate.parse("2025-08-10"));
         SharingAgreement b = data.agreement(plant, "B", SharingAgreementStatus.PUBLISHED,
-                LocalDate.parse("2025-10-25"));
+                LocalDate.parse("2025-10-10"));
         data.coefficient(staying, plant, a, "0.6", LocalDate.parse("2025-08-25"), CHANGE);
         data.coefficient(leaving, plant, a, "0.4", LocalDate.parse("2025-08-25"), CHANGE);
         data.coefficient(staying, plant, b, "1", CHANGE, null);

@@ -114,6 +114,16 @@ final class ObservationFixture {
     }
 
     /**
+     * The supply's row in the agreement; a supply holds at most one (#601).
+     */
+    ObservedCoefficient coefficientOf(ObservedSupply supply, ObservedAgreement agreement) {
+        return coefficients.stream()
+                .filter(row -> row.supplyId().equals(supply.id()) && row.sharingAgreementId().equals(agreement.id()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("No row of " + supply.code() + " in " + agreement.name()));
+    }
+
+    /**
      * The supply receives {@code beta} of the plant's production on every day of {@code [first, last]}.
      */
     ObservationFixture beta(ObservedSupply supply, LocalDate first, LocalDate last, double beta) {

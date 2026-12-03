@@ -6,7 +6,7 @@
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tag `Sharing agreements`; operations `getPlantSharingObservation`, `getSharingAgreementObservation` |
 | **Related ADRs** | ADR-0007 |
-| **Last reviewed against code** | #657 |
+| **Last reviewed against code** | #658 |
 
 ## Purpose
 
@@ -36,6 +36,7 @@ observes: it never writes, and never proposes a coefficient.
 | Ambiguous day | A valid day that matches both the candidate observed applied and another candidate of a different value. For that other candidate it counts as a gap: it neither extends nor breaks its run. |
 | Observed date | The first day of a run: exact; a range when non-valid or ambiguous days precede it; or open ("on or before") when it is the supply's first valid day. Dates are local days of the application time zone. |
 | Registered order | The agreements ordered by their distributor file's sent date, else the earliest stored start of their rows as a local day; then by creation instant; then by id. |
+| Legal activation date | For an agreement that records a distributor file sent date: the 1st of the month after the sent local day when that day is the 1st to the 10th, else the 1st of the second month after it. None without a sent date. Set by Orden TED/1247/2021 (BOE-A-2021-18706), amending annex I of Real Decreto 244/2019: "La fecha de activación o utilización de los nuevos coeficientes será desde las 0 horas del primer día del mes siguiente a aquel en que la empresa distribuidora dispone de la información correcta y completa si este hecho sucede durante los primeros 10 días del mes en curso, o desde las 0 horas del primer día del segundo mes a aquel en que se dispone de esta información correcta y completa si se dispone de ésta a partir del día 11 del mes en curso." |
 | Leaving row | A supply absent from an agreement, after the agreement observed applied before it gave the supply a non-zero value. |
 | Leaving by zero | A coefficient row whose value is 0, when the supply holds a row greater than 0 in the agreement immediately before the row's own in registered order, among the agreements in scope (SHA-020). |
 | Leaves the distribution | A supply leaves the distribution in an agreement when it has a leaving row in it (absent from it) or its coefficient row there is a leaving by zero. |
@@ -124,9 +125,12 @@ observes: it never writes, and never proposes a coefficient.
   supply and type MUST be one anomaly when they last N days, with a start (date, range or open) and an end (its last
   day, or open when it lasts until the end of the data). A run of an agreement after a later run of a different
   agreement whose first run started after this one's first run MUST be `REVERTED`. An application or leaving whose
-  observed date (the end of its range) is before the agreement's sent date MUST be `APPLIED_BEFORE_SENT`.
-  `APPLIED_BEFORE_SENT` MUST be attributed to that agreement; `NOT_APPLIED` to the agreement of OBS-017; every other
-  anomaly to the agreement observed applied for the supply when it starts, or to none. Days reported as
+  observed date (the end of its range, or the day of an open date) is before its agreement's legal activation date
+  MUST be `APPLIED_EARLY`, from its observed date to the earlier of the day before the legal activation date and the
+  last day the value stayed applied; its end MUST be open when that day falls after the analysed range.
+  `APPLIED_EARLY` and `APPLIED_LATE` (OBS-022) MUST be attributed to the agreement applied early or late;
+  `NOT_APPLIED` to the agreement of OBS-017; every other anomaly to the agreement observed applied for the supply when
+  it starts, or to none. Days reported as
   `NOT_APPLIED` (OBS-017) MUST NOT also be `UNKNOWN_COEFFICIENT` or `NO_ENERGY_IN_AGREEMENT`: a streak of either
   crossing the start of that agreement's applied window MUST be cut there, keeping its first day, and its part before
   the window is an anomaly only when it lasts N days. A change to an agreement not yet observed for the supply MUST be
@@ -136,8 +140,10 @@ observes: it never writes, and never proposes a coefficient.
   agreement being applied is not. Merging prevents a flood of one-day anomalies, and stable ids let a client refer
   to one across reads. A supply is not yet in the distribution before it is first observed, so receiving nothing
   then is expected. Inside an agreement's applied window, a day the supply does not receive its value there is one
-  period with one anomaly, expecting the value in force, not the previous agreement's.
-- **Source:** #579, #625
+  period with one anomaly, expecting the value in force, not the previous agreement's. The law sets the day an
+  agreement takes effect (OBS-021), not the day its file was sent: an application before that day is early, whatever
+  the sent day, and an end after the data is not one the data shows.
+- **Source:** #579, #625, #658
 
 ### OBS-005 — Recommendations never propose coefficients
 
@@ -245,16 +251,19 @@ observes: it never writes, and never proposes a coefficient.
 - **Status:** Active
 - **Rule:** Every anomaly MUST report its expected β: the supply's registered value in the agreement the anomaly is
   attributed to (OBS-004), or 0 when the supply holds no row in it. It MUST be null when the anomaly has no
-  attributed agreement. For `APPLIED_BEFORE_SENT` it MUST be the supply's value in the late-sent agreement it is
-  attributed to; for `NOT_APPLIED`, its value in the agreement applied to the plant (OBS-017). It MUST be on the 0-1 scale, rounded half-up to 6 decimals, and MUST NOT change any status, date,
+  attributed agreement. For `APPLIED_EARLY` and `APPLIED_LATE` it MUST be the supply's value in the agreement applied
+  early or late, 0 for a leaving row or a leaving by zero; for `NOT_APPLIED`, its value in the agreement applied to
+  the plant (OBS-017). It MUST be on the 0-1 scale, rounded half-up to 6 decimals, and MUST NOT change any status, date,
   anomaly, recommendation, observed β or 1 − Σβ.
 - **Rationale:** An admin must compare what the supply received with what it should have received before acting on
   an anomaly or claiming to the distributor; the expected β is read next to the observed β of OBS-009. It is the
   registered value, never a proposal (OBS-005). A `REVERTED` anomaly expects the later agreement's value, since the
-  value it reverts to is what the supply received. An `APPLIED_BEFORE_SENT` anomaly is about a date: its expected β
-  matching its observed β shows that the value was right. Nothing is expected of a supply when no agreement was in
+  value it reverts to is what the supply received. `APPLIED_EARLY` and `APPLIED_LATE` anomalies are about a date:
+  an early one's expected β matching its observed β shows that the value was right, and a late one's observed β
+  shows what the supply received instead of the value in force by law, which is what a claim to the distributor
+  quantifies. Nothing is expected of a supply when no agreement was in
   force for it, so an unattributed anomaly has none, rather than a 0 that no agreement states.
-- **Source:** #611, #625, OBS-004, OBS-009
+- **Source:** #611, #625, #658, OBS-004, OBS-009
 
 ### OBS-013 — Every row reports the plant-valid days and the dates of its row window
 
@@ -371,6 +380,60 @@ And the answer is the same as before S's exit was recorded
   short consumers.
 - **Source:** #657, OBS-001
 
+### OBS-021 — Each agreement reports its legal activation date
+
+- **Status:** Active
+- **Rule:** Each agreement's summary, in both operations, MUST report its legal activation date, computed from its
+  distributor file sent date as a local day, and none when it records no sent date. It MUST NOT change any status
+  (OBS-002), proposed date, recommendation or 1 − Σβ.
+- **Rationale:** Orden TED/1247/2021 sets the exact day new coefficients take effect, from the day the distributor
+  has the correct and complete file (see the glossary). Early and late applications are judged against it
+  (OBS-004, OBS-022), and a claim to the distributor cites it, so the admin must see it next to the observed dates.
+  The recorded sent date stands for the day the distributor had the correct and complete file: several submissions or
+  rejections of one file are not modelled, and a resent file must have its last accepted sent date recorded. The rule
+  applies to every sent date, agreements sent before the order included. Computed here, a client does not repeat it.
+- **Source:** #658
+
+### OBS-022 — A row applied after its legal activation date is late
+
+- **Status:** Active
+- **Rule:** In an agreement with a legal activation date (OBS-021), a coefficient row or a leaving row, a leaving by
+  zero included, MUST be `APPLIED_LATE` when its observed date is an exact day, or a range whose first day, is after
+  the legal activation date; or when it is not observed and the legal activation date is on or before the end of the
+  analysed range. An open date, or a range whose first day is on or before the legal activation date, MUST NOT be
+  late. The anomaly MUST start on the legal activation date, as an exact day, and end on the earliest of:
+  - the day before the first day of its observed date;
+  - for a row whose days can be `NOT_APPLIED` (OBS-017), the day before its agreement's applied window starts;
+  - the day before the legal activation date of the first later agreement in registered order that has one, when that
+    day is within the analysed range.
+
+  Its end MUST be open when none applies. It MUST NOT be reported when its supply has fewer than N valid days in it,
+  or when its end is before its start. Rows `NO_DATA`, `NOT_OBSERVABLE` or `NOT_DISTINGUISHABLE`, and rows of an
+  agreement without a sent date, MUST NOT be late. It MUST be attributed to the row's agreement, report the observed β
+  of its supply over its valid days in it (OBS-009) and the expected β of OBS-012, and take its id from OBS-004. It
+  MAY overlap anomalies of other types, and MUST NOT overlap a `NOT_APPLIED` anomaly of the same row.
+- **Rationale:** The law sets an exact day (OBS-021): an application after it is the breach the community claims to
+  the distributor, and its days carry the previous value, so they are one period about a date, not a value, which may
+  overlap what other anomalies say about those days. Inside the agreement's applied window the same row is already
+  `NOT_APPLIED`, which states the claim with the value in force, so the late period stops there. Once the next
+  agreement is in force by law, this one is no longer the one the distributor had to apply; an agreement without a
+  sent date has no such day and does not end the delay, which also keeps two late periods of one supply from starting
+  on the same day and sharing an id. An end after the data is not one the data shows. A period with fewer than N
+  valid days is not evidence, as for every anomaly. A row without data, not observable or not distinguishable has no
+  date of its own to be late with.
+- **Source:** #658, OBS-004, OBS-009, OBS-012, OBS-017
+
+**Scenarios**
+
+```gherkin
+Given an agreement sent to the distributor on 12 November 2024, so in force by law from 1 January 2025
+And a supply first observed receiving its value in it on 1 December 2025
+When a community admin reads the plant's observed sharing
+Then the agreement reports a legal activation date of 1 January 2025
+And the supply's row is APPLIED_LATE from 1 January 2025 to 30 November 2025, attributed to that agreement
+And a row of the agreement observed in a range from 1 January 2025 to 1 September 2025 is not late
+```
+
 ## Impossible states
 
 - An open leaving date — prevented by OBS-008: a leaving is observed only after a previous observation, so a valid
@@ -384,8 +447,15 @@ And the answer is the same as before S's exit was recorded
   as a consumer, so it never leaves.
 - A `NOT_OBSERVABLE` row with an observed date, a proposed date or an observed β — prevented by OBS-011: the plant's
   own supply has no timeline.
-- An anomaly with a null observed β — prevented by OBS-004: every anomaly starts on a valid day of its supply, which
-  is one of its own valid days.
+- An anomaly with a null observed β — prevented by OBS-004 and OBS-022: every anomaly but `APPLIED_LATE` starts on a
+  valid day of its supply, which is one of its own valid days, and an `APPLIED_LATE` one is reported only with N of
+  them.
+- A row both `APPLIED_EARLY` and `APPLIED_LATE` — prevented by OBS-004 and OBS-022: early needs its observed date to
+  end before the legal activation date, late needs it to start after.
+- An `APPLIED_EARLY` or `APPLIED_LATE` anomaly attributed to an agreement without a sent date — prevented by OBS-021:
+  such an agreement has no legal activation date.
+- An `APPLIED_LATE` and a `NOT_APPLIED` anomaly of the same row on the same day — prevented by OBS-022: the late
+  period ends before the applied window where the row's days are not applied.
 - An unattributed anomaly with a non-null expected β — prevented by OBS-012.
 - An unattributed `NOT_APPLIED` anomaly — prevented by OBS-017: it is always attributed to the agreement whose
   applied window holds its days.

@@ -77,8 +77,6 @@ public final class ObservedSharingCalculator {
         ValidDayFilter filter = new ValidDayFilter(input.zone(), input.peakPowerKWp());
         NavigableMap<LocalDate, Double> plantValid =
                 filter.plantValidDays(input.plantDays(), input.analysedFrom(), input.analysedTo());
-        Map<UUID, ObservedAgreement> agreementsById = agreements.stream()
-                .collect(Collectors.toMap(ObservedAgreement::id, Function.identity()));
 
         SupplyTimelineWalker walker = new SupplyTimelineWalker(consecutiveDays);
         AnomalyCollector collector = new AnomalyCollector(consecutiveDays);
@@ -122,7 +120,7 @@ public final class ObservedSharingCalculator {
         List<SharingAnomaly> collected = new ArrayList<>();
         for (ObservedSupply supply : supplies) {
             collected.addAll(collector.collect(supply, timelines.get(supply.id()), candidatesBySupply.get(supply.id()),
-                    agreementsById, applied.windows(), rows.get(supply.id())));
+                    agreements, applied.windows(), rows.get(supply.id()), input.analysedTo()));
         }
         List<SharingAnomaly> anomalies = new SwapFinder().withSwaps(collected,
                 candidatesByAgreement(candidatesBySupply), betas);

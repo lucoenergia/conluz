@@ -133,7 +133,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement c = fixture.agreement("C", day("2024-05-01"));
+            ObservedAgreement c = fixture.agreement("C", null);
             fixture.row(first, a, "0.0300", day("2024-03-01"), day("2024-05-10"));
             fixture.row(second, a, "0.02", day("2024-03-01"), day("2024-05-10"));
             ObservedCoefficient firstInC = fixture.row(first, c, "0.0315", day("2024-05-10"), null);
@@ -432,7 +432,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply staying = fixture.supply("S1");
             ObservedSupply leaving = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+            ObservedAgreement b = fixture.agreement("B", null);
             fixture.row(staying, a, "0.95", day("2024-03-01"), null);
             fixture.row(leaving, a, "0.05", day("2024-03-01"), day("2024-05-10"));
             fixture.row(staying, b, "1", day("2024-05-10"), null);
@@ -451,8 +451,9 @@ class ObservedSharingCalculatorTest {
             ObservationFixture fixture = new ObservationFixture(FROM, TO);
             ObservedSupply joining = fixture.supply("S1");
             ObservedSupply other = fixture.supply("S2");
-            ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+            // No sent date fits S1's application on 15 May, and B is in force by law only after the data.
+            ObservedAgreement a = fixture.agreement("A", null);
+            ObservedAgreement b = fixture.agreement("B", day("2024-06-15"));
             ObservedCoefficient joiningInA = fixture.row(joining, a, "0.03", day("2024-03-01"), null);
             fixture.row(other, a, "0.02", day("2024-03-01"), null);
             fixture.row(joining, b, "0.04", (LocalDate) null, null);
@@ -548,7 +549,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-04-25"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-04-10"));
             fixture.row(first, a, "0.03", day("2024-03-01"), day("2024-05-01"));
             fixture.row(second, a, "0.02", day("2024-03-01"), day("2024-05-01"));
             fixture.row(first, b, "0.04", day("2024-05-01"), null);
@@ -570,13 +571,13 @@ class ObservedSharingCalculatorTest {
         }
 
         @Test
-        @DisplayName("OBS-004 an application before the sent date is reported, attributed to the late-sent agreement")
-        void appliedBeforeSent() {
+        @DisplayName("OBS-004 an application before the legal activation date is early, attributed to the agreement applied early")
+        void appliedEarly() {
             ObservationFixture fixture = new ObservationFixture(FROM, TO);
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-15"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-05-05"));
             fixture.row(first, a, "0.03", day("2024-03-01"), day("2024-05-10"));
             fixture.row(second, a, "0.02", day("2024-03-01"), day("2024-05-10"));
             fixture.row(first, b, "0.04", day("2024-05-10"), null);
@@ -587,9 +588,10 @@ class ObservedSharingCalculatorTest {
             PlantSharingObservation result = fixture.calculate();
 
             assertThat(anomaliesOf(result, first)).singleElement().satisfies(anomaly -> {
-                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_BEFORE_SENT);
+                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_EARLY);
                 assertThat(anomaly.start()).isEqualTo(ObservedDate.exact(day("2024-05-10")));
-                assertThat(anomaly.end()).isEqualTo(day("2024-05-14"));
+                // Sent on 5 May: in force by law from 1 June.
+                assertThat(anomaly.end()).isEqualTo(day("2024-05-31"));
                 assertThat(anomaly.attributedAgreementId()).isEqualTo(b.id());
             });
             assertThat(agreementOf(result, b).anomalies()).hasSize(1);
@@ -603,8 +605,9 @@ class ObservedSharingCalculatorTest {
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
-            ObservedAgreement c = fixture.agreement("C", day("2024-06-01"));
+            // B is in force by law only after the data, so skipping it is not late.
+            ObservedAgreement b = fixture.agreement("B", day("2024-06-15"));
+            ObservedAgreement c = fixture.agreement("C", null);
             fixture.row(first, a, "0.03", day("2024-03-01"), null);
             fixture.row(second, a, "0.02", day("2024-03-01"), null);
             fixture.row(first, b, "0.04", (LocalDate) null, null);
@@ -664,8 +667,8 @@ class ObservedSharingCalculatorTest {
             // Never sent, with every row before the data.
             ObservedAgreement synthetic = fixture.agreement("Synthetic", null);
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
-            ObservedAgreement c = fixture.agreement("C", day("2024-06-01"));
+            ObservedAgreement b = fixture.agreement("B", null);
+            ObservedAgreement c = fixture.agreement("C", null);
             fixture.row(first, synthetic, "0.01", day("2022-01-01"), day("2023-01-01"));
             fixture.row(second, synthetic, "0.01", day("2022-01-01"), day("2023-01-01"));
             fixture.row(first, a, "0.03", day("2023-01-01"), day("2024-05-10"));
@@ -702,7 +705,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+            ObservedAgreement b = fixture.agreement("B", null);
             ObservedAgreement c = fixture.agreement("C", day("2024-06-15"));
             fixture.row(first, a, "0.03", day("2024-03-01"), day("2024-05-10"));
             fixture.row(second, a, "0.02", day("2024-03-01"), day("2024-05-10"));
@@ -894,13 +897,13 @@ class ObservedSharingCalculatorTest {
         }
 
         @Test
-        @DisplayName("OBS-008 a leaving before the agreement's sent date is applied before sent, attributed to the leaving agreement")
-        void leavingBeforeSent() {
+        @DisplayName("OBS-004 OBS-008 a leaving before the agreement's legal activation date is early, attributed to the leaving agreement")
+        void leavingEarly() {
             ObservationFixture fixture = new ObservationFixture(FROM, TO);
             ObservedSupply staying = fixture.supply("S1");
             ObservedSupply leaving = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-20"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-05-05"));
             fixture.row(staying, a, "0.95", day("2024-03-01"), day("2024-05-10"));
             fixture.row(leaving, a, "0.05", day("2024-03-01"), day("2024-05-10"));
             fixture.row(staying, b, "1", day("2024-05-10"), null);
@@ -910,9 +913,10 @@ class ObservedSharingCalculatorTest {
             PlantSharingObservation result = fixture.calculate();
 
             assertThat(anomaliesOf(result, leaving)).singleElement().satisfies(anomaly -> {
-                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_BEFORE_SENT);
+                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_EARLY);
                 assertThat(anomaly.start()).isEqualTo(ObservedDate.exact(day("2024-05-10")));
-                assertThat(anomaly.end()).isEqualTo(day("2024-05-19"));
+                // Sent on 5 May: in force by law from 1 June.
+                assertThat(anomaly.end()).isEqualTo(day("2024-05-31"));
                 assertThat(anomaly.attributedAgreementId()).isEqualTo(b.id());
             });
         }
@@ -922,7 +926,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply staying = fixture.supply("S1");
             ObservedSupply leaving = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+            ObservedAgreement b = fixture.agreement("B", null);
             fixture.row(staying, a, "0.95", day("2024-03-01"), day("2024-05-10"));
             ObservedCoefficient leavingInA = fixture.row(leaving, a, "0.05", day("2024-03-01"), storedEnd);
             fixture.row(staying, b, "1", day("2024-05-10"), null);
@@ -1078,7 +1082,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-04-25"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-04-10"));
             fixture.row(first, a, "0.03", day("2024-03-01"), day("2024-05-01"));
             fixture.row(second, a, "0.02", day("2024-03-01"), day("2024-05-01"));
             fixture.row(first, b, "0.04", day("2024-05-01"), null);
@@ -1098,27 +1102,27 @@ class ObservedSharingCalculatorTest {
         }
 
         @Test
-        @DisplayName("OBS-009 an application before the sent date reports the median over the valid days before the sent date")
-        void appliedBeforeSentOverItsExtent() {
+        @DisplayName("OBS-009 an early application reports the median over the valid days before the legal activation date")
+        void appliedEarlyOverItsExtent() {
             ObservationFixture fixture = new ObservationFixture(FROM, TO);
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-15"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-05-05"));
             fixture.row(first, a, "0.03", day("2024-03-01"), CHANGE);
             fixture.row(second, a, "0.02", day("2024-03-01"), CHANGE);
             fixture.row(first, b, "0.04", CHANGE, null);
             fixture.row(second, b, "0.02", CHANGE, null);
             fixture.beta(first, FROM, day("2024-05-09"), 0.03)
-                    .beta(first, CHANGE, day("2024-05-14"), 0.0402)
-                    .beta(first, day("2024-05-15"), TO, 0.04);
+                    .beta(first, CHANGE, day("2024-05-31"), 0.0402)
+                    .beta(first, day("2024-06-01"), TO, 0.04);
             fixture.beta(second, FROM, TO, 0.02);
 
             PlantSharingObservation result = fixture.calculate();
 
             assertThat(anomaliesOf(result, first)).singleElement().satisfies(anomaly -> {
-                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_BEFORE_SENT);
-                assertThat(anomaly.observedBeta()).isEqualTo(new ObservedBeta(new BigDecimal("0.040200"), 5));
+                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_EARLY);
+                assertThat(anomaly.observedBeta()).isEqualTo(new ObservedBeta(new BigDecimal("0.040200"), 22));
             });
         }
 
@@ -1493,7 +1497,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply second = fixture.supply("S2");
             ObservedSupply plant = fixture.plantSupply();
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-04-10"));
             fixture.row(first, a, "0.5", day("2024-03-01"), day("2024-05-01"));
             fixture.row(second, a, "0.49", day("2024-03-01"), day("2024-05-01"));
             // Held in A, absent from B: a consumer would leave in B.
@@ -1601,7 +1605,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+            ObservedAgreement b = fixture.agreement("B", null);
             fixture.row(first, a, "0.03", day("2024-03-01"), CHANGE);
             fixture.row(second, a, "0.02", day("2024-03-01"), CHANGE);
             fixture.row(first, b, "0.0315", CHANGE, null);
@@ -1627,7 +1631,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+            ObservedAgreement b = fixture.agreement("B", null);
             fixture.row(first, a, "0.03", day("2024-03-01"), CHANGE);
             fixture.row(second, a, "0.02", day("2024-03-01"), CHANGE);
             fixture.row(first, b, "0.04", CHANGE, null);
@@ -1652,7 +1656,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-04-25"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-04-10"));
             fixture.row(first, a, "0.03", day("2024-03-01"), day("2024-05-01"));
             fixture.row(second, a, "0.02", day("2024-03-01"), day("2024-05-01"));
             fixture.row(first, b, "0.04", day("2024-05-01"), null);
@@ -1682,7 +1686,7 @@ class ObservedSharingCalculatorTest {
             ObservedSupply staying = fixture.supply("S1");
             ObservedSupply leaving = fixture.supply("S2");
             ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-            ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+            ObservedAgreement b = fixture.agreement("B", null);
             fixture.row(staying, a, "0.97", day("2024-03-01"), CHANGE);
             fixture.row(leaving, a, "0.03", day("2024-03-01"), CHANGE);
             fixture.row(staying, b, "1", CHANGE, null);
@@ -1746,8 +1750,8 @@ class ObservedSharingCalculatorTest {
         }
 
         @Test
-        @DisplayName("OBS-012 an application before the sent date reports the value of the late-sent agreement it is attributed to")
-        void appliedBeforeSentReportsTheLateSentAgreementsValue() {
+        @DisplayName("OBS-012 an early application reports the value of the agreement applied early it is attributed to")
+        void appliedEarlyReportsTheEarlyAgreementsValue() {
             ObservationFixture fixture = new ObservationFixture(FROM, TO);
             ObservedSupply first = fixture.supply("S1");
             ObservedSupply second = fixture.supply("S2");
@@ -1763,7 +1767,7 @@ class ObservedSharingCalculatorTest {
             PlantSharingObservation result = fixture.calculate();
 
             assertThat(anomaliesOf(result, first)).singleElement().satisfies(anomaly -> {
-                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_BEFORE_SENT);
+                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_EARLY);
                 assertThat(anomaly.attributedAgreementId()).isEqualTo(b.id());
                 // It matches what the supply received: the anomaly is about the date, not the value.
                 assertThat(anomaly.expectedBeta()).isEqualTo(new BigDecimal("0.040000"));
@@ -2297,8 +2301,9 @@ class ObservedSharingCalculatorTest {
         ObservedSupply s4 = fixture.supply("S4");
         ObservedSupply s5 = fixture.supply("S5");
         ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-        ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
-        ObservedAgreement c = fixture.agreement("C", firstJune);
+        ObservedAgreement b = fixture.agreement("B", null);
+        // Sent on 10 May: in force by law from 1 June, the day it is observed.
+        ObservedAgreement c = fixture.agreement("C", day("2024-05-10"));
         ObservedAgreement d = fixture.agreement("D", day("2024-06-25"));
         fixture.row(s1, a, "0.03", day("2024-03-01"), tenMay);
         fixture.row(s2, a, "0.02", day("2024-03-01"), tenMay);
@@ -2401,7 +2406,7 @@ class ObservedSharingCalculatorTest {
         ObservedSupply second = fixture.supply("S2");
         ObservedSupply outsider = fixture.supply("S3");
         ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-        ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+        ObservedAgreement b = fixture.agreement("B", null);
         fixture.row(first, a, "0.03", day("2024-03-01"), REGRESSION_CHANGE);
         fixture.row(second, a, "0.02", day("2024-03-01"), REGRESSION_CHANGE);
         fixture.row(first, b, "0.04", REGRESSION_CHANGE, null);
@@ -2612,7 +2617,7 @@ class ObservedSharingCalculatorTest {
         ObservedSupply absent = fixture.supply("S2");
         ObservedSupply stays = fixture.supply("S3");
         ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-        ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+        ObservedAgreement b = fixture.agreement("B", null);
         ObservedCoefficient dropsInA = fixture.row(drops, a, "0.04", day("2024-03-01"), REGRESSION_CHANGE);
         ObservedCoefficient absentInA = fixture.row(absent, a, "0.03", day("2024-03-01"), REGRESSION_CHANGE);
         ObservedCoefficient staysInA = fixture.row(stays, a, "0.02", day("2024-03-01"), REGRESSION_CHANGE);
@@ -2849,7 +2854,7 @@ class ObservedSharingCalculatorTest {
         ObservedSupply absent = fixture.supply("S3");
         ObservedSupply stays = fixture.supply("S4");
         ObservedAgreement a = fixture.agreement("A", day("2024-03-01"));
-        ObservedAgreement b = fixture.agreement("B", day("2024-05-01"));
+        ObservedAgreement b = fixture.agreement("B", null);
         ObservedCoefficient onTimeInA = fixture.row(onTime, a, "0.04", day("2024-03-01"), REGRESSION_CHANGE);
         ObservedCoefficient lateInA = fixture.row(late, a, "0.03", day("2024-03-01"), REGRESSION_CHANGE);
         ObservedCoefficient absentInA = fixture.row(absent, a, "0.02", day("2024-03-01"), REGRESSION_CHANGE);
@@ -3019,7 +3024,8 @@ class ObservedSharingCalculatorTest {
         void noNotAppliedWithoutItsConditions() {
             RealCase real = realCase();
             ObservationFixture fixture = real.fixture();
-            ObservedAgreement third = fixture.agreement("3", day("2026-06-01"));
+            // In force by law from 1 December 2026, after the data.
+            ObservedAgreement third = fixture.agreement("3", day("2026-10-15"));
             ObservedSupply brief = fixture.supply("S5");
             fixture.row(brief, real.first(), "0.06", day("2025-08-01"), null);
             fixture.row(brief, real.second(), "0.07", (LocalDate) null, null);
@@ -3039,7 +3045,11 @@ class ObservedSharingCalculatorTest {
             assertThat(anomaliesOf(result, brief)).isEmpty();
             assertThat(anomaliesOf(result, newcomer)).isEmpty();
             assertThat(rowOf(result, newcomerInSecond).status()).isEqualTo(ObservationStatus.PENDING_APPLICATION);
-            assertThat(anomaliesOf(result, late)).isEmpty();
+            // Applied late, it reports its delay (OBS-022), never a not applied.
+            assertThat(anomaliesOf(result, late)).extracting(SharingAnomaly::type, SharingAnomaly::start,
+                            SharingAnomaly::end)
+                    .containsExactly(tuple(SharingAnomalyType.APPLIED_LATE, ObservedDate.exact(WINDOW_START),
+                            day("2026-01-14")));
             assertThat(rowOf(result, lateInSecond).observedDate()).isEqualTo(ObservedDate.exact(day("2026-01-15")));
             assertThat(agreementOf(result, third).unallocatedShare()).isNull();
             assertThat(agreementOf(result, third).anomalies()).isEmpty();
@@ -3174,7 +3184,8 @@ class ObservedSharingCalculatorTest {
             ObservedSupply c = fixture.supply("S3");
             ObservedSupply d = fixture.supply("S4");
             ObservedAgreement first = fixture.agreement("1", day("2024-01-15"));
-            ObservedAgreement second = fixture.agreement("2", day("2024-11-12"));
+            // Sent on 10 November: in force by law from 1 December, the day it is applied to the plant.
+            ObservedAgreement second = fixture.agreement("2", day("2025-11-10"));
             fixture.row(a, first, "0.020509", day("2024-02-01"), null);
             fixture.row(b, first, "0.041017", day("2024-02-01"), null);
             fixture.row(c, first, "0.05", day("2024-02-01"), WINDOW_START);
@@ -3300,5 +3311,406 @@ class ObservedSharingCalculatorTest {
             counts.put(status, nonZero.getOrDefault(status, 0));
         }
         return counts;
+    }
+
+    /**
+     * Applications judged against the legal activation date of Orden TED/1247/2021 (OBS-004, OBS-012, OBS-022), on
+     * the shape of a real case: agreement B sent on 12 November 2024, so in force by law from 1 January 2025.
+     */
+    @Nested
+    class LegalActivation {
+
+        private static final LocalDate LEGAL_FROM = day("2024-11-01");
+        private static final LocalDate LEGAL_TO = day("2025-12-31");
+        private static final LocalDate LEGAL = day("2025-01-01");
+
+        @Test
+        @DisplayName("OBS-022 OBS-009 OBS-012 a row observed on 1 December 2025, in force by law from 1 January, is late from 1 January to 30 November, measured on those days")
+        void observedAfterTheLegalDateIsLate() {
+            Legal legal = legal();
+            // Before the legal date S1 receives a value within A's tolerance, not A's own: it must not be counted.
+            ObservedSupply late = legal.fixture().supply("S1");
+            legal.fixture().row(late, legal.a(), "0.03", day("2024-10-01"), null);
+            ObservedCoefficient lateInB = legal.fixture().row(late, legal.b(), "0.04", (LocalDate) null, null);
+            legal.fixture().beta(late, LEGAL_FROM, day("2024-12-31"), 0.0305)
+                    .beta(late, LEGAL, day("2025-11-30"), 0.03)
+                    .beta(late, day("2025-12-01"), LEGAL_TO, 0.04);
+            ObservedSupply onTime = legal.moving("S2", "0.02", "0.05", LEGAL);
+
+            PlantSharingObservation result = legal.fixture().calculate();
+
+            assertThat(rowOf(result, lateInB).observedDate()).isEqualTo(ObservedDate.exact(day("2025-12-01")));
+            assertThat(anomaliesOf(result, late)).singleElement().satisfies(anomaly -> {
+                assertThat(anomaly.id()).isEqualTo(
+                        AnomalyCollector.idOf(late.id(), SharingAnomalyType.APPLIED_LATE, LEGAL));
+                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_LATE);
+                assertThat(anomaly.start()).isEqualTo(ObservedDate.exact(LEGAL));
+                assertThat(anomaly.end()).isEqualTo(day("2025-11-30"));
+                assertThat(anomaly.attributedAgreementId()).isEqualTo(legal.b().id());
+                // The 334 valid days from 1 January to 30 November, all at A's value.
+                assertThat(anomaly.observedBeta()).isEqualTo(new ObservedBeta(new BigDecimal("0.030000"), 334));
+                assertThat(anomaly.expectedBeta()).isEqualTo(new BigDecimal("0.040000"));
+            });
+            assertThat(anomaliesOf(result, onTime)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("OBS-004 OBS-012 a row observed on 1 December 2024, before its legal activation date, is early until the day before it, expecting its value")
+        void observedBeforeTheLegalDateIsEarly() {
+            Legal legal = legal();
+            ObservedSupply early = legal.moving("S1", "0.03", "0.04", day("2024-12-01"));
+            ObservedSupply onTime = legal.moving("S2", "0.02", "0.05", LEGAL);
+
+            PlantSharingObservation result = legal.fixture().calculate();
+
+            assertThat(anomaliesOf(result, early)).singleElement().satisfies(anomaly -> {
+                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_EARLY);
+                assertThat(anomaly.start()).isEqualTo(ObservedDate.exact(day("2024-12-01")));
+                assertThat(anomaly.end()).isEqualTo(day("2024-12-31"));
+                assertThat(anomaly.attributedAgreementId()).isEqualTo(legal.b().id());
+                assertThat(anomaly.observedBeta()).isEqualTo(new ObservedBeta(new BigDecimal("0.040000"), 31));
+                assertThat(anomaly.expectedBeta()).isEqualTo(new BigDecimal("0.040000"));
+            });
+            assertThat(anomaliesOf(result, onTime)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("OBS-004 an early application whose legal activation date falls after the data is open")
+        void earlyBeyondTheDataIsOpen() {
+            Legal legal = legal();
+            // Sent on 15 December 2025: in force by law from 1 February 2026, after the data.
+            ObservedAgreement c = legal.fixture().agreement("C", day("2025-12-15"));
+            ObservedSupply early = legal.moving("S1", "0.03", "0.04", LEGAL);
+            legal.fixture().row(early, c, "0.06", (LocalDate) null, null);
+            legal.fixture().beta(early, day("2025-12-10"), LEGAL_TO, 0.06);
+            ObservedSupply onTime = legal.moving("S2", "0.02", "0.05", LEGAL);
+            legal.fixture().row(onTime, c, "0.05", (LocalDate) null, null);
+
+            PlantSharingObservation result = legal.fixture().calculate();
+
+            assertThat(anomaliesOf(result, early)).singleElement().satisfies(anomaly -> {
+                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_EARLY);
+                assertThat(anomaly.start()).isEqualTo(ObservedDate.exact(day("2025-12-10")));
+                assertThat(anomaly.end()).isNull();
+                assertThat(anomaly.attributedAgreementId()).isEqualTo(c.id());
+            });
+            assertThat(anomaliesOf(result, onTime)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("OBS-022 a row observed exactly on its legal activation date, in a range holding it, or on an open date is neither early nor late")
+        void onTheLegalDateIsNeitherEarlyNorLate() {
+            Legal legal = legal();
+            ObservedSupply exact = legal.moving("S1", "0.03", "0.04", LEGAL);
+            // No data from 28 December to 3 January: observed between 28 December and 4 January.
+            ObservedSupply ranged = legal.fixture().supply("S2");
+            legal.fixture().row(ranged, legal.a(), "0.02", day("2024-10-01"), null);
+            ObservedCoefficient rangedInB = legal.fixture().row(ranged, legal.b(), "0.05", (LocalDate) null, null);
+            legal.fixture().beta(ranged, LEGAL_FROM, day("2024-12-27"), 0.02)
+                    .beta(ranged, day("2025-01-04"), LEGAL_TO, 0.05);
+            // Data only from 1 March, already at B's value: observed on or before it.
+            ObservedSupply open = legal.fixture().supply("S3");
+            ObservedCoefficient openInB = legal.fixture().row(open, legal.b(), "0.06", (LocalDate) null, null);
+            legal.fixture().beta(open, day("2025-03-01"), LEGAL_TO, 0.06);
+
+            PlantSharingObservation result = legal.fixture().calculate();
+
+            assertThat(rowOf(result, rangedInB).observedDate())
+                    .isEqualTo(new ObservedDate(day("2024-12-28"), day("2025-01-04")));
+            assertThat(rowOf(result, openInB).observedDate()).isEqualTo(ObservedDate.onOrBefore(day("2025-03-01")));
+            assertThat(anomaliesOf(result, exact)).isEmpty();
+            assertThat(anomaliesOf(result, ranged)).isEmpty();
+            assertThat(anomaliesOf(result, open)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("OBS-022 a row observed in a range from 10 to 20 March is late until 9 March")
+        void observedInALaterRangeIsLateUntilTheRangeStarts() {
+            Legal legal = legal();
+            ObservedSupply onTime = legal.moving("S1", "0.03", "0.04", LEGAL);
+            ObservedSupply ranged = legal.fixture().supply("S2");
+            legal.fixture().row(ranged, legal.a(), "0.02", day("2024-10-01"), null);
+            ObservedCoefficient rangedInB = legal.fixture().row(ranged, legal.b(), "0.05", (LocalDate) null, null);
+            legal.fixture().beta(ranged, LEGAL_FROM, day("2025-03-09"), 0.02)
+                    .beta(ranged, day("2025-03-20"), LEGAL_TO, 0.05);
+
+            PlantSharingObservation result = legal.fixture().calculate();
+
+            assertThat(rowOf(result, rangedInB).observedDate())
+                    .isEqualTo(new ObservedDate(day("2025-03-10"), day("2025-03-20")));
+            assertThat(anomaliesOf(result, ranged)).singleElement().satisfies(anomaly -> {
+                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_LATE);
+                assertThat(anomaly.start()).isEqualTo(ObservedDate.exact(LEGAL));
+                assertThat(anomaly.end()).isEqualTo(day("2025-03-09"));
+                assertThat(anomaly.observedBeta()).isEqualTo(new ObservedBeta(new BigDecimal("0.020000"), 68));
+            });
+            assertThat(anomaliesOf(result, onTime)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("OBS-022 OBS-009 a row never observed after its legal activation date is late with an open end, measured up to the supply's last valid day; rows without data, not observable or not distinguishable are not")
+        void notObservedIsLateWithAnOpenEnd() {
+            Legal legal = legal();
+            // Nobody receives B: it has no applied window.
+            ObservedSupply pending = legal.moving("S1", "0.03", "0.04", null);
+            ObservedSupply withoutData = legal.fixture().supply("S2");
+            legal.fixture().row(withoutData, legal.a(), "0.02", day("2024-10-01"), null);
+            ObservedCoefficient withoutDataInB =
+                    legal.fixture().row(withoutData, legal.b(), "0.05", (LocalDate) null, null);
+            ObservedSupply same = legal.moving("S3", "0.06", "0.06", null);
+            ObservedCoefficient sameInB = legal.fixture().coefficientOf(same, legal.b());
+            ObservedSupply plant = legal.fixture().plantSupply();
+            ObservedCoefficient plantInB = legal.fixture().row(plant, legal.b(), "0.01", (LocalDate) null, null);
+
+            PlantSharingObservation result = legal.fixture().calculate();
+
+            assertThat(anomaliesOf(result, pending)).singleElement().satisfies(anomaly -> {
+                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_LATE);
+                assertThat(anomaly.start()).isEqualTo(ObservedDate.exact(LEGAL));
+                assertThat(anomaly.end()).isNull();
+                assertThat(anomaly.attributedAgreementId()).isEqualTo(legal.b().id());
+                // Every valid day of 2025, the last day of the data included.
+                assertThat(anomaly.observedBeta()).isEqualTo(new ObservedBeta(new BigDecimal("0.030000"), 365));
+                assertThat(anomaly.expectedBeta()).isEqualTo(new BigDecimal("0.040000"));
+            });
+            assertThat(rowOf(result, withoutDataInB).status()).isEqualTo(ObservationStatus.NO_DATA);
+            assertThat(rowOf(result, sameInB).status()).isEqualTo(ObservationStatus.NOT_DISTINGUISHABLE);
+            assertThat(rowOf(result, plantInB).status()).isEqualTo(ObservationStatus.NOT_OBSERVABLE);
+            assertThat(anomaliesOf(result, withoutData)).isEmpty();
+            assertThat(anomaliesOf(result, same)).isEmpty();
+            assertThat(anomaliesOf(result, plant)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("OBS-022 a late row ends the day before the next legal activation date in registered order, skipping an agreement without a sent date")
+        void lateEndsBeforeTheNextLegalDate() {
+            Legal legal = legal();
+            // Unsent, ordered by its rows' start between B and C: it has no legal date to end B's delay.
+            ObservedAgreement unsent = legal.fixture().agreement("D", null);
+            // Sent on 5 May 2025: in force by law from 1 June.
+            ObservedAgreement c = legal.fixture().agreement("C", day("2025-05-05"));
+            ObservedSupply first = legal.moving("S1", "0.03", "0.04", null);
+            legal.fixture().row(first, unsent, "0.07", day("2025-02-01"), null);
+            legal.fixture().row(first, c, "0.05", (LocalDate) null, null);
+            legal.fixture().beta(first, day("2025-06-01"), LEGAL_TO, 0.05);
+            ObservedSupply second = legal.moving("S2", "0.02", "0.06", null);
+            legal.fixture().row(second, unsent, "0.08", day("2025-02-01"), null);
+            legal.fixture().row(second, c, "0.01", (LocalDate) null, null);
+            legal.fixture().beta(second, day("2025-06-01"), LEGAL_TO, 0.01);
+
+            PlantSharingObservation result = legal.fixture().calculate();
+
+            assertThat(result.agreements()).extracting(observation -> observation.agreement().name())
+                    .containsExactly("A", "B", "D", "C");
+            for (ObservedSupply supply : List.of(first, second)) {
+                assertThat(anomaliesOf(result, supply)).singleElement().satisfies(anomaly -> {
+                    assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_LATE);
+                    assertThat(anomaly.attributedAgreementId()).isEqualTo(legal.b().id());
+                    assertThat(anomaly.start()).isEqualTo(ObservedDate.exact(LEGAL));
+                    assertThat(anomaly.end()).isEqualTo(day("2025-05-31"));
+                    assertThat(anomaly.observedBeta().validDays()).isEqualTo(151);
+                });
+            }
+        }
+
+        @Test
+        @DisplayName("OBS-022 a next legal activation date after the data leaves the late period open")
+        void nextLegalDateAfterTheDataLeavesItOpen() {
+            Legal legal = legal();
+            // Sent on 15 December 2025: in force by law from 1 February 2026, after the data.
+            ObservedAgreement c = legal.fixture().agreement("C", day("2025-12-15"));
+            ObservedSupply first = legal.moving("S1", "0.03", "0.04", null);
+            legal.fixture().row(first, c, "0.05", (LocalDate) null, null);
+            ObservedSupply second = legal.moving("S2", "0.02", "0.06", null);
+            legal.fixture().row(second, c, "0.01", (LocalDate) null, null);
+
+            PlantSharingObservation result = legal.fixture().calculate();
+
+            for (ObservedSupply supply : List.of(first, second)) {
+                assertThat(anomaliesOf(result, supply)).singleElement().satisfies(anomaly -> {
+                    assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_LATE);
+                    assertThat(anomaly.attributedAgreementId()).isEqualTo(legal.b().id());
+                    assertThat(anomaly.end()).isNull();
+                    assertThat(anomaly.observedBeta().validDays()).isEqualTo(365);
+                });
+            }
+        }
+
+        @Test
+        @DisplayName("OBS-022 OBS-017 a row not applied inside its agreement's window is late until the day before the window, never on the same days")
+        void lateEndsBeforeNotApplied() {
+            Legal legal = legal();
+            ObservedSupply notApplied = legal.moving("S1", "0.03", "0.04", null);
+            ObservedSupply firstApplied = legal.moving("S2", "0.02", "0.05", day("2025-03-01"));
+            ObservedSupply secondApplied = legal.moving("S3", "0.06", "0.07", day("2025-03-01"));
+
+            PlantSharingObservation result = legal.fixture().calculate();
+
+            assertThat(anomaliesOf(result, notApplied)).extracting(SharingAnomaly::type, SharingAnomaly::start,
+                            SharingAnomaly::end, anomaly -> anomaly.observedBeta().validDays())
+                    .containsExactly(
+                            tuple(SharingAnomalyType.APPLIED_LATE, ObservedDate.exact(LEGAL), day("2025-02-28"), 59),
+                            tuple(SharingAnomalyType.NOT_APPLIED, ObservedDate.exact(day("2025-03-01")), null, 306));
+            for (ObservedSupply supply : List.of(firstApplied, secondApplied)) {
+                assertThat(anomaliesOf(result, supply)).extracting(SharingAnomaly::type, SharingAnomaly::end)
+                        .containsExactly(tuple(SharingAnomalyType.APPLIED_LATE, day("2025-02-28")));
+            }
+        }
+
+        @Test
+        @DisplayName("OBS-022 a late period with fewer than N valid days is not reported; one with N is")
+        void lateNeedsNValidDays() {
+            Legal legal = legal();
+            ObservedSupply twoDays = legal.moving("S1", "0.03", "0.04", day("2025-01-03"));
+            ObservedSupply threeDays = legal.moving("S2", "0.02", "0.05", day("2025-01-04"));
+
+            PlantSharingObservation result = legal.fixture().calculate();
+
+            assertThat(anomaliesOf(result, twoDays)).isEmpty();
+            assertThat(anomaliesOf(result, threeDays)).singleElement().satisfies(anomaly -> {
+                assertThat(anomaly.type()).isEqualTo(SharingAnomalyType.APPLIED_LATE);
+                assertThat(anomaly.end()).isEqualTo(day("2025-01-03"));
+                assertThat(anomaly.observedBeta().validDays()).isEqualTo(3);
+            });
+        }
+
+        @Test
+        @DisplayName("OBS-022 OBS-012 a leaving row and a leaving by zero observed after the legal activation date are late, expecting 0")
+        void leavingsAreLateExpectingZero() {
+            Legal legal = legal();
+            ObservedSupply absent = legal.fixture().supply("S1");
+            legal.fixture().row(absent, legal.a(), "0.03", day("2024-10-01"), null);
+            legal.fixture().beta(absent, LEGAL_FROM, day("2025-03-31"), 0.03)
+                    .beta(absent, day("2025-04-01"), LEGAL_TO, 0.0);
+            ObservedSupply zero = legal.moving("S2", "0.02", "0", day("2025-04-01"));
+            ObservedSupply stays = legal.moving("S3", "0.01", "0.015", LEGAL);
+
+            PlantSharingObservation result = legal.fixture().calculate();
+
+            assertThat(leavingsOf(result, legal.b(), absent)).singleElement()
+                    .satisfies(row -> assertThat(row.observedLeavingDate())
+                            .isEqualTo(ObservedDate.exact(day("2025-04-01"))));
+            assertThat(rowOf(result, legal.fixture().coefficientOf(zero, legal.b())).leavesDistribution()).isTrue();
+            assertThat(anomaliesOf(result, absent)).extracting(SharingAnomaly::type, SharingAnomaly::start,
+                            SharingAnomaly::end, SharingAnomaly::attributedAgreementId, SharingAnomaly::observedBeta,
+                            SharingAnomaly::expectedBeta)
+                    .containsExactly(tuple(SharingAnomalyType.APPLIED_LATE, ObservedDate.exact(LEGAL),
+                            day("2025-03-31"), legal.b().id(), new ObservedBeta(new BigDecimal("0.030000"), 90),
+                            new BigDecimal("0.000000")));
+            assertThat(anomaliesOf(result, zero)).extracting(SharingAnomaly::type, SharingAnomaly::start,
+                            SharingAnomaly::end, SharingAnomaly::attributedAgreementId, SharingAnomaly::observedBeta,
+                            SharingAnomaly::expectedBeta)
+                    .containsExactly(tuple(SharingAnomalyType.APPLIED_LATE, ObservedDate.exact(LEGAL),
+                            day("2025-03-31"), legal.b().id(), new ObservedBeta(new BigDecimal("0.020000"), 90),
+                            new BigDecimal("0.000000")));
+            assertThat(anomaliesOf(result, stays)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("OBS-021 OBS-022 an agreement without a sent date has no legal activation date, and none of its rows is early or late")
+        void withoutSentDateNothingIsEarlyOrLate() {
+            ObservationFixture fixture = new ObservationFixture(LEGAL_FROM, LEGAL_TO);
+            ObservedAgreement a = fixture.agreement("A", day("2024-09-05"));
+            ObservedAgreement unsent = fixture.agreement("B", null);
+            Legal legal = new Legal(fixture, a, unsent);
+            ObservedSupply first = legal.moving("S1", "0.03", "0.04", day("2025-03-05"));
+            ObservedSupply second = legal.moving("S2", "0.02", "0.05", day("2024-12-01"));
+
+            PlantSharingObservation result = fixture.calculate();
+
+            assertThat(agreementOf(result, unsent).agreement().legalActivationDate()).isNull();
+            assertThat(anomaliesOf(result, first)).isEmpty();
+            assertThat(anomaliesOf(result, second)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("OBS-004 OBS-022 early and late anomalies keep their ids across reads of unchanged data")
+        void idsAreStable() {
+            Legal legal = legal();
+            ObservedSupply early = legal.moving("S1", "0.03", "0.04", day("2024-12-01"));
+            ObservedSupply late = legal.moving("S2", "0.02", "0.05", day("2025-03-01"));
+
+            List<SharingAnomaly> first = legal.fixture().calculate().agreements().get(1).anomalies();
+            List<SharingAnomaly> again = legal.fixture().calculate().agreements().get(1).anomalies();
+
+            assertThat(first).extracting(SharingAnomaly::id).containsExactly(
+                    AnomalyCollector.idOf(early.id(), SharingAnomalyType.APPLIED_EARLY, day("2024-12-01")),
+                    AnomalyCollector.idOf(late.id(), SharingAnomalyType.APPLIED_LATE, LEGAL));
+            assertThat(again).extracting(SharingAnomaly::id)
+                    .containsExactlyElementsOf(first.stream().map(SharingAnomaly::id).toList());
+        }
+
+        @Test
+        @DisplayName("OBS-004 OBS-022 an agreement counts its early and late anomalies")
+        void earlyAndLateAreCounted() {
+            Legal legal = legal();
+            legal.moving("S1", "0.03", "0.04", day("2024-12-01"));
+            legal.moving("S2", "0.02", "0.05", day("2025-03-01"));
+            legal.moving("S3", "0.06", "0.07", day("2025-04-01"));
+            legal.moving("S4", "0.01", "0.015", LEGAL);
+
+            PlantSharingObservation result = legal.fixture().calculate();
+
+            assertThat(agreementOf(result, legal.b()).anomalyCounts())
+                    .containsEntry(SharingAnomalyType.APPLIED_EARLY, 1)
+                    .containsEntry(SharingAnomalyType.APPLIED_LATE, 2);
+            assertThat(agreementOf(result, legal.a()).anomalyCounts())
+                    .containsEntry(SharingAnomalyType.APPLIED_EARLY, 0)
+                    .containsEntry(SharingAnomalyType.APPLIED_LATE, 0);
+        }
+
+        @Test
+        @DisplayName("OBS-022 late anomalies are ordered with the other types by start, supply and type, in the plant's result and in the agreement's slice")
+        void lateIsOrderedWithTheOtherTypes() {
+            Legal legal = legal();
+            // Each applies B late, then receives a value no agreement registers for ten days.
+            ObservedSupply first = legal.moving("S1", "0.03", "0.04", day("2025-03-01"));
+            legal.fixture().beta(first, day("2025-05-01"), day("2025-05-10"), 0.09);
+            ObservedSupply second = legal.moving("S2", "0.02", "0.05", day("2025-02-01"));
+            legal.fixture().beta(second, day("2025-04-01"), day("2025-04-10"), 0.09);
+
+            PlantSharingObservation result = legal.fixture().calculate();
+
+            List<SharingAnomaly> inB = agreementOf(result, legal.b()).anomalies();
+            assertThat(inB).extracting(anomaly -> anomaly.supply().code(), SharingAnomaly::type,
+                            anomaly -> anomaly.start().to())
+                    .containsExactly(
+                            tuple("S1", SharingAnomalyType.APPLIED_LATE, LEGAL),
+                            tuple("S2", SharingAnomalyType.APPLIED_LATE, LEGAL),
+                            tuple("S2", SharingAnomalyType.UNKNOWN_COEFFICIENT, day("2025-04-01")),
+                            tuple("S1", SharingAnomalyType.UNKNOWN_COEFFICIENT, day("2025-05-01")));
+            assertThat(result.sliceFor(legal.b().id()).orElseThrow().agreement().anomalies())
+                    .containsExactlyElementsOf(inB);
+        }
+
+        /**
+         * A in force by law since before the data, B sent on 12 November 2024, in force by law from 1 January 2025.
+         */
+        private Legal legal() {
+            ObservationFixture fixture = new ObservationFixture(LEGAL_FROM, LEGAL_TO);
+            ObservedAgreement a = fixture.agreement("A", day("2024-09-05"));
+            ObservedAgreement b = fixture.agreement("B", day("2024-11-12"));
+            return new Legal(fixture, a, b);
+        }
+
+        private record Legal(ObservationFixture fixture, ObservedAgreement a, ObservedAgreement b) {
+
+            /**
+             * A supply at {@code inA} in A and {@code inB} in B, receiving A's value until the day before
+             * {@code appliedOn} and B's from it; A's value throughout when {@code appliedOn} is null.
+             */
+            ObservedSupply moving(String code, String inA, String inB, LocalDate appliedOn) {
+                ObservedSupply supply = fixture.supply(code);
+                fixture.row(supply, a, inA, day("2024-10-01"), null);
+                fixture.row(supply, b, inB, (LocalDate) null, null);
+                if (appliedOn == null) {
+                    fixture.beta(supply, LEGAL_FROM, LEGAL_TO, Double.parseDouble(inA));
+                } else {
+                    fixture.beta(supply, LEGAL_FROM, appliedOn.minusDays(1), Double.parseDouble(inA))
+                            .beta(supply, appliedOn, LEGAL_TO, Double.parseDouble(inB));
+                }
+                return supply;
+            }
+        }
     }
 }
