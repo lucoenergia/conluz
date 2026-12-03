@@ -4,16 +4,16 @@
 | --- | --- |
 | **Prefix** | `MEM` |
 | **Status** | Active |
-| **Contract** | OpenAPI snapshot → tags `Memberships`, `Users`, `Communities`; operations `registerMember`, `sendInvitation`, `resendInvitation`, `revokeInvitation`, `sendInvitations`, `inspectInvitation`, `acceptInvitation`, `acceptInvitationAsCurrentUser`, `inviteCommunityAdmin`, `getCommunityAdmins`, `resendCommunityAdminInvitation`, `revokeCommunityAdminInvitation`, `enableCommunityAdmin`, `disableCommunityAdmin`, `enableMembership`, `disableMembership`, `updateMemberRecord`, `updateMembershipRole`, `deleteMembership`, `importMembers`, `getAllUsers`, `getUserById`, `getSupply`, `getAllSupplies`, `getSuppliesByUserId`, `createSupply`, `updateSupply`, `enableSupply`, `disableSupply`, `getMemberships`, `getCurrentUser`, `getAllCommunities`, `getCommunityById`, `setMembershipInvestment`, `clearMembershipInvestment`, `getMembershipPayback`, `getMembershipMonthlyConsumption`, `getMembershipDailyConsumption`, `getMembershipHourlyConsumption`, `getMembershipEnergyMetrics`, `getMembershipHourlyProfile` |
-| **Related ADRs** | ADR-0003 (`docs/architecture/adr/0003-separate-person-accounts-from-community-member-records.md`) |
-| **Last reviewed against code** | #549 |
+| **Contract** | OpenAPI snapshot → tags `Memberships`, `Users`, `Communities`; operations `registerMember`, `sendInvitation`, `resendInvitation`, `revokeInvitation`, `sendInvitations`, `inspectInvitation`, `acceptInvitation`, `acceptInvitationAsCurrentUser`, `inviteCommunityAdmin`, `getCommunityAdmins`, `resendCommunityAdminInvitation`, `revokeCommunityAdminInvitation`, `enableCommunityAdmin`, `disableCommunityAdmin`, `deleteCommunityAdmin`, `enableMembership`, `disableMembership`, `updateMemberRecord`, `updateMembershipRole`, `deleteMembership`, `importMembers`, `getAllUsers`, `getUserById`, `getSupply`, `getAllSupplies`, `getSuppliesByUserId`, `createSupply`, `updateSupply`, `enableSupply`, `disableSupply`, `getMemberships`, `getCurrentUser`, `getAllCommunities`, `getCommunityById`, `setMembershipInvestment`, `clearMembershipInvestment`, `getMembershipPayback`, `getMembershipMonthlyConsumption`, `getMembershipDailyConsumption`, `getMembershipHourlyConsumption`, `getMembershipEnergyMetrics`, `getMembershipHourlyProfile` |
+| **Related ADRs** | ADR-0003 (`docs/architecture/adr/0003-separate-person-accounts-from-community-member-records.md`), ADR-0009 (`docs/architecture/adr/0009-suspend-people-per-community-only-and-delete-the-account-with-the-last-membership.md`) |
+| **Last reviewed against code** | #663 |
 
 ## Purpose
 
 A membership links a person's account to one community. It also holds that community's own record
 of the member, and the state of the link: whether it has been accepted, and who invited it and
 when. This spec covers how member registration fills the record and that state, how
-a registered member is invited, re-invited and has an invitation withdrawn, how an invitation is inspected and accepted, how the platform admin invites, lists, re-invites, enables and disables a community's admins, how a community admin enables and disables its members' memberships, edits member records and imports members from a CSV file, what giving a membership the admin role requires, how a community's admins manage each other and keep at least one active admin, how they are told about every change to the community's admins, which memberships grant access, what a platform admin reaches of a community's memberships, what investment a membership may record and who records it, and where responses read member data from; the rest of the capability is specified
+a registered member is invited, re-invited and has an invitation withdrawn, how an invitation is inspected and accepted, how the platform admin invites, lists, re-invites, enables, disables and deletes a community's admins, when deleting a membership deletes the account, what a membership reports about its member's supplies, how a community admin enables and disables its members' memberships, edits member records and imports members from a CSV file, what giving a membership the admin role requires, how a community's admins manage each other and keep at least one active admin, how they are told about every change to the community's admins, which memberships grant access, what a platform admin reaches of a community's memberships, what investment a membership may record and who records it, and where responses read member data from; the rest of the capability is specified
 lazily, as issues touch it.
 
 ## Glossary
@@ -60,10 +60,12 @@ lazily, as issues touch it.
 
 - **Status:** Active
 - **Rule:** Deleting the user recorded as a membership's inviter MUST NOT delete the membership; the
-  membership MUST then record no inviter, and keep its invitation instant.
+  membership MUST then have its reference to the inviter emptied and keep the copy of who the inviter was (ACC-023),
+  and keep its invitation instant.
 - **Rationale:** Who sent an invitation is a historical detail of the membership; the membership
-  itself, and the access it grants, belong to the member and the community.
-- **Source:** #388, ADR-0003 §2
+  itself, and the access it grants, belong to the member and the community. The copy keeps who it was once the
+  account is gone.
+- **Source:** #388, ADR-0003 §2. #663 kept the inviter as a copy, ADR-0009 §8.
 
 ### MEM-004 — Only an active membership grants access
 
@@ -499,16 +501,18 @@ lazily, as issues touch it.
 - **Rule:** Deleting a membership (`deleteMembership`) whose user owns a supply in that community, enabled or not,
   MUST be refused with 409 `MEMBERSHIP_OWNS_SUPPLIES`, and nothing MUST be deleted. Supplies the user owns in other
   communities MUST NOT prevent it. Otherwise the membership MUST be deleted with its member record and its tokens
-  (OTT-005), and the account kept. The deletion MUST lock the community, then the user, then the membership
-  (MEM-033), before checking for supplies; supply creation locks the user too (SUP-002), so a supply created at the
-  same time either refuses the deletion or finds the membership gone. When the deletion also breaks MEM-033, it
-  MUST be refused with MEM-033's code instead. Who may delete a membership MUST NOT change.
+  (OTT-005), and MEM-040 applied to the account. The deletion MUST lock the community, then the user, then the
+  membership (MEM-033), before checking for supplies; supply creation locks the user too (SUP-002), so a supply
+  created at the same time either refuses the deletion or finds the membership gone. When the deletion also breaks
+  MEM-033, it MUST be refused with MEM-033's code instead. Who may delete a membership is MEM-034's, and the platform
+  admin's deletion of a community admin's membership is MEM-041's, which applies this rule too.
 - **Rationale:** The owner of a supply belongs to the supply's community (#341, SUP-002). Since #415, deleting the
   membership is how a community admin removes someone from their community, and it used to leave supplies whose
   owner was no longer a member. Suspending the member, by disabling the membership (MEM-027), withdraws their
   access and keeps their supplies and records; deleting the membership is possible once their supplies in the
   community are deleted (SUP-001).
-- **Source:** #412, #341, #415. #449 added the community lock and MEM-033's precedence.
+- **Source:** #412, #341, #415. #449 added the community lock and MEM-033's precedence. #663 applied MEM-040 to the
+  account and MEM-041 to the platform admin's deletion, ADR-0009 §5 and §6.
 
 ### MEM-030 — A community admin imports members from a CSV file through the registration, without sending
 
@@ -591,21 +595,23 @@ lazily, as issues touch it.
 
 - **Status:** Active
 - **Rule:** Being a platform admin MUST NOT, by itself, let a caller reach a community's memberships or member
-  records. A platform admin who is not an active community admin of the community MUST be refused with 403 the
-  roster (`getMemberships`), re-roling (`updateMembershipRole`) and deleting (`deleteMembership`) its memberships, as registering, importing, inviting, enabling, disabling and editing
-  records already are (MEM-007, MEM-009, MEM-027, MEM-028, MEM-030); it MUST be answered 404 on a membership's
-  investment, payback, monthly, daily and hourly consumption, energy metrics and hourly profile, as anyone who is not one of the
-  community's admins or the member themselves is. Every membership capability it receives in that community MUST be
-  `false`, and the community's `canManageMemberships` too. The community itself, with its
-  aggregated data (name, member count, supply count, admin names, MEM-006), MUST stay visible to it, and a
-  community's admins MUST stay reachable through `…/admins` (MEM-021), the only place a platform admin without
-  memberships reads someone else's personal data. A platform admin who is a member or admin of a community MUST get
-  exactly what that membership gives, in that community only.
+  records. A platform admin who is not an active community admin of the community MUST be refused with 403 the roster
+  (`getMemberships`), re-roling (`updateMembershipRole`) and deleting (`deleteMembership`) its memberships, except
+  deleting a community admin's membership through `deleteCommunityAdmin` (MEM-041), as registering, importing,
+  inviting, enabling, disabling and editing records already are (MEM-007, MEM-009, MEM-027, MEM-028, MEM-030); it
+  MUST be answered 404 on a membership's investment, payback, monthly, daily and hourly consumption, energy metrics
+  and hourly profile, as anyone who is not one of the community's admins or the member themselves is. Every
+  membership capability it receives in that community MUST be `false`, and the community's `canManageMemberships`
+  too. The community itself, with its aggregated data (name, member count, supply count, admin names, MEM-006), MUST
+  stay visible to it, and a community's admins MUST stay reachable through `…/admins` (MEM-021), the only place a
+  platform admin without memberships reads someone else's personal data. A platform admin who is a member or admin of
+  a community MUST get exactly what that membership gives, in that community only.
 - **Rationale:** The roster carries every member's record and personal ID, which only the community's own
   administration reads (ADR-0003 §1 and §3). The platform admin needs to identify and contact a community's admins,
   and nothing more.
 - **Source:** #446, ADR-0003 §3, #329; #410 added the daily consumption; #546 added the hourly consumption. #447 removed creating a membership (`createMembership`) and the community's
-  `canCreateUsers`, so no caller can add an existing user to a community by id any more.
+  `canCreateUsers`, so no caller can add an existing user to a community by id any more. #663 let the platform admin
+  delete a community admin's membership (MEM-041), ADR-0009 §6.
 
 ### MEM-032 — The X-Community-Id header names a community the caller is a member of
 
@@ -646,41 +652,41 @@ lazily, as issues touch it.
 ### MEM-034 — A community's admins manage each other; the platform admin suspends them
 
 - **Status:** Active
-- **Rule:** An active community admin MAY promote a member to admin (MEM-024) and demote or remove any admin of
-  the community, themselves included, subject to MEM-033 and MEM-029. The platform admin MUST NOT demote or remove
-  a community's admins (MEM-031), and MAY invite them, resend and revoke their invitations, and suspend and
-  reactivate them, through `…/admins` (MEM-020, MEM-022, MEM-023). An active community admin MAY send, resend and
-  revoke the invitation of a pending admin of the community through the member endpoints (`sendInvitation`,
-  `sendInvitations`, `resendInvitation`, `revokeInvitation`), as for any pending membership. A community admin MUST
-  NOT suspend another admin (MEM-027, MEM-023).
+- **Rule:** An active community admin MAY promote a member to admin (MEM-024) and demote or remove any admin of the
+  community, themselves included, subject to MEM-033 and MEM-029. The platform admin MUST NOT demote a community's
+  admins (MEM-031), and MAY invite them, resend and revoke their invitations, suspend and reactivate them, and delete
+  their memberships, through `…/admins` (MEM-020, MEM-022, MEM-023, MEM-041). An active community admin MAY send,
+  resend and revoke the invitation of a pending admin of the community through the member endpoints
+  (`sendInvitation`, `sendInvitations`, `resendInvitation`, `revokeInvitation`), as for any pending membership. A
+  community admin MUST NOT suspend another admin (MEM-027, MEM-023).
 - **Rationale:** Admins of the same community are peers, and the community decides who administers it. The
   platform admin appoints a community's first admins and keeps suspension as a security tool, for example for a
   compromised account, but does not take part in the community's own governance. A pending admin, invited by the
   platform admin or promoted while pending, is reached through the same invitation flow as a member: a community
   admin, a peer, may send it, and the send is told to the other admins (MEM-035).
-- **Source:** #449, #446, #415, #395, #482, ADR-0003 §10
+- **Source:** #449, #446, #415, #395, #482, ADR-0003 §10. #663 let the platform admin delete them (MEM-041),
+  ADR-0009 §6.
 
 ### MEM-035 — Every change to a community's admins is told to its admins
 
 - **Status:** Active
-- **Rule:** Every change to a community's admins MUST be notified by email, after commit: an admin invitation sent
-  or resent by the platform admin (`inviteCommunityAdmin`, `resendCommunityAdminInvitation`), a pending admin's
+- **Rule:** Every change to a community's admins MUST be notified by email, after commit: an admin invitation sent or
+  resent by the platform admin (`inviteCommunityAdmin`, `resendCommunityAdminInvitation`), a pending admin's
   invitation sent or resent by a community admin (`sendInvitation`, each admin's membership sent or resent by
-  `sendInvitations`, `resendInvitation`), an admin invitation
-  accepted (`acceptInvitation`, `acceptInvitationAsCurrentUser`), a member promoted to admin or an admin demoted
-  (`updateMembershipRole`), an admin's membership deleted (`deleteMembership`), and an admin suspended or
-  reactivated (`disableCommunityAdmin`, `enableCommunityAdmin`). The email MUST go to every other active admin of
-  the community with a contact email, active as MEM-033 counts them, and to the affected admin when the change
-  makes them lose access (a demotion, deletion or suspension of an active admin) or regain it (the reactivation that
-  makes them active again). It MUST NOT go to the person who made the change, nor to a new admin about their own
-  invitation or acceptance, nor to anyone without a contact email. It MUST say who is affected and who made the
-  change, by the full names of their member records or as the platform operator, what happened and when, and how to
-  act if it was not expected: talk to the community's other admins, or contact the operator. A request refused by
-  its own rules, a request that changes nothing (giving a membership the role it has, enabling an enabled admin or
-  disabling a suspended one), a change to a member's membership and the revocation of an invitation, by the
-  platform admin or a community admin (`revokeCommunityAdminInvitation`, `revokeInvitation`), MUST NOT be notified.
-  The notification MUST NOT
-  change the outcome of the request: a failure to build or hand over an email MUST be logged, without personal
+  `sendInvitations`, `resendInvitation`), an admin invitation accepted (`acceptInvitation`,
+  `acceptInvitationAsCurrentUser`), a member promoted to admin or an admin demoted (`updateMembershipRole`), an
+  admin's membership deleted (`deleteMembership`, `deleteCommunityAdmin`), and an admin suspended or reactivated
+  (`disableCommunityAdmin`, `enableCommunityAdmin`). The email MUST go to every other active admin of the community
+  with a contact email, active as MEM-033 counts them, and to the affected admin when the change makes them lose
+  access (a demotion, deletion or suspension of an active admin) or regain it (the reactivation that makes them
+  active again). It MUST NOT go to the person who made the change, nor to a new admin about their own invitation or
+  acceptance, nor to anyone without a contact email. It MUST say who is affected and who made the change, by the full
+  names of their member records or as the platform operator, what happened and when, and how to act if it was not
+  expected: talk to the community's other admins, or contact the operator. A request refused by its own rules, a
+  request that changes nothing (giving a membership the role it has, enabling an enabled admin or disabling a
+  suspended one), a change to a member's membership and the revocation of an invitation, by the platform admin or a
+  community admin (`revokeCommunityAdminInvitation`, `revokeInvitation`), MUST NOT be notified. The notification MUST
+  NOT change the outcome of the request: a failure to build or hand over an email MUST be logged, without personal
   data, and the request MUST succeed. One line MUST be logged at INFO per notified change, after commit, with the
   community id, the affected user id, the change, the actor's user id and the number of emails.
 - **Rationale:** The community is the controller of its members' data, and a change to its admins gives or takes
@@ -689,7 +695,7 @@ lazily, as issues touch it.
   access changes: a pending admin never had it. An admin who cannot act is not told, as MEM-033 does not count them.
   A send or resend by a community admin is told like the platform admin's, since it can reach an address the
   sender chose (ADR-0003, accepted risk). A revocation gives no one access, so it is not told.
-- **Source:** #466, #482, #527, ADR-0003 §10
+- **Source:** #466, #482, #527, ADR-0003 §10. #663 added `deleteCommunityAdmin` (MEM-041), ADR-0009 §6.
 
 ### MEM-036 — A notification of a change to a community's admins carries no personal identifiers
 
@@ -755,6 +761,47 @@ lazily, as issues touch it.
   paid. MEM-004 governs what the holder of a pending membership may reach, not what the community's admins may do
   with it.
 - **Source:** #549
+
+### MEM-040 — An account left with no membership is deleted, unless it is a platform admin or owns a supply
+
+- **Status:** Active
+- **Rule:** Every operation that deletes a membership (`deleteMembership`, `deleteCommunityAdmin`) MUST, in the same
+  transaction and under the user lock, delete the account when it then has no membership left in any state and
+  community, is not a platform admin and owns no supply. Otherwise the account MUST be kept unchanged: a community
+  deleting a platform admin's last membership keeps the account and the role. Deleting it MUST delete its tokens and
+  its pending platform-admin invitation, and empty the references of its audit attributions, whose copies stay
+  (ACC-023). The response, the log lines and the notifications MUST be identical whether or not the account was
+  deleted.
+- **Rationale:** A person registered by mistake in their only community, or a former holder whose supplies changed
+  hands, must not remain as an account nobody can see or remove. Audit records keep who acted through their own copy,
+  so they no longer need the account. A community must not be able to take the platform-admin role away. Revealing
+  the account's fate would tell the caller whether the person belongs to another community (ADR-0003 §3).
+- **Source:** ADR-0009 §5, #663
+
+### MEM-041 — The platform admin deletes any community admin's membership
+
+- **Status:** Active
+- **Rule:** Only a platform admin MAY delete a community admin's membership through `deleteCommunityAdmin`,
+  pending or accepted, without a membership of their own; any other caller MUST be refused with 403. A membership
+  without the role `COMMUNITY_ADMIN` MUST be answered 404, as one that does not exist. It MUST lock the community,
+  then the user, then the membership, MUST be refused with 409 `MEMBERSHIP_OWNS_SUPPLIES` as MEM-029 says, and MUST
+  NOT be refused by MEM-033. It deletes the membership with its member record and tokens, applies MEM-040, is
+  notified as an admin deletion by the platform operator (MEM-035) and logs one line with the user, the community and
+  the operation.
+- **Rationale:** An admin invited by mistake, or whose access must be withdrawn for good, must be removable without
+  the community's own admins. Suspension already ignores MEM-033 for the same reason; a community left without an
+  active admin is given a new one by the platform admin's invitation.
+- **Source:** ADR-0009 §6, #663
+
+### MEM-042 — A membership reports whether its member owns supplies in the community
+
+- **Status:** Active
+- **Rule:** Every membership in the roster (`getMemberships`) and every admin in `getCommunityAdmins` MUST carry
+  `ownsSupplies`, true exactly when MEM-029 would refuse deleting it, computed by the same rule. Capabilities
+  (`canDelete`) MUST NOT reflect it.
+- **Rationale:** State, not authorization, reported apart from the capabilities as `lastActiveAdmin` is (MEM-033), so
+  the client can explain the block before the request instead of after it.
+- **Source:** ADR-0009 §5, #663
 
 ## Impossible states
 
