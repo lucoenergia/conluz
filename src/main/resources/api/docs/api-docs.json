@@ -7444,6 +7444,13 @@
             "format" : "double",
             "type" : "number"
           },
+          "supplies" : {
+            "description" : "The unattributed production per supply, over the same days and weights: every supply whose row counts in registeredShareWithoutData, and every supply that received energy without a row in the agreement, with a registered coefficient of 0. Ordered by |shareWithoutData − deviation|, largest first, then by supply code",
+            "items" : {
+              "$ref" : "#/components/schemas/UnallocatedSupplyResponse"
+            },
+            "type" : "array"
+          },
           "to" : {
             "description" : "Last local day of the agreement's applied window: the day before the next agreement's most frequent observed application date, or the end of the analysed range",
             "example" : "2025-11-30",
@@ -7455,14 +7462,61 @@
             "example" : 0.0565,
             "format" : "double",
             "type" : "number"
+          },
+          "unregisteredShare" : {
+            "description" : "1 − the registered coefficients of the listed supplies, on a 0-1 scale: the part the agreement does not register, plus rows of supplies the analysis cannot observe (another plant's own supply in the same community). It equals unallocated − Σ shareWithoutData + Σ deviation of the supplies",
+            "example" : 0.02,
+            "format" : "double",
+            "type" : "number"
           }
         },
         "required" : [
           "days",
           "from",
           "registeredShareWithoutData",
+          "supplies",
           "to",
-          "unallocated"
+          "unallocated",
+          "unregisteredShare"
+        ],
+        "type" : "object"
+      },
+      "UnallocatedSupplyResponse" : {
+        "properties" : {
+          "daysWithoutData" : {
+            "description" : "Number of the plant's valid days in the agreement's applied window on which the supply has no data",
+            "example" : 12,
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "deviation" : {
+            "description" : "What the supply received minus its registered coefficient times the plant's production, on the days it has data, divided by the plant's production over the days the figures rest on, on a 0-1 scale. Positive when it received more than registered, negative when it received less",
+            "example" : -0.0042,
+            "format" : "double",
+            "type" : "number"
+          },
+          "registeredBeta" : {
+            "description" : "Registered coefficient, on a 0-1 scale: the supply's row in the agreement, 0 when it holds none. Rounded half-up to 6 decimals",
+            "example" : 0.030763,
+            "type" : "number"
+          },
+          "shareWithoutData" : {
+            "description" : "The registered coefficient times the plant's production on the days the supply has no data, divided by the plant's production over the days the figures rest on, on a 0-1 scale",
+            "example" : 0.0123,
+            "format" : "double",
+            "type" : "number"
+          },
+          "supply" : {
+            "$ref" : "#/components/schemas/SupplyReferenceResponse",
+            "description" : "The supply"
+          }
+        },
+        "required" : [
+          "daysWithoutData",
+          "deviation",
+          "registeredBeta",
+          "shareWithoutData",
+          "supply"
         ],
         "type" : "object"
       },
