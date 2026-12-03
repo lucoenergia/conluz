@@ -120,6 +120,15 @@ public class CommunityAccessGuardImpl implements CommunityAccessGuard {
     }
 
     @Override
+    public boolean canReadCommunityContact(UUID communityId) {
+        User user = helper.getCurrentUser().orElse(null);
+        if (user == null) {
+            return false;
+        }
+        return resolveCommunity(communityAccessPolicy.canReadContact(user, communityId), communityId);
+    }
+
+    @Override
     public boolean canManageCommunityContact(UUID communityId) {
         User user = helper.getCurrentUser().orElse(null);
         if (user == null) {

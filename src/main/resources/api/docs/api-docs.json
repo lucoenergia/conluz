@@ -1570,6 +1570,13 @@
           "platformCapabilities" : {
             "$ref" : "#/components/schemas/PlatformCapabilitiesResponse",
             "description" : "What the caller may do on the platform as a whole, independently of any one resource."
+          },
+          "suspendedMemberships" : {
+            "description" : "The caller's memberships that are accepted and disabled, apart from the active ones in `memberships`: the communities that have suspended the caller's access. A pending membership is never listed, disabled or not. Empty when there is none.",
+            "items" : {
+              "$ref" : "#/components/schemas/SuspendedMembershipResponse"
+            },
+            "type" : "array"
           }
         },
         "required" : [
@@ -1585,7 +1592,8 @@
           "number",
           "personalId",
           "phoneNumber",
-          "platformCapabilities"
+          "platformCapabilities",
+          "suspendedMemberships"
         ],
         "type" : "object"
       },
@@ -7242,6 +7250,19 @@
         ],
         "type" : "object"
       },
+      "SuspendedMembershipResponse" : {
+        "description" : "A membership of the caller that is accepted and disabled: the community has suspended their access to it. Only the community's contact may be read (getCommunityContact).",
+        "properties" : {
+          "community" : {
+            "$ref" : "#/components/schemas/CommunityReferenceResponse",
+            "description" : "The community the membership belongs to."
+          }
+        },
+        "required" : [
+          "community"
+        ],
+        "type" : "object"
+      },
       "SyncDatadisConsumptionsBody" : {
         "properties" : {
           "monthsBack" : {
@@ -10795,7 +10816,7 @@
     },
     "/api/v1/communities/{communityId}/contact" : {
       "get" : {
-        "description" : "Returns how the members of the community can contact it: its phone numbers, email addresses and postal addresses, in the order the community admins listed them. The list is empty if the community has none.\n\nOnly the active members of the community and platform admins may read them; anyone else is answered 404, so the response does not reveal whether the community exists.\n",
+        "description" : "Returns how the members of the community can contact it: its phone numbers, email addresses and postal addresses, in the order the community admins listed them. The list is empty if the community has none.\n\nOnly the active members of the community and platform admins may read them, and also a person whose accepted membership of the community is suspended, so that they learn whom to contact; anyone else is answered 404, so the response does not reveal whether the community exists.\n",
         "operationId" : "getCommunityContact",
         "parameters" : [
           {

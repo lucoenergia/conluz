@@ -159,6 +159,11 @@ final class CapabilityInventory {
                         + "memberships each row carries, after canListUsers -- reported as "
                         + "platform.canListUsers -- has let the request through. Each returned user "
                         + "carries its own capabilities.");
+        serverOnly("canReadCommunityContact",
+                "canReadCommunity -- reported as community.canRead -- and, beyond it, the holder of a suspended "
+                        + "membership of the community (MEM-043). That holder is never sent the community, so no "
+                        + "capability could reach them: they learn of it through the current user's "
+                        + "suspendedMemberships, which exists to offer this one read.");
         serverOnly("canChangeCommunityAdminState",
                 "canManageCommunityAdmins -- reported as community.canManageAdmins -- with the caller's own "
                         + "membership left out (MEM-043). Which row is the caller's own is a fact the client "
