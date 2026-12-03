@@ -24,7 +24,9 @@ objects the API returns, which report one endpoint's decision each and are liste
 - Platform admins can:
   - List, view, create and edit communities, and enable and disable them. A community's aggregated
     data (name, member count, supply count, admin names) is theirs; its members' data is not.
-  - Invite, list, re-invite, enable and disable a community's admins (`…/communities/{communityId}/admins`, #395).
+  - Invite, list, re-invite, enable, disable and delete a community's admins (`…/communities/{communityId}/admins`,
+    #395, MEM-041). Deleting one is refused while they own a supply in the community (MEM-029), and is allowed
+    when they are its last active admin; the platform admin then invites a new one.
   - Read any community's contact channels (`GET …/communities/{communityId}/contact`, CTC-001): as the
     last-resort contact of users who cannot sign in, the operator needs them to route those users to
     their community. Replacing them is the community admins' only (CTC-002).
@@ -45,9 +47,10 @@ objects the API returns, which report one endpoint's decision each and are liste
     and state (`PUT /api/v1/communities/{communityId}/memberships/{userId}/record`): only an active
     admin of the community, with no platform-admin bypass. The account is never written (MEM-028).
   - Register, import, invite, view, list and remove members. They do **not** change a member's
-    account: enabling, disabling and deleting another user's account are nobody's, because the account is shared by every community the person belongs to and its email
-    receives password recovery (#415, ACC-008, ACC-020). Until account deletion has an owner (#325), a
-    request to erase a person's account is handled by an operator, following
+    account: enabling and disabling another user's account are nobody's, because the account is shared by every community the person belongs to and its email
+    receives password recovery (#415, ACC-008, ACC-020). Removing a member's last membership also deletes
+    their account, unless they are a platform admin or own a supply (MEM-040, ADR-0009 §5); a request to
+    erase a person's account beyond that is handled by an operator, following
     [`docs/ops/account-erasure.md`](../ops/account-erasure.md). A member's data in a community is
     edited on their member record (MEM-028); a member is suspended in one community by disabling their
     membership (MEM-027).
@@ -65,16 +68,17 @@ objects the API returns, which report one endpoint's decision each and are liste
 - Any user can modify their **own contact details** — email, address and phone number — through
   `PUT /api/v1/users/profile`. An account's name, DNI (`personalId`) and number are not changed by
   any endpoint once it is created (#447, ACC-008); a community keeps its own name and member number
-  for each member on the member record (MEM-028). Nobody may enable, disable or delete themselves.
+  for each member on the member record (MEM-028). Nobody may enable or disable themselves.
 
 ### What a platform admin does **not** get
 
 Being a platform admin is scoped to the bullets above — communities, their admins, and the
 platform-admin role. It confers **no access to another person's account or to a community's
-memberships** (#446, ACC-020, MEM-031): `GET /users`, `GET /users/{userId}`, and enabling,
-disabling or deleting another user's account are refused, and so is
+memberships** (#446, ACC-020, MEM-031): `GET /users`, `GET /users/{userId}`, and enabling or
+disabling another user's account are refused, and so is
 every endpoint under `…/memberships` (the roster, member records, invitations, member state, role,
-deletion, investment and payback). A platform admin who is also a member or admin of a community
+deletion, investment and payback). Deleting a community admin's membership goes through `…/admins`
+(MEM-041), never through `…/memberships`. A platform admin who is also a member or admin of a community
 keeps exactly what that membership gives, in that community only. The only personal data a platform
 admin without memberships can obtain about someone else is a community admin's, through `…/admins`
 (MEM-021).
@@ -110,7 +114,7 @@ object, so a platform admin who administers no community is answered **403**.
 - List endpoints: compute the visible scope in the controller via the guard (`visibleCommunityIds()` for membership scope, `adminCommunityIds()` for admin-only scope) and pass it as a plain parameter to the service/repository query — the service must not call the guard itself.
 - A listing resolved by a **target id** (`/users/{userId}/supplies`, …) is scoped to what the **caller** may see, not to the target. The guard decides whether the caller may ask; it does not widen what comes back. Derive the scope from the listed aggregate's own policy — the set form of its single-object read rule — so that no row is returned that the object's own `GET` would answer 404 on for the same caller. A guard that admits a caller through *any one* community says nothing about the target's other communities: `GET /users/{userId}/supplies` uses `visibleSuppliesOfUser` (`SupplyAccessPolicy.visibleSuppliesOwnedBy`, the set form of `isVisible`) for exactly this reason (#326). The same holds for a listing with no target: `GET /users` is admitted by `canListUsers` but scoped by `visibleUsers` (`UserAccessPolicy.visibleUsers`, the set form of `canSee`), not by `visibleCommunityIds()` (#336). Pin the equivalence with a policy test over a matrix of callers and rows.
 - `isAuthenticated()` alone is acceptable ONLY for endpoints any authenticated user may call without object scope (e.g. `GET /prices`). Otherwise use a `@communityAccessGuard` method.
-- Self-service: enabling, disabling or deleting one's own account MUST be rejected for everyone, including admins. That rule lives inside `canDeleteUser`, `canEnableUser` and `canDisableUser` rather than in SpEL; each settles visibility first and only then refuses a caller acting on themselves, so a caller who cannot see the target still gets a 404 and a caller who can gets a 403. On anyone else, the three allow nobody: a caller who can see the user, a community admin or a platform admin who is one, gets a 403 (#415, #446), and any other caller a 404.
+- Self-service: enabling or disabling one's own account MUST be rejected for everyone, including admins. That rule lives inside `canEnableUser` and `canDisableUser` rather than in SpEL; each settles visibility first and only then refuses a caller acting on themselves, so a caller who cannot see the target still gets a 404 and a caller who can gets a 403. On anyone else, the two allow nobody: a caller who can see the user, a community admin or a platform admin who is one, gets a 403 (#415, #446), and any other caller a 404. No endpoint deletes an account (#663): an account is deleted only with its last membership (MEM-040).
 - Self-service edits go through their **own endpoint**, not through a widened guard: `PUT /api/v1/users/profile` is `isAuthenticated()` and acts on the caller, so it needs no object-scoped rule and cannot be pointed at anyone else. Add a self-service endpoint rather than a self branch when a user needs to change their own data.
 - New endpoints without an authorization clause are NOT permitted. Add a controller test for every endpoint asserting **401** (no token); **404** when an authenticated caller cannot see the targeted object (object-scoped denial); and **403** when the caller can see the object but lacks permission for the action (role/scope denials and self-service).
 
