@@ -2,7 +2,6 @@ package org.lucoenergia.conluz.infrastructure.admin.user.platformadmin.invitatio
 
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.get.GetUserRepository;
-import org.lucoenergia.conluz.domain.admin.user.lock.LockUserRepository;
 import org.lucoenergia.conluz.domain.admin.user.platformadmin.invitation.ConfirmationCode;
 import org.lucoenergia.conluz.domain.admin.user.platformadmin.invitation.CreatePlatformAdminInvitationRepository;
 import org.lucoenergia.conluz.domain.admin.user.platformadmin.invitation.InvitePlatformAdminService;
@@ -29,7 +28,6 @@ public class InvitePlatformAdminServiceImpl implements InvitePlatformAdminServic
     private static final Logger LOGGER = LoggerFactory.getLogger(InvitePlatformAdminServiceImpl.class);
 
     private final PasswordlessAccountRegistration passwordlessAccountRegistration;
-    private final LockUserRepository lockUserRepository;
     private final GetUserRepository getUserRepository;
     private final LockPlatformAdminInvitationRepository lockInvitationRepository;
     private final CreatePlatformAdminInvitationRepository createInvitationRepository;
@@ -38,7 +36,6 @@ public class InvitePlatformAdminServiceImpl implements InvitePlatformAdminServic
     private final ActingAccountLock actingAccountLock;
 
     public InvitePlatformAdminServiceImpl(PasswordlessAccountRegistration passwordlessAccountRegistration,
-                                          LockUserRepository lockUserRepository,
                                           GetUserRepository getUserRepository,
                                           LockPlatformAdminInvitationRepository lockInvitationRepository,
                                           CreatePlatformAdminInvitationRepository createInvitationRepository,
@@ -46,7 +43,6 @@ public class InvitePlatformAdminServiceImpl implements InvitePlatformAdminServic
                                           Clock clock,
                                           ActingAccountLock actingAccountLock) {
         this.passwordlessAccountRegistration = passwordlessAccountRegistration;
-        this.lockUserRepository = lockUserRepository;
         this.getUserRepository = getUserRepository;
         this.lockInvitationRepository = lockInvitationRepository;
         this.createInvitationRepository = createInvitationRepository;
@@ -65,12 +61,10 @@ public class InvitePlatformAdminServiceImpl implements InvitePlatformAdminServic
         // The invitation names who sent it (ACC-023)
         actingAccountLock.lock(invitedBy);
         // An existing account is found silently and never written: everything below reads it only to refuse, and
-        // the invitation holds the name and email the inviter typed
-        UserId userId = passwordlessAccountRegistration.findOrCreate(normalized, fullName, email);
-
+        // the invitation holds the name and email the inviter typed.
         // Lock order: user row, then invitation row, then token rows. Holding the user row makes two invitations of
         // the same person run one after the other, so the second one finds the first one's invitation
-        lockUserRepository.lock(userId);
+        UserId userId = passwordlessAccountRegistration.findOrCreateLocked(normalized, fullName, email);
         User user = getUserRepository.findById(userId).orElseThrow();
         if (user.isPlatformAdmin()) {
             throw new UserAlreadyPlatformAdminException(userId);

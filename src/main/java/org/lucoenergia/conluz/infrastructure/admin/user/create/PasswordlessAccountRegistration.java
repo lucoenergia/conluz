@@ -1,5 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.admin.user.create;
 
+import org.lucoenergia.conluz.domain.admin.user.lock.LockUserRepository;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.UserPersonalIdInvalidException;
 import org.lucoenergia.conluz.domain.admin.user.create.CreatePasswordlessUserRepository;
@@ -22,13 +23,18 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(propagation = Propagation.MANDATORY)
 public class PasswordlessAccountRegistration {
 
+    private static final int MAX_ATTEMPTS = 3;
+
     private final GetUserRepository getUserRepository;
     private final CreatePasswordlessUserRepository createPasswordlessUserRepository;
+    private final LockUserRepository lockUserRepository;
 
     public PasswordlessAccountRegistration(GetUserRepository getUserRepository,
-                                           CreatePasswordlessUserRepository createPasswordlessUserRepository) {
+                                           CreatePasswordlessUserRepository createPasswordlessUserRepository,
+                                           LockUserRepository lockUserRepository) {
         this.getUserRepository = getUserRepository;
         this.createPasswordlessUserRepository = createPasswordlessUserRepository;
+        this.lockUserRepository = lockUserRepository;
     }
 
     /**
@@ -58,5 +64,28 @@ public class PasswordlessAccountRegistration {
                 .map(UserId::of)
                 .orElseGet(() -> createPasswordlessUserRepository.createIfAbsent(UserPersonalId.of(normalized),
                         fullName, email));
+    }
+
+    /**
+     * Like {@link #findOrCreate}, and then locks the account's row, which is the first lock the caller takes on it
+     * (user row, then membership or invitation row, then token rows). An existing account found here can be deleted
+     * before the lock is taken, with its last membership (MEM-040): the lock then finds the row gone, and the account
+     * is looked for, or created, again, so the caller never writes a reference to a deleted account.
+     *
+     * @param normalized a personal id already returned by {@link #requireValid(UserPersonalId)}
+     */
+    public UserId findOrCreateLocked(String normalized, String fullName, String email) {
+        for (int attempt = 1; ; attempt++) {
+            UserId userId = findOrCreate(normalized, fullName, email);
+            if (lockUserRepository.lock(userId)) {
+                return userId;
+            }
+            // An account this transaction creates cannot be deleted by another one, so a second attempt only fails
+            // if another registration created the account meanwhile and it was deleted again
+            if (attempt == MAX_ATTEMPTS) {
+                throw new IllegalStateException("The account with this personal id kept being deleted while it was "
+                        + "being registered");
+            }
+        }
     }
 }
