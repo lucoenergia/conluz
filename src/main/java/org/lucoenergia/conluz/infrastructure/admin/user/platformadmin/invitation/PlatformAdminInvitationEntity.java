@@ -41,6 +41,15 @@ public class PlatformAdminInvitationEntity {
     private int failedCodeAttempts;
 
     /**
+     * The copy of who invited (ACC-023), written with {@code invited_by} and never updated.
+     */
+    @Column(updatable = false, length = 250)
+    private String invitedByFullName;
+
+    @Column(updatable = false, length = 250)
+    private String invitedByPersonalId;
+
+    /**
      * Default constructor required by JPA.
      */
     protected PlatformAdminInvitationEntity() {
@@ -74,5 +83,21 @@ public class PlatformAdminInvitationEntity {
 
     void markAccepted(Instant acceptedAt) {
         this.acceptedAt = acceptedAt;
+    }
+
+    public String getInvitedByFullName() {
+        return invitedByFullName;
+    }
+
+    public String getInvitedByPersonalId() {
+        return invitedByPersonalId;
+    }
+
+    public void setInvitedByFullName(String invitedByFullName) {
+        this.invitedByFullName = invitedByFullName;
+    }
+
+    public void setInvitedByPersonalId(String invitedByPersonalId) {
+        this.invitedByPersonalId = invitedByPersonalId;
     }
 }

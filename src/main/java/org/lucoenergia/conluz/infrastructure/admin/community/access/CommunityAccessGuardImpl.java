@@ -174,11 +174,6 @@ public class CommunityAccessGuardImpl implements CommunityAccessGuard {
     }
 
     @Override
-    public boolean canDeleteUser(UUID userId) {
-        return userAccessGuard.canDeleteUser(userId);
-    }
-
-    @Override
     public boolean canEnableUser(UUID userId) {
         return userAccessGuard.canEnableUser(userId);
     }

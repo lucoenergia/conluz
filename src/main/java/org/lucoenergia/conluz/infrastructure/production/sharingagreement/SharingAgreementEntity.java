@@ -53,6 +53,21 @@ public class SharingAgreementEntity {
      */
     @Column(name = "distributor_file_sent_on")
     private LocalDate distributorFileSentOn;
+    /**
+     * The copy of who created the agreement (ACC-023), written with {@code created_by} and never updated. NULL when
+     * the agreement was created by the system.
+     */
+    @Column(name = "created_by_full_name", updatable = false)
+    private String createdByFullName;
+    @Column(name = "created_by_personal_id", updatable = false)
+    private String createdByPersonalId;
+    /**
+     * The copy of who last edited the agreement (ACC-023), written with {@code updated_by} by each edit.
+     */
+    @Column(name = "updated_by_full_name")
+    private String updatedByFullName;
+    @Column(name = "updated_by_personal_id")
+    private String updatedByPersonalId;
 
     public UUID getId() {
         return id;
@@ -141,4 +156,38 @@ public class SharingAgreementEntity {
     public void setDistributorFileSentOn(LocalDate distributorFileSentOn) {
         this.distributorFileSentOn = distributorFileSentOn;
     }
+
+    public String getCreatedByFullName() {
+        return createdByFullName;
+    }
+
+    public void setCreatedByFullName(String createdByFullName) {
+        this.createdByFullName = createdByFullName;
+    }
+
+    public String getCreatedByPersonalId() {
+        return createdByPersonalId;
+    }
+
+    public void setCreatedByPersonalId(String createdByPersonalId) {
+        this.createdByPersonalId = createdByPersonalId;
+    }
+
+
+    public String getUpdatedByFullName() {
+        return updatedByFullName;
+    }
+
+    public void setUpdatedByFullName(String updatedByFullName) {
+        this.updatedByFullName = updatedByFullName;
+    }
+
+    public String getUpdatedByPersonalId() {
+        return updatedByPersonalId;
+    }
+
+    public void setUpdatedByPersonalId(String updatedByPersonalId) {
+        this.updatedByPersonalId = updatedByPersonalId;
+    }
+
 }

@@ -2,7 +2,6 @@ package org.lucoenergia.conluz.infrastructure.admin.user.platformadmin.invitatio
 
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.get.GetUserRepository;
-import org.lucoenergia.conluz.domain.admin.user.lock.LockUserRepository;
 import org.lucoenergia.conluz.domain.admin.user.platformadmin.invitation.ConfirmationCode;
 import org.lucoenergia.conluz.domain.admin.user.platformadmin.invitation.CreatePlatformAdminInvitationRepository;
 import org.lucoenergia.conluz.domain.admin.user.platformadmin.invitation.InvitePlatformAdminService;
@@ -13,6 +12,7 @@ import org.lucoenergia.conluz.domain.admin.user.platformadmin.invitation.UserAlr
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.UserPersonalId;
 import org.lucoenergia.conluz.infrastructure.admin.user.create.PasswordlessAccountRegistration;
+import org.lucoenergia.conluz.infrastructure.admin.user.lock.ActingAccountLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -28,27 +28,27 @@ public class InvitePlatformAdminServiceImpl implements InvitePlatformAdminServic
     private static final Logger LOGGER = LoggerFactory.getLogger(InvitePlatformAdminServiceImpl.class);
 
     private final PasswordlessAccountRegistration passwordlessAccountRegistration;
-    private final LockUserRepository lockUserRepository;
     private final GetUserRepository getUserRepository;
     private final LockPlatformAdminInvitationRepository lockInvitationRepository;
     private final CreatePlatformAdminInvitationRepository createInvitationRepository;
     private final PlatformAdminInvitationSending sending;
     private final Clock clock;
+    private final ActingAccountLock actingAccountLock;
 
     public InvitePlatformAdminServiceImpl(PasswordlessAccountRegistration passwordlessAccountRegistration,
-                                          LockUserRepository lockUserRepository,
                                           GetUserRepository getUserRepository,
                                           LockPlatformAdminInvitationRepository lockInvitationRepository,
                                           CreatePlatformAdminInvitationRepository createInvitationRepository,
                                           PlatformAdminInvitationSending sending,
-                                          Clock clock) {
+                                          Clock clock,
+                                          ActingAccountLock actingAccountLock) {
         this.passwordlessAccountRegistration = passwordlessAccountRegistration;
-        this.lockUserRepository = lockUserRepository;
         this.getUserRepository = getUserRepository;
         this.lockInvitationRepository = lockInvitationRepository;
         this.createInvitationRepository = createInvitationRepository;
         this.sending = sending;
         this.clock = clock;
+        this.actingAccountLock = actingAccountLock;
     }
 
     @Override
@@ -58,13 +58,13 @@ public class InvitePlatformAdminServiceImpl implements InvitePlatformAdminServic
         sending.requireAvailable();
 
         String normalized = passwordlessAccountRegistration.requireValid(personalId);
+        // The invitation names who sent it (ACC-023)
+        actingAccountLock.lock(invitedBy);
         // An existing account is found silently and never written: everything below reads it only to refuse, and
-        // the invitation holds the name and email the inviter typed
-        UserId userId = passwordlessAccountRegistration.findOrCreate(normalized, fullName, email);
-
+        // the invitation holds the name and email the inviter typed.
         // Lock order: user row, then invitation row, then token rows. Holding the user row makes two invitations of
         // the same person run one after the other, so the second one finds the first one's invitation
-        lockUserRepository.lock(userId);
+        UserId userId = passwordlessAccountRegistration.findOrCreateLocked(normalized, fullName, email);
         User user = getUserRepository.findById(userId).orElseThrow();
         if (user.isPlatformAdmin()) {
             throw new UserAlreadyPlatformAdminException(userId);

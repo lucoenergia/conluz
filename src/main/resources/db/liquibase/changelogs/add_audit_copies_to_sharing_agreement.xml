@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!-- Audit copies of created_by, updated_by (#663, ADR-0009 §8, ACC-023). An audit attribution records who did
+         something, for the record. Deleting the account sets the reference to NULL, so each attribution keeps its
+         own copy of the person's full name and personal ID, taken from the account when the attribution is written.
+         The copies are filled here for the existing rows, from the account each row references.
+
+         created_by_full_name and created_by_personal_id NULL mean that created_by was NULL when the row was written
+         or when this changeset ran: the agreement was created by the system (a migration), not by a person, or the
+         account had already been deleted.
+
+         updated_by_full_name and updated_by_personal_id NULL mean that updated_by was NULL when the row was written
+         or when this changeset ran: the agreement has never been edited since creation, or the account had already
+         been deleted.
+
+         A NULL reference next to filled copies means the account was deleted after the row was written. -->
+    <changeSet id="add_audit_copies_to_sharing_agreement" author="Víctor Cañizares">
+        <preConditions onFail="HALT"
+                       onFailMessage="Cannot add the audit copies to sharing_agreement: an attribution column is missing or a copy column already exists.">
+            <columnExists tableName="sharing_agreement" columnName="created_by"/>
+            <columnExists tableName="sharing_agreement" columnName="updated_by"/>
+            <not>
+                <columnExists tableName="sharing_agreement" columnName="created_by_full_name"/>
+            </not>
+            <not>
+                <columnExists tableName="sharing_agreement" columnName="created_by_personal_id"/>
+            </not>
+            <not>
+                <columnExists tableName="sharing_agreement" columnName="updated_by_full_name"/>
+            </not>
+            <not>
+                <columnExists tableName="sharing_agreement" columnName="updated_by_personal_id"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="sharing_agreement">
+            <column name="created_by_full_name" type="VARCHAR(250)"
+                    remarks="The full name of the user who created the agreement (created_by), as their account held it when it was written."/>
+            <column name="created_by_personal_id" type="VARCHAR(250)"
+                    remarks="The personal ID of the user who created the agreement (created_by), as their account held it when it was written."/>
+            <column name="updated_by_full_name" type="VARCHAR(250)"
+                    remarks="The full name of the user who last edited the agreement (updated_by), as their account held it when it was written."/>
+            <column name="updated_by_personal_id" type="VARCHAR(250)"
+                    remarks="The personal ID of the user who last edited the agreement (updated_by), as their account held it when it was written."/>
+        </addColumn>
+        <sql>
+            UPDATE sharing_agreement t
+            SET created_by_full_name = u.full_name, created_by_personal_id = u.personal_id
+            FROM users u
+            WHERE u.id = t.created_by
+        </sql>
+        <sql>
+            UPDATE sharing_agreement t
+            SET updated_by_full_name = u.full_name, updated_by_personal_id = u.personal_id
+            FROM users u
+            WHERE u.id = t.updated_by
+        </sql>
+        <rollback>
+            <dropColumn tableName="sharing_agreement" columnName="created_by_full_name"/>
+            <dropColumn tableName="sharing_agreement" columnName="created_by_personal_id"/>
+            <dropColumn tableName="sharing_agreement" columnName="updated_by_full_name"/>
+            <dropColumn tableName="sharing_agreement" columnName="updated_by_personal_id"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

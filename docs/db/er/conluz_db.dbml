@@ -49,6 +49,8 @@ Table "community_memberships" {
   "accepted_at" timestamp [note: 'When the membership was accepted. NULL means the membership is pending: it has not been accepted.']
   "invited_by" uuid [note: 'The user who invited this membership. NULL means no inviting user is recorded: the membership was not created by an invitation, or the inviting user has been deleted.']
   "invited_at" timestamp [note: 'When the membership was invited. NULL means it was not created by an invitation.']
+  "invited_by_full_name" "character varying(250)" [note: 'The full name of the user who invited the membership (invited_by), as their account held it when it was written.']
+  "invited_by_personal_id" "character varying(250)" [note: 'The personal ID of the user who invited the membership (invited_by), as their account held it when it was written.']
 
   Indexes {
     (user_id, community_id) [unique, name: "community_memberships_user_community_uq"]
@@ -140,6 +142,8 @@ Table "platform_admin_invitation" {
   "accepted_at" timestamp [note: 'When the invitation was accepted. NULL while it is pending.']
   "confirmation_code_hash" "character varying(64)" [not null, note: 'Lowercase hex SHA-256 hash of the current confirmation code.']
   "failed_code_attempts" integer [not null, default: 0, note: 'How many wrong or missing confirmation codes have been tried since the current code was generated.']
+  "invited_by_full_name" "character varying(250)" [note: 'The full name of the platform admin who sent the invitation (invited_by), as their account held it when it was written.']
+  "invited_by_personal_id" "character varying(250)" [note: 'The personal ID of the platform admin who sent the invitation (invited_by), as their account held it when it was written.']
 
   Checks {
     `(failed_code_attempts >= 0)` [name: 'platform_admin_invitation_failed_code_attempts_check']
@@ -178,6 +182,10 @@ Table "sharing_agreement" {
   "updated_at" timestamp [note: 'When the agreement was last edited. NULL means it has never been edited since creation.']
   "updated_by" uuid [note: 'The user who last edited the agreement. NULL means it has never been edited since creation.']
   "distributor_file_sent_on" date [note: '''The local date the agreement\'s distributor file was sent to the distributor.''']
+  "created_by_full_name" "character varying(250)" [note: 'The full name of the user who created the agreement (created_by), as their account held it when it was written.']
+  "created_by_personal_id" "character varying(250)" [note: 'The personal ID of the user who created the agreement (created_by), as their account held it when it was written.']
+  "updated_by_full_name" "character varying(250)" [note: 'The full name of the user who last edited the agreement (updated_by), as their account held it when it was written.']
+  "updated_by_personal_id" "character varying(250)" [note: 'The personal ID of the user who last edited the agreement (updated_by), as their account held it when it was written.']
 
   Checks {
     `(status = ANY (ARRAY['DRAFT'::text, 'PUBLISHED'::text, 'SUPERSEDED'::text]))` [name: 'sharing_agreement_status_check']
@@ -193,6 +201,8 @@ Table "sharing_agreement_file" {
   "content_hash" text [not null, note: 'Hash of content, to detect re-uploads of the same file.']
   "uploaded_at" timestamp [not null]
   "uploaded_by" uuid [note: '''The user who uploaded this file. NULL means the uploader\'s account has been deleted.''']
+  "uploaded_by_full_name" "character varying(250)" [note: 'The full name of the user who uploaded the file (uploaded_by), as their account held it when it was written.']
+  "uploaded_by_personal_id" "character varying(250)" [note: 'The personal ID of the user who uploaded the file (uploaded_by), as their account held it when it was written.']
   Note: 'Evidence file(s) uploaded for a sharing_agreement. Zero files is a valid state; when more than one exists, the most recently uploaded is authoritative.'
 }
 
@@ -235,12 +245,18 @@ Table "supplies_shelly" {
 Table "supply_ownership_transfers" {
   "id" uuid [pk, not null]
   "supply_id" uuid [not null, note: 'The supply whose owner changed.']
-  "previous_user_id" uuid [note: 'The owner before the transfer. NULL if the supply had no owner.']
-  "new_user_id" uuid [not null, note: 'The owner after the transfer.']
+  "previous_user_id" uuid [note: '''The owner before the transfer. NULL if the supply had no owner, or if that owner\'s account has been deleted.''']
+  "new_user_id" uuid [note: '''The owner after the transfer. NULL if that owner\'s account has been deleted.''']
   "effective_date" date [not null, note: '''The date the new owner became the supply\'s holder at the distributor.''']
   "history_included" boolean [not null, note: '''Whether the new owner received the supply\'s history from before the effective date.''']
-  "transferred_by" uuid [not null, note: 'The user who made the transfer.']
+  "transferred_by" uuid [note: 'The user who made the transfer. NULL if their account has been deleted.']
   "transferred_at" timestamp [not null, note: 'The instant the transfer was made.']
+  "previous_user_full_name" "character varying(250)" [note: 'The full name of the owner before the transfer (previous_user_id), as their account held it when the transfer was written.']
+  "previous_user_personal_id" "character varying(250)" [note: 'The personal ID of the owner before the transfer (previous_user_id), as their account held it when the transfer was written.']
+  "new_user_full_name" "character varying(250)" [note: 'The full name of the owner after the transfer (new_user_id), as their account held it when the transfer was written.']
+  "new_user_personal_id" "character varying(250)" [note: 'The personal ID of the owner after the transfer (new_user_id), as their account held it when the transfer was written.']
+  "transferred_by_full_name" "character varying(250)" [note: 'The full name of the user who made the transfer (transferred_by), as their account held it when the transfer was written.']
+  "transferred_by_personal_id" "character varying(250)" [note: 'The personal ID of the user who made the transfer (transferred_by), as their account held it when the transfer was written.']
 
   Indexes {
     supply_id [type: btree, name: "supply_ownership_transfers_supply_id_idx"]
@@ -261,6 +277,39 @@ Table "supply_partition_coefficient" {
   Indexes {
     (supply_id, valid_from) [type: btree, name: "idx_supply_partition_coefficient_supply_id_valid_from"]
   }
+}
+
+Table "supply_status_change_corrections" {
+  "id" uuid [pk, not null]
+  "status_change_id" uuid [not null, note: 'The status change whose effective date was corrected.']
+  "previous_effective_date" date [not null, note: 'The effective date of the change before the correction.']
+  "new_effective_date" date [not null, note: 'The effective date of the change after the correction.']
+  "corrected_by" uuid [note: 'The user who made the correction. NULL if their account has been deleted.']
+  "corrected_at" timestamp [not null, note: 'The instant the correction was made.']
+  "corrected_by_full_name" "character varying(250)" [note: 'The full name of the user who made the correction (corrected_by), as their account held it when it was written.']
+  "corrected_by_personal_id" "character varying(250)" [note: 'The personal ID of the user who made the correction (corrected_by), as their account held it when it was written.']
+
+  Indexes {
+    status_change_id [type: btree, name: "supply_status_change_corrections_status_change_id_idx"]
+  }
+  Note: '''Each correction of the effective date of a supply\'s last status change, as it was made. Rows are never updated.'''
+}
+
+Table "supply_status_changes" {
+  "id" uuid [pk, not null]
+  "supply_id" uuid [not null, note: 'The supply whose status changed.']
+  "enabled" boolean [not null, note: 'The status from the effective date: true if the supply rejoined its community, false if it left it.']
+  "effective_date" date [not null, note: 'The first day of the new status.']
+  "changed_by" uuid [note: 'The user who made the change. NULL if their account has been deleted.']
+  "changed_at" timestamp [not null, note: 'The instant the change was made.']
+  "recorded_sequence" bigint [unique, not null, note: 'The order in which the changes were recorded.']
+  "changed_by_full_name" "character varying(250)" [note: 'The full name of the user who made the status change (changed_by), as their account held it when it was written.']
+  "changed_by_personal_id" "character varying(250)" [note: 'The personal ID of the user who made the status change (changed_by), as their account held it when it was written.']
+
+  Indexes {
+    (supply_id, effective_date, recorded_sequence) [type: btree, name: "supply_status_changes_supply_id_idx"]
+  }
+  Note: '''Each change of a supply\'s status, from its effective date. Only the effective date of a supply\'s last change is ever updated, by a recorded correction.'''
 }
 
 Table "users" {
@@ -325,16 +374,24 @@ Ref "supplies_shelly_supply_id_fk":"supplies"."id" <? "supplies_shelly"."supply_
 
 Ref "supplies_user_id_fk":"users"."id" ?<? "supplies"."user_id"
 
-Ref "supply_ownership_transfers_new_user_id_fk":"users"."id" <? "supply_ownership_transfers"."new_user_id"
+Ref "supply_ownership_transfers_new_user_id_fk":"users"."id" ?<? "supply_ownership_transfers"."new_user_id" [delete: set null]
 
-Ref "supply_ownership_transfers_previous_user_id_fk":"users"."id" ?<? "supply_ownership_transfers"."previous_user_id"
+Ref "supply_ownership_transfers_previous_user_id_fk":"users"."id" ?<? "supply_ownership_transfers"."previous_user_id" [delete: set null]
 
 Ref "supply_ownership_transfers_supply_id_fk":"supplies"."id" <? "supply_ownership_transfers"."supply_id" [delete: cascade]
 
-Ref "supply_ownership_transfers_transferred_by_fk":"users"."id" <? "supply_ownership_transfers"."transferred_by"
+Ref "supply_ownership_transfers_transferred_by_fk":"users"."id" ?<? "supply_ownership_transfers"."transferred_by" [delete: set null]
 
 Ref "supply_partition_coefficient_plant_id_fk":"plants"."id" <? "supply_partition_coefficient"."plant_id"
 
 Ref "supply_partition_coefficient_sharing_agreement_id_fk":"sharing_agreement"."id" <? "supply_partition_coefficient"."sharing_agreement_id" [delete: cascade]
 
 Ref "supply_partition_coefficient_supply_id_fk":"supplies"."id" <? "supply_partition_coefficient"."supply_id"
+
+Ref "supply_status_change_corrections_corrected_by_fk":"users"."id" ?<? "supply_status_change_corrections"."corrected_by" [delete: set null]
+
+Ref "supply_status_change_corrections_status_change_id_fk":"supply_status_changes"."id" <? "supply_status_change_corrections"."status_change_id" [delete: cascade]
+
+Ref "supply_status_changes_changed_by_fk":"users"."id" ?<? "supply_status_changes"."changed_by" [delete: set null]
+
+Ref "supply_status_changes_supply_id_fk":"supplies"."id" <? "supply_status_changes"."supply_id" [delete: cascade]

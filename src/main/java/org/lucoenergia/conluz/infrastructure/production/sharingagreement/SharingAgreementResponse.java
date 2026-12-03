@@ -28,11 +28,11 @@ public class SharingAgreementResponse {
     private final BigDecimal nominalPowerKW;
     @Schema(description = "Date and time the agreement was created")
     private final Instant createdAt;
-    @Schema(description = "Identifier of the user who created the agreement. Null means it was created by the system (a migration), not by a person", types = {"string", "null"})
+    @Schema(description = "Identifier of the user who created the agreement. Null means it was created by the system (a migration), not by a person, or that the creator's account has been deleted", types = {"string", "null"})
     private final UUID createdBy;
     @Schema(description = "Date and time the agreement was last edited. Null means it has never been edited since creation", types = {"string", "null"})
     private final Instant updatedAt;
-    @Schema(description = "Identifier of the user who last edited the agreement. Null means it has never been edited since creation", types = {"string", "null"})
+    @Schema(description = "Identifier of the user who last edited the agreement. Null means it has never been edited since creation, or that the last editor's account has been deleted", types = {"string", "null"})
     private final UUID updatedBy;
     @Schema(description = "Day the agreement's distributor file was sent to the distributor (local date). Optional. Lower bound from which the distributor is expected to apply the coefficients.", types = {"string", "null"})
     private final LocalDate distributorFileSentOn;

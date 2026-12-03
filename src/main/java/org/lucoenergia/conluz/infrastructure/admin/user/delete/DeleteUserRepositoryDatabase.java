@@ -27,5 +27,8 @@ public class DeleteUserRepositoryDatabase implements DeleteUserRepository {
             throw new UserNotFoundException(id);
         }
         userRepository.delete(entity.get());
+        // Written now rather than at commit, so the row is locked for deletion at once: a flow that locks the account
+        // as referenced (ActingAccountLock) waits for this transaction and then finds the account gone
+        userRepository.flush();
     }
 }

@@ -28,6 +28,7 @@ import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.time.ZoneResolver;
 import org.lucoenergia.conluz.infrastructure.admin.supply.disable.DisableSupplyServiceImpl;
 import org.lucoenergia.conluz.infrastructure.admin.supply.status.SupplyStatusChanges;
+import org.lucoenergia.conluz.infrastructure.admin.user.lock.ActingAccountLock;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -47,6 +48,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -285,6 +287,6 @@ class DisableSupplyServiceTest {
         return new DisableSupplyServiceImpl(new SupplyStatusChanges(lockSupplyRepository, getSupplyRepository,
                 getStatusChangeRepository, createStatusChangeRepository, disableSupplyRepository,
                 enableSupplyRepository, getPlantRepository, getCoefficientRepository, zoneResolver,
-                Clock.fixed(now, ZoneOffset.UTC)));
+                Clock.fixed(now, ZoneOffset.UTC), mock(ActingAccountLock.class)));
     }
 }

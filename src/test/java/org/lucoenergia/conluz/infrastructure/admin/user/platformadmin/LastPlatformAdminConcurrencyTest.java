@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.UserMother;
 import org.lucoenergia.conluz.domain.admin.user.create.CreateUserRepository;
-import org.lucoenergia.conluz.domain.admin.user.delete.DeleteUserService;
 import org.lucoenergia.conluz.domain.admin.user.disable.DisableUserRepository;
 import org.lucoenergia.conluz.domain.admin.user.disable.DisableUserService;
 import org.lucoenergia.conluz.domain.admin.user.platformadmin.GetPlatformAdminsRepository;
@@ -43,8 +42,6 @@ class LastPlatformAdminConcurrencyTest extends BaseIntegrationTest {
 
     @Autowired
     private ManagePlatformAdminAccessService managePlatformAdminAccessService;
-    @Autowired
-    private DeleteUserService deleteUserService;
     @Autowired
     private DisableUserService disableUserService;
     @Autowired
@@ -109,22 +106,6 @@ class LastPlatformAdminConcurrencyTest extends BaseIntegrationTest {
     }
 
     @Test
-    @DisplayName("ACC-009 ACC-013 two deletions of the last two enabled platform admins at the same time: exactly one "
-            + "succeeds, and one enabled platform admin remains")
-    void twoDeletions_onlyOneSucceeds() throws Exception {
-        User first = newEnabledPlatformAdmin();
-        User second = newEnabledPlatformAdmin();
-
-        Throwable secondOutcome = LockWaitTestSupport.runWhileHeld(transactionManager, jdbcTemplate,
-                () -> deleteUserService.delete(UserId.of(first.getId())),
-                () -> deleteUserService.delete(UserId.of(second.getId())));
-
-        assertThat(secondOutcome).isInstanceOf(LastPlatformAdminException.class);
-        assertThat(getPlatformAdminsRepository.countPlatformAdmins()).isEqualTo(1);
-        assertThat(isEnabledPlatformAdmin(second)).isTrue();
-    }
-
-    @Test
     @DisplayName("ACC-008 ACC-013 two disablings of the last two enabled platform admins at the same time: exactly one "
             + "succeeds, and one enabled platform admin remains")
     void twoDisablings_onlyOneSucceeds() throws Exception {
@@ -134,22 +115,6 @@ class LastPlatformAdminConcurrencyTest extends BaseIntegrationTest {
         Throwable secondOutcome = LockWaitTestSupport.runWhileHeld(transactionManager, jdbcTemplate,
                 () -> disableUserService.disable(UserId.of(first.getId())),
                 () -> disableUserService.disable(UserId.of(second.getId())));
-
-        assertThat(secondOutcome).isInstanceOf(LastPlatformAdminException.class);
-        assertThat(getPlatformAdminsRepository.countPlatformAdmins()).isEqualTo(1);
-        assertThat(isEnabledPlatformAdmin(second)).isTrue();
-    }
-
-    @Test
-    @DisplayName("ACC-009 ACC-013 a revoke and a deletion of the last two enabled platform admins at the same time: "
-            + "exactly one succeeds, and one enabled platform admin remains")
-    void aRevokeRacingADeletion_onlyOneSucceeds() throws Exception {
-        User first = newEnabledPlatformAdmin();
-        User second = newEnabledPlatformAdmin();
-
-        Throwable secondOutcome = LockWaitTestSupport.runWhileHeld(transactionManager, jdbcTemplate,
-                () -> managePlatformAdminAccessService.revoke(UserId.of(first.getId())),
-                () -> deleteUserService.delete(UserId.of(second.getId())));
 
         assertThat(secondOutcome).isInstanceOf(LastPlatformAdminException.class);
         assertThat(getPlatformAdminsRepository.countPlatformAdmins()).isEqualTo(1);

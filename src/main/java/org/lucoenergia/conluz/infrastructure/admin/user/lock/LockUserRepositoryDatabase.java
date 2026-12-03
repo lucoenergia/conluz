@@ -25,4 +25,9 @@ public class LockUserRepositoryDatabase implements LockUserRepository {
     public boolean lock(UserId userId) {
         return repository.lockById(userId.getId()).isPresent();
     }
+
+    @Override
+    public boolean lockAsReferenced(UserId userId) {
+        return repository.lockAsReferencedById(userId.getId()).isPresent();
+    }
 }

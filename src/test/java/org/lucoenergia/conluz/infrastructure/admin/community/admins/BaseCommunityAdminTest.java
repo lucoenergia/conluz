@@ -26,7 +26,7 @@ abstract class BaseCommunityAdminTest extends BaseInvitationTest {
      * Every property of an admin in the list, and nothing more.
      */
     protected static final Set<String> ADMIN_FIELDS = Set.of("user", "personalId", "fullName", "contactEmail",
-            "phoneNumber", "acceptedAt", "enabled", "invitedAt", "invitationExpiresAt");
+            "phoneNumber", "acceptedAt", "enabled", "invitedAt", "invitationExpiresAt", "ownsSupplies");
 
     /**
      * A community admin invited by the platform admin, and the link they were sent.

@@ -26,9 +26,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Deleting a user below the service layer, where ACC-009's supply check does not run (#438). Commits, since the
- * foreign key is checked when the deletion is flushed. The supplies are created through the repository, which does
- * not require a membership, so the supplies are the only rows that reference the user.
+ * Deleting an account below the check that keeps a supply owner's account (MEM-040), which does not run here (#438).
+ * Commits, since the foreign key is checked when the deletion is flushed. The supplies are created through the
+ * repository, which does not require a membership, so the supplies are the only rows that reference the user.
  */
 class DeleteUserRepositoryIntegrationTest extends BaseIntegrationTest {
 
@@ -58,8 +58,8 @@ class DeleteUserRepositoryIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
-    @DisplayName("ACC-009 deleting a user who owns supplies, below the service layer, fails on the foreign key and "
-            + "keeps the supplies")
+    @DisplayName("MEM-040 deleting an account that owns supplies, below the check of the deletion, fails on the "
+            + "foreign key and keeps the supplies")
     void deletingASupplyOwnerFailsOnTheForeignKey() {
         community = createCommunityRepository.create(CommunityMother.random().build());
         owner = createUserRepository.create(UserMother.randomUser());

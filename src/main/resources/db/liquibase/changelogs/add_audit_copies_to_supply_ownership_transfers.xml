@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!-- Audit copies of previous_user_id, new_user_id and transferred_by (#663, ADR-0009 §8, ACC-023). An audit
+         attribution records who did or underwent something, for the record. Each attribution keeps its own copy of
+         the person's full name and personal ID, taken from the account when the transfer is written, and the copies
+         are filled here for the existing rows, from the account each row references.
+
+         The three foreign keys to users had the default delete rule, so an account named in a transfer could not be
+         deleted. They become ON DELETE SET NULL, as every other audit attribution: deleting the account empties the
+         reference, the copy keeps who it was, and the transfer, which defines the supply's ownership periods, is
+         kept. new_user_id and transferred_by therefore become nullable.
+
+         previous_user_full_name and previous_user_personal_id NULL mean that previous_user_id was NULL when this
+         changeset ran: the supply had no owner when it was transferred. new_user_full_name, new_user_personal_id,
+         transferred_by_full_name and transferred_by_personal_id are filled for every row this changeset finds, since
+         their references were NOT NULL until now. A NULL reference next to filled copies means the account was
+         deleted after the row was written.
+
+         The rollback drops the copies and restores the previous foreign keys and NOT NULL constraints. Restoring
+         NOT NULL fails if a NULL has been written to new_user_id or transferred_by since, which happens when an
+         account named there is deleted: a person cannot be invented, so the rollback then HALTs, listing the ids of
+         those transfers, and nothing is rolled back. -->
+    <changeSet id="add_audit_copies_to_supply_ownership_transfers" author="Víctor Cañizares">
+        <preConditions onFail="HALT"
+                       onFailMessage="Cannot add the audit copies to supply_ownership_transfers: an attribution column or foreign key is missing, or a copy column already exists.">
+            <columnExists tableName="supply_ownership_transfers" columnName="previous_user_id"/>
+            <columnExists tableName="supply_ownership_transfers" columnName="new_user_id"/>
+            <columnExists tableName="supply_ownership_transfers" columnName="transferred_by"/>
+            <foreignKeyConstraintExists foreignKeyTableName="supply_ownership_transfers"
+                                        foreignKeyName="supply_ownership_transfers_previous_user_id_fk"/>
+            <foreignKeyConstraintExists foreignKeyTableName="supply_ownership_transfers"
+                                        foreignKeyName="supply_ownership_transfers_new_user_id_fk"/>
+            <foreignKeyConstraintExists foreignKeyTableName="supply_ownership_transfers"
+                                        foreignKeyName="supply_ownership_transfers_transferred_by_fk"/>
+            <not>
+                <columnExists tableName="supply_ownership_transfers" columnName="previous_user_full_name"/>
+            </not>
+            <not>
+                <columnExists tableName="supply_ownership_transfers" columnName="previous_user_personal_id"/>
+            </not>
+            <not>
+                <columnExists tableName="supply_ownership_transfers" columnName="new_user_full_name"/>
+            </not>
+            <not>
+                <columnExists tableName="supply_ownership_transfers" columnName="new_user_personal_id"/>
+            </not>
+            <not>
+                <columnExists tableName="supply_ownership_transfers" columnName="transferred_by_full_name"/>
+            </not>
+            <not>
+                <columnExists tableName="supply_ownership_transfers" columnName="transferred_by_personal_id"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="supply_ownership_transfers">
+            <column name="previous_user_full_name" type="VARCHAR(250)"
+                    remarks="The full name of the owner before the transfer (previous_user_id), as their account held it when the transfer was written."/>
+            <column name="previous_user_personal_id" type="VARCHAR(250)"
+                    remarks="The personal ID of the owner before the transfer (previous_user_id), as their account held it when the transfer was written."/>
+            <column name="new_user_full_name" type="VARCHAR(250)"
+                    remarks="The full name of the owner after the transfer (new_user_id), as their account held it when the transfer was written."/>
+            <column name="new_user_personal_id" type="VARCHAR(250)"
+                    remarks="The personal ID of the owner after the transfer (new_user_id), as their account held it when the transfer was written."/>
+            <column name="transferred_by_full_name" type="VARCHAR(250)"
+                    remarks="The full name of the user who made the transfer (transferred_by), as their account held it when the transfer was written."/>
+            <column name="transferred_by_personal_id" type="VARCHAR(250)"
+                    remarks="The personal ID of the user who made the transfer (transferred_by), as their account held it when the transfer was written."/>
+        </addColumn>
+        <sql>
+            UPDATE supply_ownership_transfers t
+            SET previous_user_full_name = u.full_name, previous_user_personal_id = u.personal_id
+            FROM users u
+            WHERE u.id = t.previous_user_id
+        </sql>
+        <sql>
+            UPDATE supply_ownership_transfers t
+            SET new_user_full_name = u.full_name, new_user_personal_id = u.personal_id
+            FROM users u
+            WHERE u.id = t.new_user_id
+        </sql>
+        <sql>
+            UPDATE supply_ownership_transfers t
+            SET transferred_by_full_name = u.full_name, transferred_by_personal_id = u.personal_id
+            FROM users u
+            WHERE u.id = t.transferred_by
+        </sql>
+        <dropNotNullConstraint tableName="supply_ownership_transfers" columnName="new_user_id" columnDataType="UUID"/>
+        <dropNotNullConstraint tableName="supply_ownership_transfers" columnName="transferred_by"
+                               columnDataType="UUID"/>
+        <dropForeignKeyConstraint baseTableName="supply_ownership_transfers"
+                                  constraintName="supply_ownership_transfers_previous_user_id_fk"/>
+        <dropForeignKeyConstraint baseTableName="supply_ownership_transfers"
+                                  constraintName="supply_ownership_transfers_new_user_id_fk"/>
+        <dropForeignKeyConstraint baseTableName="supply_ownership_transfers"
+                                  constraintName="supply_ownership_transfers_transferred_by_fk"/>
+        <addForeignKeyConstraint baseTableName="supply_ownership_transfers" baseColumnNames="previous_user_id"
+                                 constraintName="supply_ownership_transfers_previous_user_id_fk"
+                                 referencedTableName="users" referencedColumnNames="id"
+                                 onDelete="SET NULL"/>
+        <addForeignKeyConstraint baseTableName="supply_ownership_transfers" baseColumnNames="new_user_id"
+                                 constraintName="supply_ownership_transfers_new_user_id_fk"
+                                 referencedTableName="users" referencedColumnNames="id"
+                                 onDelete="SET NULL"/>
+        <addForeignKeyConstraint baseTableName="supply_ownership_transfers" baseColumnNames="transferred_by"
+                                 constraintName="supply_ownership_transfers_transferred_by_fk"
+                                 referencedTableName="users" referencedColumnNames="id"
+                                 onDelete="SET NULL"/>
+        <setColumnRemarks tableName="supply_ownership_transfers" columnName="previous_user_id" columnDataType="UUID"
+                          remarks="The owner before the transfer. NULL if the supply had no owner, or if that owner's account has been deleted."/>
+        <setColumnRemarks tableName="supply_ownership_transfers" columnName="new_user_id" columnDataType="UUID"
+                          remarks="The owner after the transfer. NULL if that owner's account has been deleted."/>
+        <setColumnRemarks tableName="supply_ownership_transfers" columnName="transferred_by" columnDataType="UUID"
+                          remarks="The user who made the transfer. NULL if their account has been deleted."/>
+        <rollback>
+            <sql splitStatements="false">
+                DO $$
+                DECLARE
+                    personless TEXT;
+                BEGIN
+                    SELECT string_agg(id::TEXT, ', ' ORDER BY id) INTO personless FROM supply_ownership_transfers WHERE new_user_id IS NULL OR transferred_by IS NULL;
+                    IF personless IS NOT NULL THEN
+                        RAISE EXCEPTION 'Cannot make supply_ownership_transfers.new_user_id and transferred_by NOT NULL again: some transfers name a deleted account (ids: %). Nothing was rolled back. List them with: SELECT id FROM supply_ownership_transfers WHERE new_user_id IS NULL OR transferred_by IS NULL; then resolve them, and roll back again.', personless;
+                    END IF;
+                END
+                $$
+            </sql>
+            <setColumnRemarks tableName="supply_ownership_transfers" columnName="previous_user_id" columnDataType="UUID"
+                              remarks="The owner before the transfer. NULL if the supply had no owner."/>
+            <setColumnRemarks tableName="supply_ownership_transfers" columnName="new_user_id" columnDataType="UUID"
+                              remarks="The owner after the transfer."/>
+            <setColumnRemarks tableName="supply_ownership_transfers" columnName="transferred_by" columnDataType="UUID"
+                              remarks="The user who made the transfer."/>
+            <dropForeignKeyConstraint baseTableName="supply_ownership_transfers"
+                                      constraintName="supply_ownership_transfers_previous_user_id_fk"/>
+            <dropForeignKeyConstraint baseTableName="supply_ownership_transfers"
+                                      constraintName="supply_ownership_transfers_new_user_id_fk"/>
+            <dropForeignKeyConstraint baseTableName="supply_ownership_transfers"
+                                      constraintName="supply_ownership_transfers_transferred_by_fk"/>
+            <addForeignKeyConstraint baseTableName="supply_ownership_transfers" baseColumnNames="previous_user_id"
+                                     constraintName="supply_ownership_transfers_previous_user_id_fk"
+                                     referencedTableName="users" referencedColumnNames="id"/>
+            <addForeignKeyConstraint baseTableName="supply_ownership_transfers" baseColumnNames="new_user_id"
+                                     constraintName="supply_ownership_transfers_new_user_id_fk"
+                                     referencedTableName="users" referencedColumnNames="id"/>
+            <addForeignKeyConstraint baseTableName="supply_ownership_transfers" baseColumnNames="transferred_by"
+                                     constraintName="supply_ownership_transfers_transferred_by_fk"
+                                     referencedTableName="users" referencedColumnNames="id"/>
+            <addNotNullConstraint tableName="supply_ownership_transfers" columnName="new_user_id"
+                                  columnDataType="UUID"/>
+            <addNotNullConstraint tableName="supply_ownership_transfers" columnName="transferred_by"
+                                  columnDataType="UUID"/>
+            <dropColumn tableName="supply_ownership_transfers" columnName="previous_user_full_name"/>
+            <dropColumn tableName="supply_ownership_transfers" columnName="previous_user_personal_id"/>
+            <dropColumn tableName="supply_ownership_transfers" columnName="new_user_full_name"/>
+            <dropColumn tableName="supply_ownership_transfers" columnName="new_user_personal_id"/>
+            <dropColumn tableName="supply_ownership_transfers" columnName="transferred_by_full_name"/>
+            <dropColumn tableName="supply_ownership_transfers" columnName="transferred_by_personal_id"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

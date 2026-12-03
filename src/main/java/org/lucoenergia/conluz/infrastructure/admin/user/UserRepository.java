@@ -28,6 +28,16 @@ public interface UserRepository extends JpaRepository<UserEntity, UUID> {
     Optional<UUID> lockById(@Param("userId") UUID userId);
 
     /**
+     * {@code FOR KEY SHARE} is the lock PostgreSQL's foreign-key check takes on a referenced row: it conflicts only
+     * with the {@code FOR UPDATE} a deletion takes, so it waits for a deletion and blocks one, and never blocks
+     * {@link #lockById} or an update of the user.
+     *
+     * @return the user's id, or empty if the user does not exist
+     */
+    @Query(value = "SELECT id FROM users WHERE id = :userId FOR KEY SHARE", nativeQuery = true)
+    Optional<UUID> lockAsReferencedById(@Param("userId") UUID userId);
+
+    /**
      * Inserts an account without a password, without a number and without having to change its password,
      * unless the personal id is already taken. When a concurrent transaction is inserting the same personal id,
      * waits for it: if it commits, nothing is inserted.
@@ -44,6 +54,19 @@ public interface UserRepository extends JpaRepository<UserEntity, UUID> {
                                                                @Param("email") String email);
 
     boolean existsByPersonalId(String personalId);
+
+    /**
+     * The values an audit attribution copies from the account (ACC-023).
+     */
+    @Query("SELECT u.fullName AS fullName, u.personalId AS personalId FROM users u WHERE u.id = :userId")
+    Optional<AuditIdentityView> findAuditIdentityById(@Param("userId") UUID userId);
+
+    interface AuditIdentityView {
+
+        String getFullName();
+
+        String getPersonalId();
+    }
 
     long countByIsPlatformAdminTrueAndEnabledTrue();
 

@@ -69,6 +69,15 @@ public class CommunityMembershipEntity {
     @Column(name = "invited_at")
     private Instant invitedAt;
 
+    /**
+     * The copy of who invited this membership (ACC-023, MEM-003), written with {@code invited_by} and never updated.
+     */
+    @Column(name = "invited_by_full_name", updatable = false)
+    private String invitedByFullName;
+
+    @Column(name = "invited_by_personal_id", updatable = false)
+    private String invitedByPersonalId;
+
     public UUID getId() {
         return id;
     }
@@ -191,6 +200,23 @@ public class CommunityMembershipEntity {
     @Override
     public int hashCode() {
         return Objects.hash(getId());
+    }
+
+
+    public String getInvitedByFullName() {
+        return invitedByFullName;
+    }
+
+    public void setInvitedByFullName(String invitedByFullName) {
+        this.invitedByFullName = invitedByFullName;
+    }
+
+    public String getInvitedByPersonalId() {
+        return invitedByPersonalId;
+    }
+
+    public void setInvitedByPersonalId(String invitedByPersonalId) {
+        this.invitedByPersonalId = invitedByPersonalId;
     }
 
     public static class Builder {

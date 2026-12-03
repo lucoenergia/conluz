@@ -36,8 +36,6 @@ import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.SupplyPar
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.UserMother;
 import org.lucoenergia.conluz.domain.admin.user.create.CreateUserRepository;
-import org.lucoenergia.conluz.domain.admin.user.delete.DeleteUserService;
-import org.lucoenergia.conluz.domain.admin.user.delete.UserOwnsSuppliesException;
 import org.lucoenergia.conluz.domain.production.plant.Plant;
 import org.lucoenergia.conluz.domain.production.plant.PlantMother;
 import org.lucoenergia.conluz.domain.production.plant.create.CreatePlantRepository;
@@ -62,7 +60,6 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.lucoenergia.conluz.infrastructure.shared.web.apidocs.ResponseContractAssertions.assertMatchesContract;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -110,8 +107,6 @@ class DeleteSupplyControllerTest extends BaseControllerTest {
     private SupplyTimeSeriesInfluxFixture series;
     @Autowired
     private DatadisConsumptionInfluxFixture consumption;
-    @Autowired
-    private DeleteUserService deleteUserService;
     @Autowired
     private TransferSupplyOwnershipService transferSupplyOwnershipService;
     @Autowired
@@ -576,19 +571,26 @@ class DeleteSupplyControllerTest extends BaseControllerTest {
     }
 
     @Test
-    @DisplayName("SUP-001 once a community admin has deleted their supply, a member's account can be deleted")
+    @DisplayName("SUP-001 MEM-040 once a community admin has deleted their supply, a member's membership can be "
+            + "deleted, and their account with it")
     void deletingTheSupplyLetsItsOwnerBeDeleted() throws Exception {
         Community community = newCommunity();
         User owner = newMemberOf(community);
         Supply supply = createSupply(owner, community);
-        // No caller may delete another user's account over HTTP (ACC-020), so the account is deleted through the
-        // service.
-        assertThrows(UserOwnsSuppliesException.class, () -> deleteUserService.delete(UserId.of(owner.getId())));
+        String admin = loginAsCommunityAdmin(community.getId());
+        mockMvc.perform(delete("/api/v1/communities/{communityId}/memberships/{userId}", community.getId(),
+                        owner.getId())
+                        .header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errors[0].code").value("MEMBERSHIP_OWNS_SUPPLIES"));
 
         mockMvc.perform(delete(PATH, supply.getId())
-                        .header(HttpHeaders.AUTHORIZATION, loginAsCommunityAdmin(community.getId())))
+                        .header(HttpHeaders.AUTHORIZATION, admin))
                 .andExpect(status().isOk());
-        deleteUserService.delete(UserId.of(owner.getId()));
+        mockMvc.perform(delete("/api/v1/communities/{communityId}/memberships/{userId}", community.getId(),
+                        owner.getId())
+                        .header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isOk());
 
         assertEquals(0, count("SELECT count(*) FROM users WHERE id = ?", owner.getId()));
     }

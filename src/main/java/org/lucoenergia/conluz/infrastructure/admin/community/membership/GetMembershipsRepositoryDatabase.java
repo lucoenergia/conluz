@@ -68,6 +68,11 @@ public class GetMembershipsRepositoryDatabase implements GetMembershipsRepositor
     }
 
     @Override
+    public boolean existsByUserId(UserId userId) {
+        return membershipJpaRepository.existsByUserId(userId.getId());
+    }
+
+    @Override
     public Map<UUID, List<CommunityMembership>> findByUserIds(Collection<UUID> userIds) {
         if (userIds == null || userIds.isEmpty()) {
             return Map.of();

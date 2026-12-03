@@ -7,6 +7,8 @@ import org.lucoenergia.conluz.domain.admin.community.MembershipAlreadyExistsExce
 import org.lucoenergia.conluz.domain.admin.community.membership.CreateMembershipRepository;
 import org.lucoenergia.conluz.domain.admin.community.membership.MemberRecord;
 import org.lucoenergia.conluz.domain.admin.user.UserNotFoundException;
+import org.lucoenergia.conluz.domain.admin.user.audit.AuditIdentity;
+import org.lucoenergia.conluz.domain.admin.user.audit.GetAuditIdentityRepository;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.email.EmailAddresses;
 import org.lucoenergia.conluz.infrastructure.admin.community.CommunityEntity;
@@ -30,17 +32,20 @@ public class CreateMembershipRepositoryDatabase implements CreateMembershipRepos
     private final UserRepository userRepository;
     private final CommunityJpaRepository communityJpaRepository;
     private final CommunityEntityMapper communityEntityMapper;
+    private final GetAuditIdentityRepository getAuditIdentityRepository;
     private final Clock clock;
 
     public CreateMembershipRepositoryDatabase(CommunityMembershipJpaRepository membershipJpaRepository,
                                               UserRepository userRepository,
                                               CommunityJpaRepository communityJpaRepository,
                                               CommunityEntityMapper communityEntityMapper,
+                                              GetAuditIdentityRepository getAuditIdentityRepository,
                                               Clock clock) {
         this.membershipJpaRepository = membershipJpaRepository;
         this.userRepository = userRepository;
         this.communityJpaRepository = communityJpaRepository;
         this.communityEntityMapper = communityEntityMapper;
+        this.getAuditIdentityRepository = getAuditIdentityRepository;
         this.clock = clock;
     }
 
@@ -107,6 +112,9 @@ public class CreateMembershipRepositoryDatabase implements CreateMembershipRepos
                 .withPhoneNumber(record.phoneNumber())
                 .withInvitedBy(invitedBy.getId())
                 .build();
+        AuditIdentity inviter = getAuditIdentityRepository.find(invitedBy);
+        entity.setInvitedByFullName(inviter.fullName());
+        entity.setInvitedByPersonalId(inviter.personalId());
 
         return toMembership(membershipJpaRepository.saveAndFlush(entity), userEntity, communityEntity);
     }

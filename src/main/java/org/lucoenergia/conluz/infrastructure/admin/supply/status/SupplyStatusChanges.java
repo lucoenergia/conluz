@@ -13,17 +13,18 @@ import org.lucoenergia.conluz.domain.admin.supply.status.CreateSupplyStatusChang
 import org.lucoenergia.conluz.domain.admin.supply.status.GetSupplyStatusChangeRepository;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyAlreadyDisabledException;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyAlreadyEnabledException;
-import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusChange;
-import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusDateBeforePreviousException;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyOutPeriod;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyOutPeriodOverlapsPartitionCoefficientException;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyOutPeriods;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusChange;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusDateBeforePreviousException;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusDateInFutureException;
 import org.lucoenergia.conluz.domain.admin.supply.status.SupplyStatusHistory;
 import org.lucoenergia.conluz.domain.production.plant.get.GetPlantRepository;
 import org.lucoenergia.conluz.domain.shared.SupplyId;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.time.ZoneResolver;
+import org.lucoenergia.conluz.infrastructure.admin.user.lock.ActingAccountLock;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +56,7 @@ public class SupplyStatusChanges {
     private final GetSupplyPartitionCoefficientRepository getCoefficientRepository;
     private final ZoneResolver zoneResolver;
     private final Clock clock;
+    private final ActingAccountLock actingAccountLock;
 
     public SupplyStatusChanges(LockSupplyRepository lockSupplyRepository,
                                GetSupplyRepository getSupplyRepository,
@@ -65,7 +67,8 @@ public class SupplyStatusChanges {
                                GetPlantRepository getPlantRepository,
                                GetSupplyPartitionCoefficientRepository getCoefficientRepository,
                                ZoneResolver zoneResolver,
-                               Clock clock) {
+                               Clock clock,
+                               ActingAccountLock actingAccountLock) {
         this.lockSupplyRepository = lockSupplyRepository;
         this.getSupplyRepository = getSupplyRepository;
         this.getStatusChangeRepository = getStatusChangeRepository;
@@ -76,6 +79,7 @@ public class SupplyStatusChanges {
         this.getCoefficientRepository = getCoefficientRepository;
         this.zoneResolver = zoneResolver;
         this.clock = clock;
+        this.actingAccountLock = actingAccountLock;
     }
 
     /**
@@ -92,6 +96,8 @@ public class SupplyStatusChanges {
      *                                                             an activated coefficient above 0 of it
      */
     public Supply change(SupplyId supplyId, boolean enabled, LocalDate effectiveDate, UserId changedBy) {
+        // The change names who made it (ACC-023); the user row comes before the supply in the lock order
+        actingAccountLock.lock(changedBy);
         Supply supply = lockAndGet(supplyId);
         if (Boolean.TRUE.equals(supply.getEnabled()) == enabled) {
             throw enabled ? new SupplyAlreadyEnabledException() : new SupplyAlreadyDisabledException();

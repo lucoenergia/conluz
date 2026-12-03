@@ -167,7 +167,9 @@ CREATE TABLE public.community_memberships (
                                               phone_number character varying(250),
                                               accepted_at timestamp with time zone,
                                               invited_by uuid,
-                                              invited_at timestamp with time zone
+                                              invited_at timestamp with time zone,
+                                              invited_by_full_name character varying(250),
+                                              invited_by_personal_id character varying(250)
 );
 
 
@@ -232,6 +234,20 @@ COMMENT ON COLUMN public.community_memberships.invited_by IS 'The user who invit
 --
 
 COMMENT ON COLUMN public.community_memberships.invited_at IS 'When the membership was invited. NULL means it was not created by an invitation.';
+
+
+--
+-- Name: COLUMN community_memberships.invited_by_full_name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.community_memberships.invited_by_full_name IS 'The full name of the user who invited the membership (invited_by), as their account held it when it was written.';
+
+
+--
+-- Name: COLUMN community_memberships.invited_by_personal_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.community_memberships.invited_by_personal_id IS 'The personal ID of the user who invited the membership (invited_by), as their account held it when it was written.';
 
 
 --
@@ -457,6 +473,8 @@ CREATE TABLE public.platform_admin_invitation (
     accepted_at timestamp with time zone,
     confirmation_code_hash character varying(64) NOT NULL,
     failed_code_attempts integer DEFAULT 0 NOT NULL,
+    invited_by_full_name character varying(250),
+    invited_by_personal_id character varying(250),
     CONSTRAINT platform_admin_invitation_failed_code_attempts_check CHECK ((failed_code_attempts >= 0))
 );
 
@@ -525,6 +543,20 @@ COMMENT ON COLUMN public.platform_admin_invitation.failed_code_attempts IS 'How 
 
 
 --
+-- Name: COLUMN platform_admin_invitation.invited_by_full_name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.platform_admin_invitation.invited_by_full_name IS 'The full name of the platform admin who sent the invitation (invited_by), as their account held it when it was written.';
+
+
+--
+-- Name: COLUMN platform_admin_invitation.invited_by_personal_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.platform_admin_invitation.invited_by_personal_id IS 'The personal ID of the platform admin who sent the invitation (invited_by), as their account held it when it was written.';
+
+
+--
 -- Name: sharing_agreement; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -540,6 +572,10 @@ CREATE TABLE public.sharing_agreement (
                                           updated_at timestamp with time zone,
                                           updated_by uuid,
                                           distributor_file_sent_on date,
+    created_by_full_name character varying(250),
+    created_by_personal_id character varying(250),
+    updated_by_full_name character varying(250),
+    updated_by_personal_id character varying(250),
                                           CONSTRAINT sharing_agreement_status_check CHECK ((status = ANY (ARRAY['DRAFT'::text, 'PUBLISHED'::text, 'SUPERSEDED'::text])))
 );
 
@@ -615,6 +651,34 @@ COMMENT ON COLUMN public.sharing_agreement.distributor_file_sent_on IS 'The loca
 
 
 --
+-- Name: COLUMN sharing_agreement.created_by_full_name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.sharing_agreement.created_by_full_name IS 'The full name of the user who created the agreement (created_by), as their account held it when it was written.';
+
+
+--
+-- Name: COLUMN sharing_agreement.created_by_personal_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.sharing_agreement.created_by_personal_id IS 'The personal ID of the user who created the agreement (created_by), as their account held it when it was written.';
+
+
+--
+-- Name: COLUMN sharing_agreement.updated_by_full_name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.sharing_agreement.updated_by_full_name IS 'The full name of the user who last edited the agreement (updated_by), as their account held it when it was written.';
+
+
+--
+-- Name: COLUMN sharing_agreement.updated_by_personal_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.sharing_agreement.updated_by_personal_id IS 'The personal ID of the user who last edited the agreement (updated_by), as their account held it when it was written.';
+
+
+--
 -- Name: sharing_agreement_file; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -625,7 +689,9 @@ CREATE TABLE public.sharing_agreement_file (
                                                content bytea NOT NULL,
                                                content_hash text NOT NULL,
                                                uploaded_at timestamp with time zone NOT NULL,
-                                               uploaded_by uuid
+                                               uploaded_by uuid,
+                                               uploaded_by_full_name character varying(250),
+                                               uploaded_by_personal_id character varying(250)
 );
 
 
@@ -669,6 +735,20 @@ COMMENT ON COLUMN public.sharing_agreement_file.content_hash IS 'Hash of content
 --
 
 COMMENT ON COLUMN public.sharing_agreement_file.uploaded_by IS 'The user who uploaded this file. NULL means the uploader''s account has been deleted.';
+
+
+--
+-- Name: COLUMN sharing_agreement_file.uploaded_by_full_name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.sharing_agreement_file.uploaded_by_full_name IS 'The full name of the user who uploaded the file (uploaded_by), as their account held it when it was written.';
+
+
+--
+-- Name: COLUMN sharing_agreement_file.uploaded_by_personal_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.sharing_agreement_file.uploaded_by_personal_id IS 'The personal ID of the user who uploaded the file (uploaded_by), as their account held it when it was written.';
 
 
 --
@@ -740,11 +820,17 @@ CREATE TABLE public.supply_ownership_transfers (
     id uuid NOT NULL,
     supply_id uuid NOT NULL,
     previous_user_id uuid,
-    new_user_id uuid NOT NULL,
+    new_user_id uuid,
     effective_date date NOT NULL,
     history_included boolean NOT NULL,
-    transferred_by uuid NOT NULL,
-    transferred_at timestamp with time zone NOT NULL
+    transferred_by uuid,
+    transferred_at timestamp with time zone NOT NULL,
+    previous_user_full_name character varying(250),
+    previous_user_personal_id character varying(250),
+    new_user_full_name character varying(250),
+    new_user_personal_id character varying(250),
+    transferred_by_full_name character varying(250),
+    transferred_by_personal_id character varying(250)
 );
 
 
@@ -766,14 +852,14 @@ COMMENT ON COLUMN public.supply_ownership_transfers.supply_id IS 'The supply who
 -- Name: COLUMN supply_ownership_transfers.previous_user_id; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.supply_ownership_transfers.previous_user_id IS 'The owner before the transfer. NULL if the supply had no owner.';
+COMMENT ON COLUMN public.supply_ownership_transfers.previous_user_id IS 'The owner before the transfer. NULL if the supply had no owner, or if that owner''s account has been deleted.';
 
 
 --
 -- Name: COLUMN supply_ownership_transfers.new_user_id; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.supply_ownership_transfers.new_user_id IS 'The owner after the transfer.';
+COMMENT ON COLUMN public.supply_ownership_transfers.new_user_id IS 'The owner after the transfer. NULL if that owner''s account has been deleted.';
 
 
 --
@@ -794,7 +880,7 @@ COMMENT ON COLUMN public.supply_ownership_transfers.history_included IS 'Whether
 -- Name: COLUMN supply_ownership_transfers.transferred_by; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.supply_ownership_transfers.transferred_by IS 'The user who made the transfer.';
+COMMENT ON COLUMN public.supply_ownership_transfers.transferred_by IS 'The user who made the transfer. NULL if their account has been deleted.';
 
 
 --
@@ -802,6 +888,48 @@ COMMENT ON COLUMN public.supply_ownership_transfers.transferred_by IS 'The user 
 --
 
 COMMENT ON COLUMN public.supply_ownership_transfers.transferred_at IS 'The instant the transfer was made.';
+
+
+--
+-- Name: COLUMN supply_ownership_transfers.previous_user_full_name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.supply_ownership_transfers.previous_user_full_name IS 'The full name of the owner before the transfer (previous_user_id), as their account held it when the transfer was written.';
+
+
+--
+-- Name: COLUMN supply_ownership_transfers.previous_user_personal_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.supply_ownership_transfers.previous_user_personal_id IS 'The personal ID of the owner before the transfer (previous_user_id), as their account held it when the transfer was written.';
+
+
+--
+-- Name: COLUMN supply_ownership_transfers.new_user_full_name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.supply_ownership_transfers.new_user_full_name IS 'The full name of the owner after the transfer (new_user_id), as their account held it when the transfer was written.';
+
+
+--
+-- Name: COLUMN supply_ownership_transfers.new_user_personal_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.supply_ownership_transfers.new_user_personal_id IS 'The personal ID of the owner after the transfer (new_user_id), as their account held it when the transfer was written.';
+
+
+--
+-- Name: COLUMN supply_ownership_transfers.transferred_by_full_name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.supply_ownership_transfers.transferred_by_full_name IS 'The full name of the user who made the transfer (transferred_by), as their account held it when the transfer was written.';
+
+
+--
+-- Name: COLUMN supply_ownership_transfers.transferred_by_personal_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.supply_ownership_transfers.transferred_by_personal_id IS 'The personal ID of the user who made the transfer (transferred_by), as their account held it when the transfer was written.';
 
 
 --
@@ -851,7 +979,9 @@ CREATE TABLE public.supply_status_change_corrections (
     previous_effective_date date NOT NULL,
     new_effective_date date NOT NULL,
     corrected_by uuid,
-    corrected_at timestamp with time zone NOT NULL
+    corrected_at timestamp with time zone NOT NULL,
+    corrected_by_full_name character varying(250),
+    corrected_by_personal_id character varying(250)
 );
 
 
@@ -898,6 +1028,20 @@ COMMENT ON COLUMN public.supply_status_change_corrections.corrected_at IS 'The i
 
 
 --
+-- Name: COLUMN supply_status_change_corrections.corrected_by_full_name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.supply_status_change_corrections.corrected_by_full_name IS 'The full name of the user who made the correction (corrected_by), as their account held it when it was written.';
+
+
+--
+-- Name: COLUMN supply_status_change_corrections.corrected_by_personal_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.supply_status_change_corrections.corrected_by_personal_id IS 'The personal ID of the user who made the correction (corrected_by), as their account held it when it was written.';
+
+
+--
 -- Name: supply_status_changes; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -908,7 +1052,9 @@ CREATE TABLE public.supply_status_changes (
     effective_date date NOT NULL,
     changed_by uuid,
     changed_at timestamp with time zone NOT NULL,
-    recorded_sequence bigint NOT NULL
+    recorded_sequence bigint NOT NULL,
+    changed_by_full_name character varying(250),
+    changed_by_personal_id character varying(250)
 );
 
 
@@ -959,6 +1105,20 @@ COMMENT ON COLUMN public.supply_status_changes.changed_at IS 'The instant the ch
 --
 
 COMMENT ON COLUMN public.supply_status_changes.recorded_sequence IS 'The order in which the changes were recorded.';
+
+
+--
+-- Name: COLUMN supply_status_changes.changed_by_full_name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.supply_status_changes.changed_by_full_name IS 'The full name of the user who made the status change (changed_by), as their account held it when it was written.';
+
+
+--
+-- Name: COLUMN supply_status_changes.changed_by_personal_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.supply_status_changes.changed_by_personal_id IS 'The personal ID of the user who made the status change (changed_by), as their account held it when it was written.';
 
 
 --
@@ -1586,7 +1746,7 @@ ALTER TABLE ONLY public.supplies
 --
 
 ALTER TABLE ONLY public.supply_ownership_transfers
-    ADD CONSTRAINT supply_ownership_transfers_new_user_id_fk FOREIGN KEY (new_user_id) REFERENCES public.users(id);
+    ADD CONSTRAINT supply_ownership_transfers_new_user_id_fk FOREIGN KEY (new_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -1594,7 +1754,7 @@ ALTER TABLE ONLY public.supply_ownership_transfers
 --
 
 ALTER TABLE ONLY public.supply_ownership_transfers
-    ADD CONSTRAINT supply_ownership_transfers_previous_user_id_fk FOREIGN KEY (previous_user_id) REFERENCES public.users(id);
+    ADD CONSTRAINT supply_ownership_transfers_previous_user_id_fk FOREIGN KEY (previous_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -1610,7 +1770,7 @@ ALTER TABLE ONLY public.supply_ownership_transfers
 --
 
 ALTER TABLE ONLY public.supply_ownership_transfers
-    ADD CONSTRAINT supply_ownership_transfers_transferred_by_fk FOREIGN KEY (transferred_by) REFERENCES public.users(id);
+    ADD CONSTRAINT supply_ownership_transfers_transferred_by_fk FOREIGN KEY (transferred_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --

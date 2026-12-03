@@ -4,9 +4,9 @@
 | --- | --- |
 | **Prefix** | `ACC` |
 | **Status** | Active |
-| **Contract** | OpenAPI snapshot → tags `Authentication`, `Users`; operations `login`, `requestPasswordReset`, `resetPassword`, `acceptInvitation`, `getCurrentUser`, `updateProfile`, `init`, `registerMember`, `inviteCommunityAdmin`, `importMembers`, `enableUser`, `disableUser`, `deleteUser`, `getAllUsers`, `getUserById`, `getSuppliesByUserId`, `changePassword`, `getPlatformAdmins`, `revokePlatformAdmin`, `invitePlatformAdmin`, `resendPlatformAdminInvitation`, `revokePlatformAdminInvitation`, `inspectInvitation`, `acceptInvitationAsCurrentUser` |
-| **Related ADRs** | ADR-0003 (`docs/architecture/adr/0003-separate-person-accounts-from-community-member-records.md`), ADR-0004 (`docs/architecture/adr/0004-grant-platform-admin-only-through-an-accepted-invitation-confirmed-out-of-band.md`), ADR-0006 (`docs/architecture/adr/0006-lower-the-minimum-password-length-to-10-code-points-to-ease-access-for-non-technical-members.md`) |
-| **Last reviewed against code** | #647 |
+| **Contract** | OpenAPI snapshot → tags `Authentication`, `Users`; operations `login`, `requestPasswordReset`, `resetPassword`, `acceptInvitation`, `getCurrentUser`, `updateProfile`, `init`, `registerMember`, `inviteCommunityAdmin`, `importMembers`, `enableUser`, `disableUser`, `getAllUsers`, `getUserById`, `getSuppliesByUserId`, `changePassword`, `getPlatformAdmins`, `revokePlatformAdmin`, `invitePlatformAdmin`, `resendPlatformAdminInvitation`, `revokePlatformAdminInvitation`, `inspectInvitation`, `acceptInvitationAsCurrentUser` |
+| **Related ADRs** | ADR-0003 (`docs/architecture/adr/0003-separate-person-accounts-from-community-member-records.md`), ADR-0004 (`docs/architecture/adr/0004-grant-platform-admin-only-through-an-accepted-invitation-confirmed-out-of-band.md`), ADR-0006 (`docs/architecture/adr/0006-lower-the-minimum-password-length-to-10-code-points-to-ease-access-for-non-technical-members.md`), ADR-0009 (`docs/architecture/adr/0009-suspend-people-per-community-only-and-delete-the-account-with-the-last-membership.md`) |
+| **Last reviewed against code** | #663 |
 
 ## Purpose
 
@@ -25,6 +25,8 @@ existing paths treat them; the rest of the capability is specified lazily, as is
 | Member registration | A community admin registering a member by personal ID and member record (`registerMember`), which finds the account with that personal ID or creates one (ADR-0003 §3). |
 | Platform-admin invitation | An invitation to the platform-admin role (ADR-0004 §2): the account, the destination email and the full name the inviter typed, who invited and when, when it was accepted, the hash of its confirmation code and its count of failed code attempts. Pending until accepted. |
 | Confirmation code | The 8-character code a platform-admin invitation requires on acceptance, which the inviter gives the person by another channel (ADR-0004 §4). |
+| Audit attribution | A column that records who did or underwent something, for the record rather than for access: the previous owner, the new owner and the author of a supply transfer, the creator and the last editor of a sharing agreement, the uploader of a distributor file, the inviter of a membership and of a platform-admin invitation, and the author of a supply status change and of its correction (ADR-0009 §8). |
+| Copy | The full name and personal ID an audit attribution stores next to its reference to the account, taken from the account when the attribution is written. |
 | Normalised personal ID | A personal ID with its whitespace, dots and hyphens removed and its letters upper-cased, the form accounts are stored and found by (#331). |
 
 ## Rules
@@ -122,11 +124,12 @@ existing paths treat them; the rest of the capability is specified lazily, as is
 ### ACC-008 — Nobody can change another user's account
 
 - **Status:** Active
-- **Rule:** Every caller, a platform admin included, MUST be refused with 403 when they enable (`enableUser`),
-  disable (`disableUser`) or delete (`deleteUser`) the account of another user they can see, whatever their role in
-  that user's communities, and nothing MUST be written. A user they cannot see MUST keep being answered 404. A caller
-  MUST also be refused enabling, disabling or deleting their own account. The three operations on another user's
-  account have no caller left (ACC-020). No operation MUST change an account's name, personal ID or number once it is
+- **Rule:** Every caller, a platform admin included, MUST be refused with 403 when they enable (`enableUser`) or
+  disable (`disableUser`) the account of another user they can see, whatever their role in that user's communities,
+  and nothing MUST be written. A user they cannot see MUST keep being answered 404. A caller MUST also be refused
+  enabling or disabling their own account. The two operations on another user's account have no caller left
+  (ACC-020). No operation of the API deletes an account: an account is deleted only with its last membership
+  (MEM-040). No operation MUST change an account's name, personal ID or number once it is
   created: a person changes only their own contact details (`updateProfile`), and a community changes its member
   record (#416). Disabling a platform admin MUST be refused with 409 `USER_LAST_PLATFORM_ADMIN` exactly when ACC-013's
   last-platform-admin rule would refuse revoking their role: only an **enabled** platform admin while no more than
@@ -136,17 +139,18 @@ existing paths treat them; the rest of the capability is specified lazily, as is
   (MEM-027).
 - **Rationale:** An account belongs to the person, and the same account can belong to several communities
   (ADR-0003 §1). Its email receives the password recovery link, so a community admin who could change it could
-  take the account over, together with its access to every other community. Disabling or deleting it would
-  remove the person from every community, not only the admin's.
+  take the account over, together with its access to every other community. Disabling it would remove the person
+  from every community, not only the admin's.
 - **Source:** #415, ADR-0003 §1. #452 applied ACC-013's last-platform-admin rule, which until then refused any
   platform admin while at most one was enabled, whoever the target was. #446 withdrew the platform admin's access to
   the four operations (ACC-020); until then it was the only caller allowed them. #447 removed editing a user
   (`updateUser`), which replaced the name, personal ID and number, and which a community admin could still use on
-  their own account. #480 applied the last-platform-admin rule under ACC-013's lock.
+  their own account. #480 applied the last-platform-admin rule under ACC-013's lock. #663 removed deleting an account
+  (`deleteUser`), ADR-0009 §7.
 
 ### ACC-009 — Deleting an account deletes its memberships, and is refused for a supply owner
 
-- **Status:** Active
+- **Status:** Removed in #663
 - **Rule:** Deleting a user (`deleteUser`) MUST, in one transaction, delete every membership of the user, in every
   community, with its member record and its tokens, and then the account with its remaining tokens (OTT-005). A
   user who owns a supply in any community, enabled or not, MUST be refused with 409 `USER_OWNS_SUPPLIES`, and
@@ -161,15 +165,12 @@ existing paths treat them; the rest of the capability is specified lazily, as is
   author (SUP-013, SUP-015). The deletion MUST lock the user row before checking for supplies; supply creation
   locks the same row (SUP-002), so a supply created at the same time either refuses the deletion or finds the user
   gone. A deletion MUST never fail with an unhandled database error.
-- **Rationale:** A membership cannot exist without its account, and since #388 every registered user has one, so
-  deleting the account alone always failed on the membership's foreign key. A supply carries the community's
-  energy data and its sharing agreements, so it is removed deliberately (SUP-001), never as a side effect of
-  deleting its owner; a supply owner's access is withdrawn by disabling the account (`disableUser`). Who invited a
-  member, or created, edited or uploaded an agreement's records, or changed a supply's status, is a historical
-  detail; the records themselves belong to the community and must outlive the person.
+- **Rationale:** Superseded by MEM-040: an account is deleted only with its last membership (ADR-0009 §7). Nobody
+  could call `deleteUser` since #446, and its refusal of a supply owner and of the last enabled platform admin are
+  kept by MEM-040, which never deletes either.
 - **Source:** #412, ADR-0003 §1. #452 applied ACC-013's last-platform-admin rule, which until then refused any
   platform admin while at most one was enabled, whoever the target was. #480 applied it under ACC-013's lock. #647
-  kept supply status changes and their corrections, with no author.
+  kept supply status changes and their corrections, with no author. #663 removed it, ADR-0009 §7.
 
 ### ACC-010 — Member registration, admin invitations and the member import accept only a valid DNI, NIE or NIF
 
@@ -263,8 +264,8 @@ existing paths treat them; the rest of the capability is specified lazily, as is
 
   Otherwise the role MUST be revoked. Because a disabled account cannot authenticate and the caller may not revoke
   themselves, the third check can only refuse a revoke that runs at the same time as another one; it MUST still be
-  applied. Revoking the role, disabling an account (ACC-008) and deleting one (ACC-009) MUST lock the platform-admin
-  set before reading their target, so that any two of them running at the same time run one after another, and the
+  applied. Revoking the role and disabling an account (ACC-008) MUST lock the platform-admin set before reading their
+  target, so that any two of them running at the same time run one after another, and the
   second applies this rule to the enabled platform admins the first left: the last two enabled platform admins are
   never both removed.
 - **Rationale:** Revoking a role nobody holds is a mistake the caller should hear about rather than a silent success,
@@ -276,7 +277,9 @@ existing paths treat them; the rest of the capability is specified lazily, as is
 - **Source:** #456. The target checks and the exception for disabled platform admins were decided by the
   maintainer; until then revoke refused whenever at most one platform admin was enabled, whoever the target was.
   #480 serialised revoking, disabling and deleting on the platform-admin set; until then two of them at the same
-  time could remove the last two enabled platform admins.
+  time could remove the last two enabled platform admins. #663 removed deleting an account (`deleteUser`); an
+  account deleted with its last membership (MEM-040) is never a platform admin, so that deletion does not take the
+  lock (ADR-0009 §7).
 ### ACC-014 — The platform-admin role is granted only by accepting an invitation with its confirmation code
 
 - **Status:** Active
@@ -380,12 +383,12 @@ existing paths treat them; the rest of the capability is specified lazily, as is
 - **Rule:** Being a platform admin MUST NOT, by itself, let a caller read, list or change another user's account. A
   platform admin who is not an active community admin of any of the target's communities MUST be answered as anyone
   who cannot see the target: 404 on reading the user (`getUserById`), listing their supplies
-  (`getSuppliesByUserId`), enabling (`enableUser`), disabling (`disableUser`) and deleting (`deleteUser`) them.
+  (`getSuppliesByUserId`), enabling (`enableUser`) and disabling (`disableUser`) them.
   Listing users (`getAllUsers`) MUST be refused with 403 to a caller who administers no community, a platform admin
   included, and its rows MUST be only the caller and the users with an active membership in a community the caller
   administers. A platform admin who is a community admin MUST get exactly what a community admin gets. The platform
-  capability `canListUsers` MUST follow these rules, and a user's `canRead`, `canDelete`, `canEnable`, `canDisable`
-  and `canListSupplies` likewise. Revoking the role (`revokePlatformAdmin`, ACC-013) keeps its own rules, and the
+  capability `canListUsers` MUST follow these rules, and a user's `canRead`, `canEnable`, `canDisable` and
+  `canListSupplies` likewise. Revoking the role (`revokePlatformAdmin`, ACC-013) keeps its own rules, and the
   platform admin's own account keeps every self-service operation (`getCurrentUser`, `updateProfile`,
   `changePassword`).
 - **Rationale:** The platform admin administers the platform, not the people in it: the account is the person's,
@@ -394,7 +397,8 @@ existing paths treat them; the rest of the capability is specified lazily, as is
   serving them to any client that asks.
 - **Source:** #446, ADR-0003 §3, #329. #447 removed creating, importing and editing users and granting the role by
   identifier, with the platform and community capability `canCreateUsers` and the user capabilities `canEdit` and
-  `canGrantPlatformAdmin`.
+  `canGrantPlatformAdmin`. #663 removed deleting a user (`deleteUser`) and the user capability `canDelete`
+  (ADR-0009 §7).
 
 ### ACC-021 — A password that is set has between 10 and 64 code points and at most 72 bytes
 
@@ -421,16 +425,52 @@ existing paths treat them; the rest of the capability is specified lazily, as is
   usable, as the other policy rules do, so the person can choose another password with the same link.
 - **Source:** #614
 
+### ACC-023 — Audit attributions keep a copy of who acted, and outlive the account
+
+- **Status:** Active
+- **Rule:** Every audit attribution — `supply_ownership_transfers.previous_user_id`, `new_user_id`, `transferred_by`;
+  `sharing_agreement.created_by`, `updated_by`; `sharing_agreement_file.uploaded_by`;
+  `community_memberships.invited_by`; `platform_admin_invitation.invited_by`; `supply_status_changes.changed_by`;
+  `supply_status_change_corrections.corrected_by`, and any column added later that records who did or underwent
+  something for the record — MUST store, when written and in the same transaction, a copy of the account's full name
+  and personal ID next to the reference, MUST reference the account with `ON DELETE SET NULL`, and MUST be read from
+  the copy wherever it is shown once the reference is empty. An attribution written without a person (an agreement
+  created by the system, a transfer of a supply without an owner) has no copy. The copy MUST NOT be updated, except
+  that any operation correcting an account's name or personal ID (an API operation or the operator's manual
+  correction) MUST update, in the same transaction, the copies of the attributions that still reference it; copies
+  whose reference is empty MUST never be updated. A request that writes an attribution naming the person making it
+  MUST lock that account first, and MUST be answered as a request whose token names no account, with nothing written,
+  when the account was deleted meanwhile (MEM-040).
+- **Rationale:** Who acted must survive the deletion of the account (MEM-040) without keeping accounts alive for it,
+  and without becoming ambiguous between people with the same name. Rows are domain data (a transfer defines
+  ownership periods), so they are kept and only the reference to the account is emptied. A copy records who acted,
+  not what the account says later; a correction of the identity, though, does not change who acted. No response
+  exposes the copies: `SharingAgreementResponse.createdBy` and `updatedBy` keep returning the reference, now also
+  empty when the account was deleted.
+- **Source:** ADR-0009 §8, #663. The retention job that empties the copies is decided by ADR-0009 §8 and not
+  implemented (accepted exception).
+
 ## Impossible states
 
 - An account whose email is an empty or blank string — prevented by ACC-003 and by the migration that turned the
   existing ones into NULL.
-- A membership whose account no longer exists — prevented by ACC-009, and by the foreign key
-  `community_memberships_user_id_fk`, which has no `ON DELETE` rule: a deletion that skipped ACC-009 would fail
-  rather than leave the membership behind.
+- A membership whose account no longer exists — prevented by MEM-040, which deletes an account only once it has
+  no membership left, and by the foreign key `community_memberships_user_id_fk`, which has no `ON DELETE` rule: a
+  deletion that skipped MEM-040 would fail rather than leave the membership behind.
 - Two pending platform-admin invitations for one account — prevented by ACC-018, and by the
   `platform_admin_invitation_user_id_pending_uq` partial unique index.
 - A platform-admin invitation whose account no longer exists — prevented by `ON DELETE CASCADE` on
   `platform_admin_invitation_user_id_fk`.
-- A supply whose owner's account no longer exists — prevented by ACC-009, and by the foreign key
-  `supplies_user_id_fk`.
+- A supply whose owner's account no longer exists — prevented by MEM-040, which keeps the account of a supply
+  owner, and by the foreign key `supplies_user_id_fk`.
+- An account with no membership that is not a platform admin and was not created by a platform-admin invitation —
+  prevented by MEM-040, except for the accounts left before it (accepted exception).
+- An audit attribution with a reference and no copy — prevented by ACC-023, and by the migration that filled the
+  copies of the rows written before it.
+
+## Accepted exceptions
+
+| Exception | Reason | Expires when | Source |
+| --- | --- | --- | --- |
+| Accounts left without memberships before ADR-0009 are kept | No backfill in the MVP | A backfill runs as an upgrade action | #663 |
+| Audit copies are kept without limit | The retention job is not implemented | The retention job issue is merged | #663 |

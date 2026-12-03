@@ -6,6 +6,7 @@ import org.lucoenergia.conluz.domain.admin.community.CommunityRole;
 import org.lucoenergia.conluz.domain.admin.community.admins.CommunityAdmin;
 import org.lucoenergia.conluz.domain.admin.community.admins.RevokeCommunityAdminInvitationService;
 import org.lucoenergia.conluz.domain.admin.community.get.GetCommunityRepository;
+import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.infrastructure.admin.community.membership.invitation.InvitationRevoking;
 import org.lucoenergia.conluz.infrastructure.admin.community.membership.invitation.InvitationSending;
@@ -14,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -25,12 +27,15 @@ public class RevokeCommunityAdminInvitationServiceImpl implements RevokeCommunit
     private final GetCommunityRepository getCommunityRepository;
     private final InvitationRevoking revoking;
     private final InvitationSending sending;
+    private final GetSupplyRepository getSupplyRepository;
 
     public RevokeCommunityAdminInvitationServiceImpl(GetCommunityRepository getCommunityRepository,
-                                                     InvitationRevoking revoking, InvitationSending sending) {
+                                                     InvitationRevoking revoking, InvitationSending sending,
+                                                     GetSupplyRepository getSupplyRepository) {
         this.getCommunityRepository = getCommunityRepository;
         this.revoking = revoking;
         this.sending = sending;
+        this.getSupplyRepository = getSupplyRepository;
     }
 
     @Override
@@ -46,6 +51,7 @@ public class RevokeCommunityAdminInvitationServiceImpl implements RevokeCommunit
                 communityId, revoked.revoked());
         CommunityMembership membership = revoked.membership();
         return new CommunityAdmin(membership.getUser().getPersonalId(), membership,
-                sending.withInvitation(membership).invitationExpiresAt());
+                sending.withInvitation(membership).invitationExpiresAt(),
+                getSupplyRepository.existsByOwnerAndCommunity(UserId.of(membership.getUser().getId()), communityId));
     }
 }

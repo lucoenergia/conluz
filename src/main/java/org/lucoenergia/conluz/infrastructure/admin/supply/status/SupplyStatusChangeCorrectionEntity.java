@@ -37,6 +37,12 @@ public class SupplyStatusChangeCorrectionEntity {
     @Column(name = "corrected_at", nullable = false)
     private Instant correctedAt;
 
+    @Column(name = "corrected_by_full_name")
+    private String correctedByFullName;
+
+    @Column(name = "corrected_by_personal_id")
+    private String correctedByPersonalId;
+
     public UUID getId() {
         return id;
     }
@@ -84,4 +90,21 @@ public class SupplyStatusChangeCorrectionEntity {
     public void setCorrectedAt(Instant correctedAt) {
         this.correctedAt = correctedAt;
     }
+
+    public String getCorrectedByFullName() {
+        return correctedByFullName;
+    }
+
+    public void setCorrectedByFullName(String correctedByFullName) {
+        this.correctedByFullName = correctedByFullName;
+    }
+
+    public String getCorrectedByPersonalId() {
+        return correctedByPersonalId;
+    }
+
+    public void setCorrectedByPersonalId(String correctedByPersonalId) {
+        this.correctedByPersonalId = correctedByPersonalId;
+    }
+
 }

@@ -49,6 +49,8 @@ public interface CommunityMembershipJpaRepository extends JpaRepository<Communit
      */
     boolean existsByUserIdAndCommunityId(UUID userId, UUID communityId);
 
+    boolean existsByUserId(UUID userId);
+
     /**
      * Locks the user's membership in the community until the end of the transaction. {@code NO KEY UPDATE}
      * conflicts with itself, so concurrent callers for the same membership run one after another, but not with the

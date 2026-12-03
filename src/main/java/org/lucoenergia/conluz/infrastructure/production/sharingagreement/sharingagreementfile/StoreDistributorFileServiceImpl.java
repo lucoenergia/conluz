@@ -4,31 +4,33 @@ import org.lucoenergia.conluz.domain.admin.supply.Supply;
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.production.plant.Plant;
 import org.lucoenergia.conluz.domain.production.plant.PlantNotFoundException;
+import org.lucoenergia.conluz.domain.production.plant.get.GetPlantRepository;
+import org.lucoenergia.conluz.domain.production.sharingagreement.MaterializeSharingAgreementCoefficientsService;
+import org.lucoenergia.conluz.domain.production.sharingagreement.ResolvedCoefficientEntry;
+import org.lucoenergia.conluz.domain.production.sharingagreement.SharingAgreement;
 import org.lucoenergia.conluz.domain.production.sharingagreement.distributorfile.DistributorFileFormat;
 import org.lucoenergia.conluz.domain.production.sharingagreement.distributorfile.DistributorFileParseResult;
 import org.lucoenergia.conluz.domain.production.sharingagreement.distributorfile.DistributorFileParser;
 import org.lucoenergia.conluz.domain.production.sharingagreement.distributorfile.DistributorFileValidationException;
 import org.lucoenergia.conluz.domain.production.sharingagreement.distributorfile.SupplyCupsCollisionException;
-import org.lucoenergia.conluz.domain.production.plant.get.GetPlantRepository;
 import org.lucoenergia.conluz.domain.production.sharingagreement.get.GetSharingAgreementService;
-import org.lucoenergia.conluz.domain.production.sharingagreement.MaterializeSharingAgreementCoefficientsService;
-import org.lucoenergia.conluz.domain.production.sharingagreement.ResolvedCoefficientEntry;
-import org.lucoenergia.conluz.domain.production.sharingagreement.SharingAgreement;
 import org.lucoenergia.conluz.domain.production.sharingagreement.sharingagreementfile.DistributorFileStoreResult;
 import org.lucoenergia.conluz.domain.production.sharingagreement.sharingagreementfile.SaveSharingAgreementFileRepository;
 import org.lucoenergia.conluz.domain.production.sharingagreement.sharingagreementfile.SharingAgreementFile;
 import org.lucoenergia.conluz.domain.production.sharingagreement.sharingagreementfile.StoreDistributorFileService;
 import org.lucoenergia.conluz.domain.shared.PlantId;
+import org.lucoenergia.conluz.domain.shared.UserId;
+import org.lucoenergia.conluz.infrastructure.admin.user.lock.ActingAccountLock;
 import org.lucoenergia.conluz.infrastructure.shared.ContentHasher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -50,6 +52,7 @@ public class StoreDistributorFileServiceImpl implements StoreDistributorFileServ
     private final SaveSharingAgreementFileRepository saveSharingAgreementFileRepository;
     private final MaterializeSharingAgreementCoefficientsService materializeSharingAgreementCoefficientsService;
     private final Clock clock;
+    private final ActingAccountLock actingAccountLock;
 
     public StoreDistributorFileServiceImpl(GetPlantRepository getPlantRepository,
                                             GetSupplyRepository getSupplyRepository,
@@ -57,7 +60,8 @@ public class StoreDistributorFileServiceImpl implements StoreDistributorFileServ
                                             DistributorFileParser parser,
                                             SaveSharingAgreementFileRepository saveSharingAgreementFileRepository,
                                             MaterializeSharingAgreementCoefficientsService materializeSharingAgreementCoefficientsService,
-                                            Clock clock) {
+                                            Clock clock,
+                                            ActingAccountLock actingAccountLock) {
         this.getPlantRepository = getPlantRepository;
         this.getSupplyRepository = getSupplyRepository;
         this.getSharingAgreementService = getSharingAgreementService;
@@ -65,11 +69,14 @@ public class StoreDistributorFileServiceImpl implements StoreDistributorFileServ
         this.saveSharingAgreementFileRepository = saveSharingAgreementFileRepository;
         this.materializeSharingAgreementCoefficientsService = materializeSharingAgreementCoefficientsService;
         this.clock = clock;
+        this.actingAccountLock = actingAccountLock;
     }
 
     @Override
     public DistributorFileStoreResult store(UUID plantId, UUID sharingAgreementId, String filename, byte[] content,
                                              UUID uploadedBy) {
+        // The file names who uploaded it (ACC-023)
+        actingAccountLock.lock(UserId.of(uploadedBy));
         SharingAgreement agreement = getSharingAgreementService.findById(sharingAgreementId);
         agreement.assertDraft();
 

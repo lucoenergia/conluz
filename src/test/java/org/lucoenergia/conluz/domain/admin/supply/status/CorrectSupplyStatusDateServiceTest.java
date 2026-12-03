@@ -20,6 +20,7 @@ import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.time.ZoneResolver;
 import org.lucoenergia.conluz.infrastructure.admin.supply.status.CorrectSupplyStatusDateServiceImpl;
 import org.lucoenergia.conluz.infrastructure.admin.supply.status.SupplyStatusChanges;
+import org.lucoenergia.conluz.infrastructure.admin.user.lock.ActingAccountLock;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -37,6 +38,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.mockito.Mockito.mock;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
@@ -196,7 +198,7 @@ class CorrectSupplyStatusDateServiceTest {
         return new CorrectSupplyStatusDateServiceImpl(new SupplyStatusChanges(lockSupplyRepository,
                 getSupplyRepository, getStatusChangeRepository, createStatusChangeRepository,
                 disableSupplyRepository, enableSupplyRepository, getPlantRepository, getCoefficientRepository,
-                zoneResolver, clock),
-                getStatusChangeRepository, correctStatusChangeRepository, clock);
+                zoneResolver, clock, mock(ActingAccountLock.class)),
+                getStatusChangeRepository, correctStatusChangeRepository, clock, mock(ActingAccountLock.class));
     }
 }

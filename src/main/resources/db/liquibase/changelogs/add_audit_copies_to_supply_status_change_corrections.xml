@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!-- Audit copies of corrected_by (#663, ADR-0009 §8, ACC-023). An audit attribution records who did something,
+         for the record. Deleting the account sets the reference to NULL, so each attribution keeps its own copy of
+         the person's full name and personal ID, taken from the account when the attribution is written. The copies
+         are filled here for the existing rows, from the account each row references.
+
+         corrected_by_full_name and corrected_by_personal_id NULL mean that corrected_by was already NULL when this
+         changeset ran: the account had been deleted before the copies existed.
+
+         A NULL reference next to filled copies means the account was deleted after the row was written. -->
+    <changeSet id="add_audit_copies_to_supply_status_change_corrections" author="Víctor Cañizares">
+        <preConditions onFail="HALT"
+                       onFailMessage="Cannot add the audit copies to supply_status_change_corrections: an attribution column is missing or a copy column already exists.">
+            <columnExists tableName="supply_status_change_corrections" columnName="corrected_by"/>
+            <not>
+                <columnExists tableName="supply_status_change_corrections" columnName="corrected_by_full_name"/>
+            </not>
+            <not>
+                <columnExists tableName="supply_status_change_corrections" columnName="corrected_by_personal_id"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="supply_status_change_corrections">
+            <column name="corrected_by_full_name" type="VARCHAR(250)"
+                    remarks="The full name of the user who made the correction (corrected_by), as their account held it when it was written."/>
+            <column name="corrected_by_personal_id" type="VARCHAR(250)"
+                    remarks="The personal ID of the user who made the correction (corrected_by), as their account held it when it was written."/>
+        </addColumn>
+        <sql>
+            UPDATE supply_status_change_corrections t
+            SET corrected_by_full_name = u.full_name, corrected_by_personal_id = u.personal_id
+            FROM users u
+            WHERE u.id = t.corrected_by
+        </sql>
+        <rollback>
+            <dropColumn tableName="supply_status_change_corrections" columnName="corrected_by_full_name"/>
+            <dropColumn tableName="supply_status_change_corrections" columnName="corrected_by_personal_id"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

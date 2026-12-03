@@ -3,15 +3,16 @@ package org.lucoenergia.conluz.infrastructure.production.sharingagreement.update
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.lucoenergia.conluz.domain.production.sharingagreement.SharingAgreement;
 import org.lucoenergia.conluz.domain.production.sharingagreement.SharingAgreementStatus;
 import org.lucoenergia.conluz.domain.production.sharingagreement.update.SharingAgreementDistributorFileSentOnInFutureException;
 import org.lucoenergia.conluz.domain.production.sharingagreement.update.UpdateSharingAgreement;
 import org.lucoenergia.conluz.domain.production.sharingagreement.update.UpdateSharingAgreementRepository;
-import org.lucoenergia.conluz.infrastructure.production.sharingagreement.update.UpdateSharingAgreementServiceImpl;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.lucoenergia.conluz.domain.shared.time.ZoneResolver;
+import org.lucoenergia.conluz.infrastructure.admin.user.lock.ActingAccountLock;
+import org.lucoenergia.conluz.infrastructure.production.sharingagreement.update.UpdateSharingAgreementServiceImpl;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -23,6 +24,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.UUID;
 
+import static org.mockito.Mockito.mock;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -40,7 +42,7 @@ class UpdateSharingAgreementServiceImplTest {
     private final Clock clock = Clock.fixed(Instant.parse("2026-03-10T10:00:00Z"), ZoneOffset.UTC);
 
     private UpdateSharingAgreementServiceImpl service() {
-        return new UpdateSharingAgreementServiceImpl(repository, zoneResolver, clock);
+        return new UpdateSharingAgreementServiceImpl(repository, zoneResolver, clock, mock(ActingAccountLock.class));
     }
 
     private UpdateSharingAgreement anUpdate() {

@@ -10,6 +10,9 @@ import java.time.Instant;
  *
  * @param personalId          the person's DNI/NIE/NIF, normalised
  * @param invitationExpiresAt when the membership's invitation link expires, null when it has none
+ * @param ownsSupplies        whether the admin owns a supply in the community, enabled or not, so deleting the
+ *                            membership would be refused (MEM-029, MEM-042). State, not authorization
  */
-public record CommunityAdmin(String personalId, CommunityMembership membership, Instant invitationExpiresAt) {
+public record CommunityAdmin(String personalId, CommunityMembership membership, Instant invitationExpiresAt,
+                             boolean ownsSupplies) {
 }

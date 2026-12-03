@@ -11,6 +11,7 @@ import org.lucoenergia.conluz.domain.admin.community.membership.UpdateMembership
 import org.lucoenergia.conluz.domain.admin.community.membership.accept.AcceptMembershipRepository;
 import org.lucoenergia.conluz.domain.admin.user.token.RevokeOneTimeTokenRepository;
 import org.lucoenergia.conluz.domain.admin.user.token.RevokeOneTimeTokenService;
+import org.lucoenergia.conluz.infrastructure.admin.community.admins.DeleteCommunityAdminServiceImpl;
 import org.lucoenergia.conluz.infrastructure.admin.community.admins.DisableCommunityAdminServiceImpl;
 import org.lucoenergia.conluz.infrastructure.admin.community.admins.EnableCommunityAdminServiceImpl;
 import org.lucoenergia.conluz.infrastructure.admin.community.admins.InviteCommunityAdminServiceImpl;
@@ -33,7 +34,6 @@ import org.lucoenergia.conluz.infrastructure.admin.community.membership.register
 import org.lucoenergia.conluz.infrastructure.admin.community.membership.record.UpdateMemberRecordServiceImpl;
 import org.lucoenergia.conluz.infrastructure.admin.community.membership.register.RegisterMemberServiceImpl;
 import org.lucoenergia.conluz.infrastructure.admin.user.token.RevokeOneTimeTokenServiceImpl;
-import org.lucoenergia.conluz.infrastructure.admin.user.delete.DeleteUserServiceImpl;
 
 import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.equivalentTo;
@@ -67,6 +67,7 @@ public class CommunityAdminChangeNotificationArchTest extends BaseArchTest {
             DeleteMembershipServiceImpl.class,
             DisableCommunityAdminServiceImpl.class,
             EnableCommunityAdminServiceImpl.class,
+            DeleteCommunityAdminServiceImpl.class,
             // A community admin may send or resend a pending admin's invitation through the member endpoints (#482);
             // the notifier skips a member's membership
             SendInvitationServiceImpl.class,
@@ -84,9 +85,6 @@ public class CommunityAdminChangeNotificationArchTest extends BaseArchTest {
             MemberImportRowStep.class,
             // The resending rules, shared by the member and the admin resend; its callers are checked here
             InvitationResending.class,
-            // Deletes every membership of an account, admins included, but no request can reach it: its guard
-            // refuses every caller until account deletion is designed (#325)
-            DeleteUserServiceImpl.class,
     };
 
     /**

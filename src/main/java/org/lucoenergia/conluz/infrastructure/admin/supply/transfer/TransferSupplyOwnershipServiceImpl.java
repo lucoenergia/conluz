@@ -22,6 +22,7 @@ import org.lucoenergia.conluz.domain.shared.SupplyId;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.UserPersonalId;
 import org.lucoenergia.conluz.domain.shared.time.ZoneResolver;
+import org.lucoenergia.conluz.infrastructure.admin.user.lock.ActingAccountLock;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +48,7 @@ public class TransferSupplyOwnershipServiceImpl implements TransferSupplyOwnersh
     private final CreateSupplyOwnershipTransferRepository createTransferRepository;
     private final ZoneResolver zoneResolver;
     private final Clock clock;
+    private final ActingAccountLock actingAccountLock;
 
     public TransferSupplyOwnershipServiceImpl(GetSupplyRepository getSupplyRepository,
                                               GetUserRepository getUserRepository,
@@ -58,7 +60,8 @@ public class TransferSupplyOwnershipServiceImpl implements TransferSupplyOwnersh
                                               UpdateSupplyOwnerRepository updateSupplyOwnerRepository,
                                               CreateSupplyOwnershipTransferRepository createTransferRepository,
                                               ZoneResolver zoneResolver,
-                                              Clock clock) {
+                                              Clock clock,
+                                              ActingAccountLock actingAccountLock) {
         this.getSupplyRepository = getSupplyRepository;
         this.getUserRepository = getUserRepository;
         this.getMembershipsRepository = getMembershipsRepository;
@@ -70,6 +73,7 @@ public class TransferSupplyOwnershipServiceImpl implements TransferSupplyOwnersh
         this.createTransferRepository = createTransferRepository;
         this.zoneResolver = zoneResolver;
         this.clock = clock;
+        this.actingAccountLock = actingAccountLock;
     }
 
     @Override
@@ -82,6 +86,8 @@ public class TransferSupplyOwnershipServiceImpl implements TransferSupplyOwnersh
         if (!lockCommunityRepository.lock(communityId)) {
             throw new SupplyNotFoundException(supplyId);
         }
+        // The record names who made the transfer (ACC-023)
+        actingAccountLock.lock(transferredBy);
 
         User user = getUserRepository.findByPersonalId(newOwner)
                 .orElseThrow(SupplyTransferOwnerNotFoundException::new);

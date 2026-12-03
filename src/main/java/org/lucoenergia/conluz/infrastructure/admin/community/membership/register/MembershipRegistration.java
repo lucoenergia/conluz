@@ -8,10 +8,10 @@ import org.lucoenergia.conluz.domain.admin.community.membership.CreateMembership
 import org.lucoenergia.conluz.domain.admin.community.membership.MemberRecord;
 import org.lucoenergia.conluz.domain.admin.community.membership.register.RegisteredMember;
 import org.lucoenergia.conluz.domain.admin.user.UserPersonalIdInvalidException;
-import org.lucoenergia.conluz.domain.admin.user.lock.LockUserRepository;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.UserPersonalId;
 import org.lucoenergia.conluz.infrastructure.admin.user.create.PasswordlessAccountRegistration;
+import org.lucoenergia.conluz.infrastructure.admin.user.lock.ActingAccountLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -36,17 +36,17 @@ public class MembershipRegistration {
 
     private final GetCommunityRepository getCommunityRepository;
     private final PasswordlessAccountRegistration passwordlessAccountRegistration;
-    private final LockUserRepository lockUserRepository;
     private final CreateMembershipRepository createMembershipRepository;
+    private final ActingAccountLock actingAccountLock;
 
     public MembershipRegistration(GetCommunityRepository getCommunityRepository,
                                   PasswordlessAccountRegistration passwordlessAccountRegistration,
-                                  LockUserRepository lockUserRepository,
-                                  CreateMembershipRepository createMembershipRepository) {
+                                  CreateMembershipRepository createMembershipRepository,
+                                  ActingAccountLock actingAccountLock) {
         this.getCommunityRepository = getCommunityRepository;
         this.passwordlessAccountRegistration = passwordlessAccountRegistration;
-        this.lockUserRepository = lockUserRepository;
         this.createMembershipRepository = createMembershipRepository;
+        this.actingAccountLock = actingAccountLock;
     }
 
     /**
@@ -62,14 +62,15 @@ public class MembershipRegistration {
 
         getCommunityRepository.findById(communityId)
                 .orElseThrow(() -> new CommunityNotFoundException(communityId));
-
-        UserId userId = passwordlessAccountRegistration.findOrCreate(normalized, record.fullName(),
-                record.contactEmail());
+        // The membership names who invited it (ACC-023)
+        actingAccountLock.lock(registeredBy);
 
         // Lock order: user row, then membership row, then token rows. Holding the user row also makes two
         // registrations of the same person in this community run one after the other, so the second one finds
-        // the first one's membership
-        lockUserRepository.lock(userId);
+        // the first one's membership, and a deletion of the account with its last membership (MEM-040) either sees
+        // this membership or is seen to have deleted the account
+        UserId userId = passwordlessAccountRegistration.findOrCreateLocked(normalized, record.fullName(),
+                record.contactEmail());
         CommunityMembership membership = createMembershipRepository.createPending(communityId, userId, record, role,
                 registeredBy);
 

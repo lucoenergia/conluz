@@ -61,7 +61,18 @@ public interface SupplyRepository extends JpaRepository<SupplyEntity, UUID>, Jpa
 
     boolean existsByUserId(UUID userId);
 
-    boolean existsByUserIdAndCommunityId(UUID userId, UUID communityId);
+    /**
+     * The supplies a member owns in a community, enabled or not: the rule that keeps their membership there (MEM-029).
+     * Shared by {@link #existsOwnedInCommunity} and {@link #findOwnerIdsInCommunity}, so that the check of one
+     * membership and the state reported on a whole roster (MEM-042) cannot differ.
+     */
+    String OWNED_IN_COMMUNITY = "FROM supplies s WHERE s.community.id = :communityId AND s.user IS NOT NULL";
+
+    @Query("SELECT COUNT(s) > 0 " + OWNED_IN_COMMUNITY + " AND s.user.id = :userId")
+    boolean existsOwnedInCommunity(@Param("userId") UUID userId, @Param("communityId") UUID communityId);
+
+    @Query("SELECT DISTINCT s.user.id " + OWNED_IN_COMMUNITY)
+    Set<UUID> findOwnerIdsInCommunity(@Param("communityId") UUID communityId);
 
     @Query(value = "SELECT id FROM supplies WHERE id = :supplyId FOR UPDATE", nativeQuery = true)
     Optional<UUID> lockById(@Param("supplyId") UUID supplyId);

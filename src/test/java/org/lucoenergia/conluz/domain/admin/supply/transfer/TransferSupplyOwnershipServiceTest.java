@@ -4,9 +4,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.lucoenergia.conluz.domain.admin.community.CommunityMembership;
 import org.lucoenergia.conluz.domain.admin.community.CommunityMother;
 import org.lucoenergia.conluz.domain.admin.community.lock.LockCommunityRepository;
-import org.lucoenergia.conluz.domain.admin.community.CommunityMembership;
 import org.lucoenergia.conluz.domain.admin.community.membership.GetMembershipsRepository;
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
 import org.lucoenergia.conluz.domain.admin.supply.SupplyMother;
@@ -23,6 +23,7 @@ import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.UserPersonalId;
 import org.lucoenergia.conluz.domain.shared.time.ZoneResolver;
 import org.lucoenergia.conluz.infrastructure.admin.supply.transfer.TransferSupplyOwnershipServiceImpl;
+import org.lucoenergia.conluz.infrastructure.admin.user.lock.ActingAccountLock;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -312,7 +313,8 @@ class TransferSupplyOwnershipServiceTest {
     private TransferSupplyOwnershipService service(Clock clock) {
         return new TransferSupplyOwnershipServiceImpl(getSupplyRepository, getUserRepository,
                 getMembershipsRepository, getTransferRepository, lockCommunityRepository, lockUserRepository,
-                lockSupplyRepository, updateSupplyOwnerRepository, createTransferRepository, zoneResolver, clock);
+                lockSupplyRepository, updateSupplyOwnerRepository, createTransferRepository, zoneResolver, clock,
+                mock(ActingAccountLock.class));
     }
 
     private static User user(UUID id) {

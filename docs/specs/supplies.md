@@ -5,8 +5,8 @@
 | **Prefix** | `SUP` |
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tag `Supplies`; operations `createSupply`, `importSupplies`, `deleteSupply`, `getSupply`, `getAllSupplies`, `getSuppliesByUserId`, `updateSupply`, `enableSupply`, `disableSupply`, `transferSupplyOwnership`, `correctSupplyStatusDate` |
-| **Related ADRs** | ADR-0007 (`docs/architecture/adr/0007-disable-a-supply-as-a-dated-exit-from-its-community-and-count-it-only-while-active.md`), ADR-0008 (`docs/architecture/adr/0008-purge-a-deleted-supplys-time-series-after-commit.md`) |
-| **Last reviewed against code** | #656 |
+| **Related ADRs** | ADR-0007 (`docs/architecture/adr/0007-disable-a-supply-as-a-dated-exit-from-its-community-and-count-it-only-while-active.md`), ADR-0008 (`docs/architecture/adr/0008-purge-a-deleted-supplys-time-series-after-commit.md`), ADR-0009 (`docs/architecture/adr/0009-suspend-people-per-community-only-and-delete-the-account-with-the-last-membership.md`) |
+| **Last reviewed against code** | #663 |
 
 ## Purpose
 
@@ -45,16 +45,17 @@ the rules #412, #411, #532, #585, #647 and #656 touched.
   supply's 404 when it is gone, so a writer that runs while the supply is being deleted waits for the deletion and is
   then answered 404, never a foreign-key error. After the deletion commits, the supply's time series MUST be purged
   (SUP-022); the purge is irreversible. A successful deletion MUST be answered 200 with the purge's result (SUP-023).
-- **Rationale:** A plant carries the community's production and its sharing agreements, and the coefficients are
-  the content of an agreement: deleting the supply must not remove or change them as a side effect. A supply that
-  is still used is taken out of use by disabling it (`disableSupply`), which keeps the data. Deleting a supply is
-  what lets its owner's membership (MEM-029) and account (ACC-009) be deleted. The writer's lock conflicts only with
-  the deletion's, so writers never wait for each other or for an update of the supply (ADR-0003 §11). A supply a
-  plant is attached to first has its plant moved or deleted (SUP-020).
+- **Rationale:** A plant carries the community's production and its sharing agreements, and the coefficients are the
+  content of an agreement: deleting the supply must not remove or change them as a side effect. A supply that is
+  still used is taken out of use by disabling it (`disableSupply`), which keeps the data. Deleting a supply is what
+  lets its owner's membership (MEM-029), and with the last one the account (MEM-040), be deleted. The writer's lock
+  conflicts only with the deletion's, so writers never wait for each other or for an update of the supply (ADR-0003
+  §11). A supply a plant is attached to first has its plant moved or deleted (SUP-020).
 - **Source:** #412. #480 made the writers lock the supply, which removed the accepted exception for a writer racing
   the deletion. #647 deleted the status changes and their corrections with the supply, the same treatment as the
   transfer records (SUP-011). #649 added that a plant's supply is not disabled. #656 purged the time series after the
-  deletion and answered 200 with the purge's result instead of an empty body, ADR-0008 §2.
+  deletion and answered 200 with the purge's result instead of an empty body, ADR-0008 §2. #663 replaced the deletion
+  of the account (ACC-009) by MEM-040, ADR-0009 §7.
 
 ### SUP-002 — A supply is created only for a member of its community
 
@@ -63,12 +64,13 @@ the rules #412, #411, #532, #585, #647 and #656 touched.
   check that the owner has a membership in the supply's community, in any state. An owner without one, or whose
   account or membership is deleted while the supply is being created, MUST be answered exactly like an unknown
   owner, and no supply MUST be created.
-- **Rationale:** The owner of a supply belongs to the supply's community (#341). Deleting the owner (ACC-009) or
-  their membership (MEM-029) locks the same row first, so the creation and the deletion run one after the other:
-  the deletion then sees the supply and is refused, or the creation finds the owner gone. Without the lock both
-  could succeed and leave a supply whose owner is not a member, or the deletion could fail on a foreign key.
+- **Rationale:** The owner of a supply belongs to the supply's community (#341). Deleting the owner's membership
+  (MEM-029), and with the last one their account (MEM-040), locks the same row first, so the creation and the
+  deletion run one after the other: the deletion then sees the supply and is refused, or the creation finds the owner
+  gone. Without the lock both could succeed and leave a supply whose owner is not a member, or the deletion could
+  fail on a foreign key.
 - **Source:** #341, #412. #532 replaced `createSuppliesWithFile` with `importSupplies`, which creates each row as
-  `createSupply` does.
+  `createSupply` does. #663 replaced the deletion of the owner's account (ACC-009) by MEM-040, ADR-0009 §7.
 
 ### SUP-003 — A supply's owner reads it only while their membership in its community is active
 
@@ -178,12 +180,14 @@ the rules #412, #411, #532, #585, #647 and #656 touched.
 
 - **Status:** Active
 - **Rule:** Every transfer MUST be recorded with the supply, the previous owner (none if the supply had no owner),
-  the new owner, the effective date, whether the history was included, who made it and when. Records MUST NOT be
-  updated. They MUST be deleted only with their supply, when SUP-001 allows deleting it. A supply without an owner MAY
-  be transferred.
+  the new owner, the effective date, whether the history was included, who made it and when. Each person in a record
+  is kept as a copy of their full name and personal ID (ACC-023), so the record names who held the supply after their
+  account is deleted. Records MUST NOT be updated, except that a reference to a deleted account is emptied and a
+  correction of the account's identity is copied (ACC-023). They MUST be deleted only with their supply, when SUP-001
+  allows deleting it. A supply without an owner MAY be transferred.
 - **Rationale:** The record is the audit trail: there is no other record of who owned a supply when, or of who
   changed it. Supplies left without an owner by deletions before #412 need a way to get one.
-- **Source:** #585
+- **Source:** #585. #663 kept each person as a copy and let a record outlive the accounts it names, ADR-0009 §8.
 
 ### SUP-012 — After a transfer, everything read through the supply follows the new owner
 
@@ -201,15 +205,16 @@ the rules #412, #411, #532, #585, #647 and #656 touched.
 - **Status:** Active
 - **Rule:** Disabling a supply (`disableSupply`) MUST record that it left its community from an effective date, and
   enabling it (`enableSupply`) MUST record that it rejoined. Every change MUST be recorded with the supply, the new
-  status, the effective date, who made it and when, and MUST update the supply's status in the same transaction. A
-  change to the status the supply already has MUST be refused with 409 (`SUPPLY_ALREADY_DISABLED` /
-  `SUPPLY_ALREADY_ENABLED`), and nothing MUST be recorded or changed. Changes MUST be deleted only with their
-  supply. Only a community admin of the supply's community MAY change its status: its owner MUST be refused with
-  403, and anyone who cannot see the supply, a platform admin included, MUST be answered 404.
+  status, the effective date, who made it, kept as a copy that outlives their account (ACC-023), and when, and MUST
+  update the supply's status in the same transaction. A change to the status the supply already has MUST be refused
+  with 409 (`SUPPLY_ALREADY_DISABLED` / `SUPPLY_ALREADY_ENABLED`), and nothing MUST be recorded or changed. Changes
+  MUST be deleted only with their supply. Only a community admin of the supply's community MAY change its status: its
+  owner MUST be refused with 403, and anyone who cannot see the supply, a platform admin included, MUST be answered
+  404.
 - **Rationale:** A disabled supply is one that left its community from a date, and every later figure depends on
   that date (ADR-0007 §1–§2). With a date, an idempotent repeat would be ambiguous: the same action with a
   different date could mean a correction or a mistake.
-- **Source:** #647, ADR-0007
+- **Source:** #647, ADR-0007. #663 kept who made it as a copy, ADR-0009 §8.
 
 ### SUP-014 — A status change's effective date is given, not in the future, and not before the previous change's
 
@@ -230,13 +235,14 @@ the rules #412, #411, #532, #585, #647 and #656 touched.
 - **Rule:** Only the effective date of a supply's last status change MAY be corrected
   (`correctSupplyStatusDate`), under SUP-014 against the change before it, if any. Correcting a supply with no
   change MUST be refused with 409 `SUPPLY_STATUS_CHANGE_NOT_FOUND`. Every correction MUST be recorded with the
-  previous date, the new one, who made it and when; the change keeps its original author. A correction to the
+  previous date, the new one, who made it, kept as a copy that outlives their account (ACC-023), and when; the change
+  keeps its original author. A correction to the
   change's current date is a no-op and is not recorded. Correction records MUST NOT be updated; the corrected date
   is the only update ever made to a change. Who may correct is SUP-013's.
 - **Rationale:** It fixes the typical mistake, a wrong day, without losing the audit trail of what was recorded
   (ADR-0007 §2). Earlier changes are bounded by the ones after them, so only the last one can move without
   reordering the history.
-- **Source:** #647, ADR-0007
+- **Source:** #647, ADR-0007. #663 kept who made it as a copy, ADR-0009 §8.
 
 ### SUP-016 — A supply with no recorded status change keeps its current status for its whole history
 

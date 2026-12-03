@@ -13,10 +13,10 @@ public class SupplyOwnershipTransferEntityMapper {
                 .withId(entity.getId())
                 .withSupplyId(SupplyId.of(entity.getSupplyId()))
                 .withPreviousOwnerId(entity.getPreviousUserId() != null ? UserId.of(entity.getPreviousUserId()) : null)
-                .withNewOwnerId(UserId.of(entity.getNewUserId()))
+                .withNewOwnerId(entity.getNewUserId() != null ? UserId.of(entity.getNewUserId()) : null)
                 .withEffectiveDate(entity.getEffectiveDate())
                 .withHistoryIncluded(entity.isHistoryIncluded())
-                .withTransferredBy(UserId.of(entity.getTransferredBy()))
+                .withTransferredBy(entity.getTransferredBy() != null ? UserId.of(entity.getTransferredBy()) : null)
                 .withTransferredAt(entity.getTransferredAt())
                 .build();
     }

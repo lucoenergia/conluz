@@ -17,6 +17,7 @@ import org.lucoenergia.conluz.domain.admin.user.UserMother;
 import org.lucoenergia.conluz.domain.admin.user.lock.LockUserRepository;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.infrastructure.admin.community.membership.DeleteMembershipServiceImpl;
+import org.lucoenergia.conluz.infrastructure.admin.user.delete.AccountWithoutMembershipCleanup;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -47,10 +48,13 @@ class DeleteMembershipServiceTest {
     private GetSupplyRepository getSupplyRepository;
     @Mock
     private CommunityAdminChangeNotifier notifier;
+    @Mock
+    private AccountWithoutMembershipCleanup accountCleanup;
 
     private DeleteMembershipService service() {
         return new DeleteMembershipServiceImpl(deleteMembershipRepository, lockCommunityRepository,
-                lockUserRepository, lockMembershipRepository, getMembershipsRepository, getSupplyRepository, notifier);
+                lockUserRepository, lockMembershipRepository, getMembershipsRepository, getSupplyRepository, notifier,
+                accountCleanup);
     }
 
     @Test

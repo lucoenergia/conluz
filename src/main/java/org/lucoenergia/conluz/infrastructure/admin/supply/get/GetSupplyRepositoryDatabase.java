@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Transactional(readOnly = true)
 @Repository
@@ -162,6 +163,13 @@ public class GetSupplyRepositoryDatabase implements GetSupplyRepository {
 
     @Override
     public boolean existsByOwnerAndCommunity(UserId ownerId, UUID communityId) {
-        return supplyRepository.existsByUserIdAndCommunityId(ownerId.getId(), communityId);
+        return supplyRepository.existsOwnedInCommunity(ownerId.getId(), communityId);
+    }
+
+    @Override
+    public Set<UserId> findOwnersInCommunity(UUID communityId) {
+        return supplyRepository.findOwnerIdsInCommunity(communityId).stream()
+                .map(UserId::of)
+                .collect(Collectors.toSet());
     }
 }

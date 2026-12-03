@@ -9,6 +9,7 @@ import org.lucoenergia.conluz.domain.admin.community.CommunityRole;
 import org.lucoenergia.conluz.domain.admin.community.admins.CommunityAdmin;
 import org.lucoenergia.conluz.domain.admin.community.admins.GetCommunityAdminsService;
 import org.lucoenergia.conluz.domain.admin.community.membership.GetMembershipsRepository;
+import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.token.GetOneTimeTokenService;
 import org.lucoenergia.conluz.domain.admin.user.token.OneTimeTokenPurpose;
@@ -33,12 +34,15 @@ class GetCommunityAdminsServiceTest {
     private static final UUID COMMUNITY_ID = UUID.randomUUID();
 
     @Mock
+    private GetSupplyRepository getSupplyRepository;
+    @Mock
     private GetMembershipsRepository getMembershipsRepository;
     @Mock
     private GetOneTimeTokenService getOneTimeTokenService;
 
     private GetCommunityAdminsService service() {
-        return new GetCommunityAdminsServiceImpl(getMembershipsRepository, getOneTimeTokenService);
+        return new GetCommunityAdminsServiceImpl(getMembershipsRepository, getOneTimeTokenService,
+                getSupplyRepository);
     }
 
     @Test

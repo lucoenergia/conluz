@@ -12,6 +12,7 @@ import org.lucoenergia.conluz.domain.admin.community.admins.ResendCommunityAdmin
 import org.lucoenergia.conluz.domain.admin.community.admins.notification.CommunityAdminChangeNotifier;
 import org.lucoenergia.conluz.domain.admin.community.get.GetCommunityRepository;
 import org.lucoenergia.conluz.domain.admin.community.membership.MembershipWithInvitation;
+import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.infrastructure.admin.community.membership.invitation.InvitationResending;
@@ -43,6 +44,8 @@ class ResendCommunityAdminInvitationServiceTest {
     private static final UserId PLATFORM_ADMIN = UserId.of(UUID.randomUUID());
 
     @Mock
+    private GetSupplyRepository getSupplyRepository;
+    @Mock
     private GetCommunityRepository getCommunityRepository;
     @Mock
     private InvitationResending resending;
@@ -53,7 +56,7 @@ class ResendCommunityAdminInvitationServiceTest {
 
     private ResendCommunityAdminInvitationService service() {
         return new ResendCommunityAdminInvitationServiceImpl(getCommunityRepository, resending, sending,
-                notifier);
+                notifier, getSupplyRepository);
     }
 
     @Test
