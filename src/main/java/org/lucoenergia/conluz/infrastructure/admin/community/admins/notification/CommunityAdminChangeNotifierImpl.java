@@ -75,7 +75,8 @@ public class CommunityAdminChangeNotifierImpl implements CommunityAdminChangeNot
 
             CommunityAdminChangeEmailFactory.Message message = new CommunityAdminChangeEmailFactory.Message(change,
                     affected.getCommunity().getName(), affected.getFullName(),
-                    actorName(actor, affected, admins), actorId.equals(affectedId), clock.instant());
+                    actorName(actor, affected, admins), actorId.equals(affectedId), invitedBack(before, after),
+                    clock.instant());
 
             List<Email> emails = new ArrayList<>();
             for (CommunityMembership admin : admins) {
@@ -120,6 +121,16 @@ public class CommunityAdminChangeNotifierImpl implements CommunityAdminChangeNot
             // Only an admin who could act is a loss to the other admins (MEM-035)
             case DEREGISTERED -> LastActiveCommunityAdminRule.countsAsActiveAdmin(before);
         };
+    }
+
+    /**
+     * An invitation sent to, or accepted by, an admin who closed their own access to the platform (ACC-025) brings
+     * back an admin the community already had: read on the membership as the change found it, before the acceptance
+     * set a password.
+     */
+    private static boolean invitedBack(CommunityMembership before, CommunityMembership after) {
+        return (before != null && before.isAccessClosed()) || (before == null && after != null
+                && after.isAccessClosed());
     }
 
     /**

@@ -31,6 +31,9 @@ public class CommunityAdminChangeEmailFactory {
     /** The changes with their own sentence when the affected person made them. */
     private static final Set<CommunityAdminChange> SELF_SENTENCES = Set.of(CommunityAdminChange.DEMOTED,
             CommunityAdminChange.REMOVED);
+    /** The changes with their own sentence when the affected admin is invited back (MEM-035). */
+    private static final Set<CommunityAdminChange> BACK_SENTENCES = Set.of(CommunityAdminChange.INVITED,
+            CommunityAdminChange.INVITATION_RESENT, CommunityAdminChange.ACCEPTED);
 
     private final MessageSource messageSource;
     private final TimeConfiguration timeConfiguration;
@@ -43,11 +46,18 @@ public class CommunityAdminChangeEmailFactory {
     /**
      * What one change says, whoever it is sent to.
      *
-     * @param actorName  the actor's full name, or null when the change was the platform operator's
-     * @param byAffected true when the affected person made the change themselves
+     * @param actorName   the actor's full name, or null when the change was the platform operator's
+     * @param byAffected  true when the affected person made the change themselves
+     * @param invitedBack true when the affected admin is invited back after closing their own access to the platform
+     *                    (ACC-025), rather than invited to administer the community for the first time
      */
     public record Message(CommunityAdminChange change, String communityName, String affectedName, String actorName,
-                          boolean byAffected, Instant at) {
+                          boolean byAffected, boolean invitedBack, Instant at) {
+
+        public Message(CommunityAdminChange change, String communityName, String affectedName, String actorName,
+                       boolean byAffected, Instant at) {
+            this(change, communityName, affectedName, actorName, byAffected, false, at);
+        }
     }
 
     /**
@@ -59,7 +69,8 @@ public class CommunityAdminChangeEmailFactory {
                 ? message.actorName()
                 : text("operator");
         String sentenceKey = (toAffected ? "affected." : "others.") + message.change().name()
-                + (!toAffected && message.byAffected() && SELF_SENTENCES.contains(message.change()) ? ".self" : "");
+                + (!toAffected && message.byAffected() && SELF_SENTENCES.contains(message.change()) ? ".self" : "")
+                + (message.invitedBack() && BACK_SENTENCES.contains(message.change()) ? ".back" : "");
         String sentence = text(sentenceKey, message.communityName(), message.affectedName(), actor);
 
         ZoneId zone = timeConfiguration.getZoneId();
