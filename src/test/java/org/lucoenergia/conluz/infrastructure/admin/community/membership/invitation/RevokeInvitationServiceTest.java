@@ -73,7 +73,7 @@ class RevokeInvitationServiceTest {
     @DisplayName("MEM-011 an accepted membership is refused as an existing one, and nothing is revoked")
     void anAcceptedMembership_isRefused() {
         CommunityMembership stored = CommunityMembershipMother.active()
-                .withUser(new User.Builder().id(USER_ID).build())
+                .withUser(new User.Builder().id(USER_ID).password("stored-hash").build())
                 .withCommunity(new Community.Builder().withId(COMMUNITY_ID).build())
                 .build();
         when(lockUserRepository.lock(UserId.of(USER_ID))).thenReturn(true);
