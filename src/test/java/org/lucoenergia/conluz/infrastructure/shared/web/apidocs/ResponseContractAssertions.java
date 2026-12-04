@@ -29,8 +29,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * admits {@code "null"}. Strings declared as a {@code date} or {@code date-time} must parse as one, and a string with
  * an {@code enum} must be one of its values. Every problem found is reported at once, each with its JSON path.
  *
+ * <p>An object whose schema declares {@code additionalProperties} and no {@code properties} is a map: its keys are
+ * free, and every value must match {@code additionalProperties}.
+ *
  * <p>Only what the response schemas of this application use is understood: {@code $ref}, {@code type} as a string or
- * a list, {@code properties}, {@code items}, {@code enum}, {@code format} and {@code anyOf}.
+ * a list, {@code properties}, {@code additionalProperties}, {@code items}, {@code enum}, {@code format} and
+ * {@code anyOf}.
  */
 public final class ResponseContractAssertions {
 
@@ -124,6 +128,13 @@ public final class ResponseContractAssertions {
                                     List<String> problems) {
         if (!value.isObject()) {
             problems.add(path + " is not an object");
+            return;
+        }
+        if (schema.has("additionalProperties") && !schema.has("properties")) {
+            for (String key : fieldNames(value)) {
+                check(document, schema.path("additionalProperties"), value.get(key), path + "['" + key + "']",
+                        problems);
+            }
             return;
         }
         JsonNode properties = schema.path("properties");

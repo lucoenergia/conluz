@@ -6,7 +6,7 @@
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tags `Memberships`, `Users`, `Communities`; operations `registerMember`, `sendInvitation`, `resendInvitation`, `revokeInvitation`, `sendInvitations`, `inspectInvitation`, `acceptInvitation`, `acceptInvitationAsCurrentUser`, `inviteCommunityAdmin`, `getCommunityAdmins`, `resendCommunityAdminInvitation`, `revokeCommunityAdminInvitation`, `enableCommunityAdmin`, `disableCommunityAdmin`, `deleteCommunityAdmin`, `enableMembership`, `disableMembership`, `updateMemberRecord`, `updateMembershipRole`, `deleteMembership`, `importMembers`, `getAllUsers`, `getUserById`, `getSupply`, `getAllSupplies`, `getSuppliesByUserId`, `createSupply`, `updateSupply`, `enableSupply`, `disableSupply`, `getMemberships`, `getCurrentUser`, `getAllCommunities`, `getCommunityById`, `setMembershipInvestment`, `clearMembershipInvestment`, `getMembershipPayback`, `getMembershipMonthlyConsumption`, `getMembershipDailyConsumption`, `getMembershipHourlyConsumption`, `getMembershipEnergyMetrics`, `getMembershipHourlyProfile` |
 | **Related ADRs** | ADR-0003 (`docs/architecture/adr/0003-separate-person-accounts-from-community-member-records.md`), ADR-0009 (`docs/architecture/adr/0009-suspend-people-per-community-only-and-delete-the-account-with-the-last-membership.md`) |
-| **Last reviewed against code** | #663 |
+| **Last reviewed against code** | #667 |
 
 ## Purpose
 
@@ -24,6 +24,7 @@ lazily, as issues touch it.
 | Accepted membership | A membership with an acceptance instant. A membership without one is pending (ADR-0003 §2). |
 | Disabled membership | A membership whose `enabled` flag is false. Independent of acceptance. |
 | Active membership | A membership that is both accepted and enabled (ADR-0003 §2). |
+| Suspended membership | A membership that is both accepted and disabled: the community has withdrawn its holder's access (MEM-043). A pending membership, disabled or not, is not suspended. |
 | Active admin | A membership with the `COMMUNITY_ADMIN` role that is active and whose account is enabled: an admin who can act for the community (ADR-0003 §10). |
 | Inviter | The user recorded as having invited a membership. |
 | Existing creation path | Adding a user to a community (`createMembership`), creating a user in a community (`createUser` with a community) and importing users into a community (`createUsersWithFile`). All three were removed in #447; the term is kept for MEM-001 and MEM-002. |
@@ -96,15 +97,19 @@ lazily, as issues touch it.
   accepted yet and who has been suspended.
 - **Source:** #390, ADR-0003 §2
 
-### MEM-006 — Counts, admin names and the caller's own memberships include only active memberships
+### MEM-006 — Counts, admin names and the caller's own memberships include only active memberships, and the suspended ones are listed apart
 
 - **Status:** Active
 - **Rule:** A community's member count and its admin names MUST count and name only active
   memberships. The current user's memberships (`getCurrentUser`) MUST list only their active
-  memberships.
+  memberships. The current user's response MUST also list, apart from the active memberships, the caller's
+  suspended memberships, each with the community's id and name only, and nothing that grants or implies access.
+  Pending memberships MUST NOT be listed there, disabled or not.
 - **Rationale:** These values describe who takes part in the community and where the caller has
-  access. A pending or disabled membership does neither (MEM-004).
-- **Source:** #390, ADR-0003 §2
+  access. A pending or disabled membership does neither (MEM-004). A suspended person must learn that they are
+  suspended, and where, to ask that community (MEM-043); a pending one has not joined the community yet, so there is
+  nothing to tell them.
+- **Source:** #390, ADR-0003 §2. ADR-0009 §1 and #667 added the suspended memberships.
 
 ### MEM-007 — Member registration creates a pending membership holding the record as entered
 
@@ -259,7 +264,7 @@ lazily, as issues touch it.
 - **Status:** Active
 - **Rule:** On `inspectInvitation`, `acceptInvitation` and `acceptInvitationAsCurrentUser`, a token that is not a
   usable invitation token — unknown, malformed, expired, used or revoked; of a membership or a platform-admin
-  invitation that is no longer pending; of a community invitation's disabled account; or, on
+  invitation that is no longer pending; of a disabled membership; of a community invitation's disabled account; or, on
   `acceptInvitationAsCurrentUser`, of another account's membership or invitation — MUST be
   answered 400 `MEMBERSHIP_INVITATION_TOKEN_INVALID`, identically in every case and whatever the kind of
   invitation, with a message that names no community, and MUST change nothing. Each such
@@ -270,7 +275,9 @@ lazily, as issues touch it.
   slowed down like guessing passwords (ADR-0002 §6). A token of someone else's membership proves nothing about
   the caller.
 - **Source:** #394, ADR-0002 §6, ADR-0003 §6. #452 added platform-admin invitations, whose disabled account is not
-  refused (ACC-014).
+  refused (ACC-014). #667 added the token of a disabled membership, which was accepted until then (MEM-018), so that
+  nobody accepts an invitation only to find themselves suspended (ADR-0009 §1); it also covers a link issued before
+  disabling revoked it (MEM-043).
 
 ### MEM-016 — Accepting an invitation without logging in sets the account's first password
 
@@ -313,12 +320,12 @@ lazily, as issues touch it.
 
 ### MEM-018 — A disabled membership can be accepted, and still grants nothing
 
-- **Status:** Active
+- **Status:** Removed in #667
 - **Rule:** Both acceptance endpoints MUST accept a pending membership whether or not it is enabled. A disabled
   membership, once accepted, MUST still grant no access until it is enabled (MEM-004).
-- **Rationale:** Pending and disabled are independent (ADR-0003 §2, "What states mean"): accepting records that
-  the person took up the invitation, and enabling is the community's separate decision.
-- **Source:** #394, ADR-0003 §2
+- **Rationale:** A disabled membership has no usable invitation link: disabling revokes it (MEM-043) and none is
+  issued while disabled (MEM-025). Accepting with a revoked link is answered as any unusable token (MEM-015).
+- **Source:** #394, ADR-0003 §2. Removed by ADR-0009 §1, #667.
 
 ### MEM-019 — Accepting locks the user, then the membership, then the token, and is logged
 
@@ -381,15 +388,16 @@ lazily, as issues touch it.
 
 - **Status:** Active
 - **Rule:** Only a platform admin MAY enable or disable a community admin's membership. It MUST write only that
-  membership's `enabled` flag, never the account, and MUST take the user, then the membership lock. Setting the
+  membership's `enabled` flag, and revoke its link as MEM-043 says, never the account, and MUST take the user, then
+  the membership lock. Setting the
   state the membership already has MUST change nothing and succeed. A membership without the role
   `COMMUNITY_ADMIN` MUST be answered 404, as one that does not exist. Once disabled, the membership MUST grant
   nothing from the admin's next request (MEM-004), while their other memberships keep granting what they did. It
-  MUST log one line with the user, the community and the operation.
+  MUST log one line with the user, the community and the operation. It applies MEM-043.
 - **Rationale:** Suspending an admin of one community must not lock them out of the others (ADR-0003 §2); the
   account's flag would. Memberships are read again on every request (#390), so no session needs revoking. A
   member's membership is enabled and disabled by a community admin instead (MEM-027).
-- **Source:** #395, #481, ADR-0003 §2 and §3
+- **Source:** #395, #481, ADR-0003 §2 and §3. ADR-0009 §1 and #667 made it apply MEM-043.
 
 ### MEM-024 — Giving a membership the admin role requires a contact email
 
@@ -408,11 +416,12 @@ lazily, as issues touch it.
 - **Rule:** Sending (MEM-009) or resending (MEM-010) the invitation of a pending membership that is disabled MUST be
   refused with 409 `MEMBERSHIP_DISABLED`, issuing and sending nothing, whatever the membership's role. The state
   MUST be read under the membership's lock. Revoking its invitation MUST still work (MEM-011). Bulk sending already
-  skips it (MEM-012).
+  skips it (MEM-012). A suspended membership reactivated while pending is reached by a resend (MEM-010): disabling
+  revoked its link (MEM-043), and enabling issues none.
 - **Rationale:** A disabled membership grants nothing (MEM-004), so an invitation would ask someone to join a
   community they cannot use. Reading the state under the lock keeps a membership disabled meanwhile from being sent
   a link. Withdrawing a link sends nothing, so it stays available.
-- **Source:** #395, ADR-0003 §2
+- **Source:** #395, ADR-0003 §2. ADR-0009 §1 and #667 added the resend after reactivation.
 
 ### MEM-026 — Community responses, and user responses read by a community admin, show the member record
 
@@ -456,15 +465,17 @@ lazily, as issues touch it.
   admin who is not one MUST be refused with 403. Only a membership with the role `COMMUNITY_MEMBER`, pending or
   accepted, MAY be enabled or disabled this way: a membership with any other role MUST be answered 404, as one
   that does not exist, and is managed by the platform admin (MEM-023). It MUST write only that membership's
-  `enabled` flag, never the account, and MUST take the user, then the membership lock. Setting the state the
+  `enabled` flag, and revoke its link as MEM-043 says, never the account, and MUST take the user, then the membership
+  lock. Setting the state the
   membership already has MUST change nothing and succeed. Once disabled, the membership MUST grant nothing from
   the member's next request (MEM-004), while their other memberships keep granting what they did, and it is not
-  sent an invitation (MEM-025). It MUST log one line with the user, the community and the operation.
+  sent an invitation (MEM-025). It MUST log one line with the user, the community and the operation. It applies
+  MEM-043. An admin is suspended by a community admin only after being demoted (`updateMembershipRole`, MEM-033).
 - **Rationale:** A community admin cannot enable or disable the account, which is shared by every community the
   person belongs to (ACC-008); suspending a member is a decision of one community, and its effect must stay in
   it (ADR-0003 §2). Admin memberships stay with the platform admin, who appoints and suspends admins (#395).
   Memberships are read again on every request (#390), so no session needs revoking.
-- **Source:** #415, #395, ADR-0003 §1 and §2
+- **Source:** #415, #395, ADR-0003 §1 and §2. ADR-0009 §1 and #667 made it apply MEM-043.
 
 ### MEM-028 — A community admin edits the member records of their community
 
@@ -803,6 +814,26 @@ lazily, as issues touch it.
   the client can explain the block before the request instead of after it.
 - **Source:** ADR-0009 §5, #663
 
+### MEM-043 — Suspending a membership withdraws all access to its community and keeps everything
+
+- **Status:** Active
+- **Rule:** A disabled membership MUST grant nothing in its community, whatever its role (MEM-004, SUP-003), and
+  MUST NOT change, by being disabled or enabled: the account, the person's other memberships, the member record, the
+  investment, the supplies the person owns (which stay enabled, synchronised and counted in the community's figures
+  and sharing agreements), or any coefficient or agreement. Disabling a pending membership MUST revoke its active
+  invitation link in the same transaction, taking the token rows after the membership lock; enabling MUST NOT issue a
+  new one. Accepting the token of a disabled membership is refused as any unusable token (MEM-015). A disabled,
+  accepted membership MUST still let its holder read the community's contact (CTC-001), read-only, and nothing else of
+  the community. Nobody MAY disable or enable their own membership: the request MUST be refused with 403 and change
+  nothing. Disabling MUST NOT be refused because the person owns supplies or is pending, nor, when the platform admin
+  does it, because the admin is the community's last active one (MEM-033).
+- **Rationale:** Suspension is a community's reversible decision about one person's access (ADR-0003 §2); everything
+  the community operates through that person, above all their supplies, must keep running so that reactivating loses
+  nothing. A link left valid would let the person accept only to find themselves suspended. The contact is the one
+  thing a suspended person needs from the community: whom to ask, without routing every case to the operator.
+  Suspending oneself would be a lock-out only another admin can undo.
+- **Source:** ADR-0009 §1, #667
+
 ## Impossible states
 
 - A membership without a full name — prevented by the NOT NULL constraint on
@@ -810,6 +841,9 @@ lazily, as issues touch it.
 - A membership whose `invited_by` refers to a user that no longer exists (a dangling reference)
   prevented by the foreign key `community_memberships_invited_by_fk`, 
   which sets `invited_by` to NULL when that user is deleted (MEM-003).
+- A disabled membership with an active invitation link — prevented by MEM-043, which revokes the link when the
+  membership is disabled, and MEM-025, which issues none while it is disabled, except for links issued before #667
+  (accepted exception).
 - A supply whose owner has no membership in the supply's community — prevented by SUP-002 when the supply is
   created and by MEM-029 when the membership is deleted, except for data written before them (see Accepted
   exceptions).
@@ -819,3 +853,4 @@ lazily, as issues touch it.
 | Exception | Reason | Expires when | Source |
 | --- | --- | --- | --- |
 | Supplies whose owner has no membership in the supply's community, left by membership deletions before MEM-029 | They cannot be fixed automatically: whether to register the owner again or delete the supply is a decision for the community | The query in the pull request of #412 returns no rows in every deployment | #412 |
+| Disabled memberships whose link was issued before #667 still hold an active invitation token | No backfill: MEM-015 refuses the token, so it cannot be used | The invitation lifetime (7 days, OTT-002) has passed since the release containing #667 | #667 |

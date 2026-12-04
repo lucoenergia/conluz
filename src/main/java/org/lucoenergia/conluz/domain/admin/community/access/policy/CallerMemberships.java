@@ -57,6 +57,16 @@ public final class CallerMemberships {
         return hasMembershipInCommunity(user, communityId);
     }
 
+    /**
+     * Whether the user holds a {@linkplain CommunityMembership#isSuspended() suspended} membership of the community:
+     * the one standing a membership that is not active still gives, to read the community's contact (MEM-043).
+     */
+    public static boolean holdsSuspendedMembershipIn(User user, UUID communityId) {
+        if (user == null || communityId == null || user.getMemberships() == null) return false;
+        return user.getMemberships().stream()
+                .anyMatch(m -> communityId.equals(m.getCommunity().getId()) && m.isSuspended());
+    }
+
     public static boolean isCurrentUser(User user, UUID userId) {
         return user != null && userId != null && userId.equals(user.getId());
     }

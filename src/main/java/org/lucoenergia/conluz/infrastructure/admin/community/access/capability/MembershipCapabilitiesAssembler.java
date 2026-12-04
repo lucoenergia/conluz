@@ -75,7 +75,7 @@ public class MembershipCapabilitiesAssembler {
         boolean canManageMemberships = policies.membership()
                 .canManageMemberships(caller, communityId).isAllowed();
         boolean canChangeState = policies.membership()
-                .canChangeMemberState(caller, communityId, () -> membership).isAllowed();
+                .canChangeMemberState(caller, communityId, userId, () -> membership).isAllowed();
 
         return MembershipCapabilitiesResponse.builder()
                 .withCanUpdateRole(canManageMemberships)

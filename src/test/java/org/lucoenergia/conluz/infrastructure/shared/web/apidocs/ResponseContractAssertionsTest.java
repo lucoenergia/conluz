@@ -21,6 +21,8 @@ class ResponseContractAssertionsTest {
                 "when": {"type": ["string", "null"], "format": "date-time"},
                 "inner": {"$ref": "#/components/schemas/Inner", "type": ["object", "null"]},
                 "items": {"type": "array", "items": {"$ref": "#/components/schemas/Inner"}}}},
+              "Map": {"type": "object", "required": ["byKey"], "properties": {
+                "byKey": {"type": "object", "additionalProperties": {"type": "string"}}}},
               "Inner": {"type": "object", "required": ["state", "kWh"], "properties": {
                 "state": {"type": "string", "enum": ["REAL", "ESTIMATED"]},
                 "kWh": {"type": "number"}}}
@@ -71,13 +73,31 @@ class ResponseContractAssertionsTest {
                 """, "$.id is not a string");
     }
 
+    @Test
+    void aMapIsCheckedValueByValue() {
+        assertDoesNotThrow(() -> check("Map", """
+                {"byKey": {"a": "x", "b": "y"}}
+                """));
+        assertDoesNotThrow(() -> check("Map", """
+                {"byKey": {}}
+                """));
+        AssertionFailedError error = assertThrows(AssertionFailedError.class, () -> check("Map", """
+                {"byKey": {"a": "x", "b": 2}}
+                """));
+        assertTrue(error.getMessage().contains("$.byKey['b'] is not a string"), error::getMessage);
+    }
+
     private void assertFails(String body, String expectedProblem) {
         AssertionFailedError error = assertThrows(AssertionFailedError.class, () -> check(body));
         assertTrue(error.getMessage().contains(expectedProblem), error::getMessage);
     }
 
     private void check(String body) throws Exception {
+        check("Outer", body);
+    }
+
+    private void check(String schemaName, String body) throws Exception {
         JsonNode document = objectMapper.readTree(DOCUMENT);
-        ResponseContractAssertions.assertMatchesContract(document, "Outer", objectMapper.readTree(body));
+        ResponseContractAssertions.assertMatchesContract(document, schemaName, objectMapper.readTree(body));
     }
 }

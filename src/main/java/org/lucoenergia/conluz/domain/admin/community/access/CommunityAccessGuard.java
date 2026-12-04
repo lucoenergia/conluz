@@ -60,6 +60,14 @@ public interface CommunityAccessGuard extends
      */
     boolean canManageCommunityContact(UUID communityId);
 
+    /**
+     * Whether the current user may read the community's contact channels (CTC-001). The same callers as
+     * {@link #canReadCommunity(UUID)}, and also the holder of a suspended membership of the community, accepted and
+     * disabled, so that a suspended person learns whom to contact (MEM-043). Anyone else cannot see the community
+     * (→ 404). No other endpoint uses it: a suspended membership opens nothing else of its community.
+     */
+    boolean canReadCommunityContact(UUID communityId);
+
     Set<UUID> visibleCommunityIds();
 
     /**

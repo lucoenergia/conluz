@@ -7,7 +7,9 @@ import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.infrastructure.admin.community.access.capability.PlatformCapabilitiesResponse;
 import org.lucoenergia.conluz.infrastructure.admin.community.access.capability.UserCapabilitiesResponse;
 
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -31,8 +33,8 @@ import java.util.UUID;
  */
 @Schema(description = "The authenticated caller's own user, with what they may do.",
         requiredProperties = {"id", "personalId", "number", "fullName", "address", "email",
-                "phoneNumber", "enabled", "isPlatformAdmin", "mustChangePassword", "memberships", "capabilities",
-                "platformCapabilities"})
+                "phoneNumber", "enabled", "isPlatformAdmin", "mustChangePassword", "memberships",
+                "suspendedMemberships", "capabilities", "platformCapabilities"})
 public class CurrentUserResponse {
 
     private final UUID id;
@@ -54,6 +56,10 @@ public class CurrentUserResponse {
             + "(POST /api/v1/logout) is refused with 403 and the `USER_PASSWORD_CHANGE_REQUIRED` code.")
     private final Boolean mustChangePassword;
     private final Map<String, String> memberships;
+    @Schema(description = "The caller's memberships that are accepted and disabled, apart from the active ones in "
+            + "`memberships`: the communities that have suspended the caller's access. A pending membership is never "
+            + "listed, disabled or not. Empty when there is none.")
+    private final List<SuspendedMembershipResponse> suspendedMemberships;
 
     @Schema(description = "What the caller may do with their own user record.")
     private final UserCapabilitiesResponse capabilities;
@@ -85,6 +91,14 @@ public class CurrentUserResponse {
             }
         }
         this.memberships = membershipMap;
+        this.suspendedMemberships = user.getMemberships() == null
+                ? List.of()
+                : user.getMemberships().stream()
+                .filter(CommunityMembership::isSuspended)
+                .sorted(Comparator.comparing((CommunityMembership membership) -> membership.getCommunity().getName())
+                        .thenComparing(membership -> membership.getCommunity().getId()))
+                .map(SuspendedMembershipResponse::new)
+                .toList();
         this.capabilities = capabilities;
         this.platformCapabilities = platformCapabilities;
     }
@@ -132,6 +146,10 @@ public class CurrentUserResponse {
 
     public Map<String, String> getMemberships() {
         return memberships;
+    }
+
+    public List<SuspendedMembershipResponse> getSuspendedMemberships() {
+        return suspendedMemberships;
     }
 
     public UserCapabilitiesResponse getCapabilities() {

@@ -5,8 +5,8 @@
 | **Prefix** | `PIP` |
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tag `Plants`; operation `getPlantInverterProductionToday`. Tag `Supplies`; operation `getSupplyEnergyToday` |
-| **Related ADRs** | — |
-| **Last reviewed against code** | #595 |
+| **Related ADRs** | ADR-0007 (a disabled supply is out of its community) |
+| **Last reviewed against code** | #667 |
 
 ## Purpose
 
@@ -106,12 +106,13 @@ And the point at 00:05 is 0 kW, not negative
 ### PIP-007 — The supply view's status is the first cause that applies
 
 - **Status:** Active
-- **Rule:** The status MUST be the first that applies of: `NO_COEFFICIENT_TODAY` (no β in force at any instant of the
+- **Rule:** The status MUST be the first that applies of: `OUT_OF_COMMUNITY_TODAY` (the supply is out of its
+  community during the current local day, PIP-012), `NO_COEFFICIENT_TODAY` (no β in force at any instant of the
   current local day so far, in any plant), `NOT_AVAILABLE` (none of the plants with such a β has an enabled Huawei
   configuration), `NO_DATA_TODAY` (none of those with an enabled configuration has a snapshot of the current local
   day), `AVAILABLE`.
 - **Rationale:** The client renders a distinct state per cause and must not deduce it.
-- **Source:** #595
+- **Source:** #595. #667 added `OUT_OF_COMMUNITY_TODAY`, first.
 
 ### PIP-008 — Assigned energy weighs each interval by the β in force at its start
 
@@ -175,6 +176,28 @@ And the partition coefficient is null
   who is not a member included, MUST get 404, as MUST a request for a supply that does not exist.
 - **Rationale:** The same visibility as the supply itself (SUP-003); there is no platform-admin bypass.
 - **Source:** #595
+
+### PIP-012 — A supply out of its community today has no production today
+
+- **Status:** Active
+- **Rule:** When an out period of the supply (SUP-013) covers the current local day, in the time zone of the supply's
+  community, `getSupplyEnergyToday` MUST report `OUT_OF_COMMUNITY_TODAY` and no figure, whatever its coefficients and
+  the plants' snapshots. A supply enabled again from the current local day is in its community today. Who can read
+  the operation does not change (PIP-011).
+- **Rationale:** A supply counts only while it is in its community (ADR-0007 §4), and epic #646 decided that a supply
+  disabled today is out of "Datos de hoy". The web's selector already leaves it out; this answers a direct request
+  the same way. Out periods are whole local days, so the supply is out for all of the day or for none of it. A β
+  above 0 cannot be in force during an out period (SUP-019, SHA-021), but one of 0 can, and would otherwise report a
+  zero production for a supply that is gone.
+- **Source:** ADR-0007 §4, epic #646, #667
+
+**Scenarios**
+
+```gherkin
+Given a supply with a β of 0 in force today in a plant with snapshots of today
+When its community admin disables it with an effective date of today
+Then today's assigned production reports OUT_OF_COMMUNITY_TODAY and every figure null
+```
 
 ## Impossible states
 

@@ -22,6 +22,19 @@ public class CommunityAccessPolicy {
     }
 
     /**
+     * Reading a community's contact channels (CTC-001): whoever {@linkplain #canRead can read the community}, and
+     * also the holder of a suspended membership of it, so that a suspended person learns whom to contact (MEM-043).
+     * That standing opens the contact and nothing else: no other rule reads it.
+     */
+    public AccessDecision canReadContact(User caller, UUID communityId) {
+        if (canRead(caller, communityId).isAllowed()
+                || CallerMemberships.holdsSuspendedMembershipIn(caller, communityId)) {
+            return AccessDecision.ALLOWED;
+        }
+        return AccessDecision.NOT_VISIBLE;
+    }
+
+    /**
      * Stricter than {@link #canRead}: a platform admin who is not a member can see the community but
      * is not one of its members, so they are forbidden rather than not-found. Used for communal data
      * only members may read.

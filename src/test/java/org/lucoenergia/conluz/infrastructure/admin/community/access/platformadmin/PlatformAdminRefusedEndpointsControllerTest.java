@@ -125,9 +125,7 @@ class PlatformAdminRefusedEndpointsControllerTest extends BaseControllerTest {
         assertEveryCallIsRefused(List.of(
                 call(403, HttpMethod.GET, "/api/v1/users"),
                 call(404, HttpMethod.GET, "/api/v1/users/{u}"),
-                call(404, HttpMethod.GET, "/api/v1/users/{u}/supplies"),
-                call(404, HttpMethod.POST, "/api/v1/users/{u}/enable"),
-                call(404, HttpMethod.POST, "/api/v1/users/{u}/disable")));
+                call(404, HttpMethod.GET, "/api/v1/users/{u}/supplies")));
     }
 
     @Test
@@ -183,9 +181,6 @@ class PlatformAdminRefusedEndpointsControllerTest extends BaseControllerTest {
                 call(404, HttpMethod.POST, supplies + "/consumption/hourly/import")
                         .file(csv("CUPS;Fecha;Hora;AE_kWh;AS_KWh;AE_AUTOCONS_kWh;REAL/ESTIMADO\n"))
                         .param("format", "EDISTRIBUCION"),
-                call(404, HttpMethod.GET, supplies + "/production/daily").dates(),
-                call(404, HttpMethod.GET, supplies + "/production/hourly").dates(),
-                call(404, HttpMethod.GET, supplies + "/production/monthly").dates(),
                 call(404, HttpMethod.GET, supplies + "/energy-metrics"),
                 call(404, HttpMethod.GET, supplies + "/partition-coefficients"),
                 call(404, HttpMethod.GET, supplies + "/partition-coefficients/active"),

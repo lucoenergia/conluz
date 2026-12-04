@@ -9,19 +9,6 @@ public interface UserAccessGuard {
     boolean canReadUser(UUID userId);
 
     /**
-     * Whether the current user may enable the given user: they may edit them, and the target is not
-     * themselves. The edit decision is settled first, so a caller who cannot see the target still gets
-     * a 404 rather than a 403.
-     */
-    boolean canEnableUser(UUID userId);
-
-    /**
-     * Whether the current user may disable the given user. Same rule as {@link #canEnableUser(UUID)};
-     * kept separate so each endpoint has its own named decision.
-     */
-    boolean canDisableUser(UUID userId);
-
-    /**
      * Whether the current user may list the supplies of the given user: the user themselves, or an
      * active community admin of one of their communities.
      *

@@ -114,8 +114,6 @@ public class UserCapabilitiesAssembler {
                                               Supplier<List<CommunityMembership>> targetMemberships) {
         return UserCapabilitiesResponse.builder()
                 .withCanRead(policies.user().canRead(caller, userId, targetMemberships).isAllowed())
-                .withCanEnable(policies.user().canEditOther(caller, userId, targetMemberships).isAllowed())
-                .withCanDisable(policies.user().canEditOther(caller, userId, targetMemberships).isAllowed())
                 .withCanRevokePlatformAdmin(policies.platform().canAdministerOtherUser(caller, userId).isAllowed())
                 .withCanListSupplies(policies.user().canListSuppliesOf(caller, userId, targetMemberships).isAllowed())
                 .build();

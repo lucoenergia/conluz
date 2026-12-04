@@ -12,11 +12,12 @@ import org.lucoenergia.conluz.domain.admin.supply.SupplyMother;
 import org.lucoenergia.conluz.domain.admin.supply.create.CreateSupplyService;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.UserMother;
-import org.lucoenergia.conluz.domain.admin.user.disable.DisableUserService;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.UserPersonalId;
 import org.lucoenergia.conluz.domain.shared.email.Email;
 import org.lucoenergia.conluz.infrastructure.admin.community.admins.notification.CommunityAdminChangeEmailFactory;
+import org.lucoenergia.conluz.infrastructure.admin.user.AccountStateTestSupport;
+import org.lucoenergia.conluz.infrastructure.admin.user.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -47,7 +48,7 @@ class CommunityAdminChangeNotificationControllerTest extends BaseCommunityAdminT
     private static final String WARN_PREFIX = "Admin change ";
 
     @Autowired
-    private DisableUserService disableUserService;
+    private UserRepository userRepository;
     @Autowired
     private CreateSupplyService createSupplyService;
 
@@ -268,7 +269,7 @@ class CommunityAdminChangeNotificationControllerTest extends BaseCommunityAdminT
         String platformAdmin = loginAsPlatformAdmin();
         InvitedAdmin pending = invitedAdminOf(community, platformAdmin, adminRecord("Pendiente Callada"));
         disableAdmin(platformAdmin, community.getId(), suspended.getId()).andExpect(status().isOk());
-        disableUserService.disable(UserId.of(disabledAccount.getId()));
+        AccountStateTestSupport.markDisabled(userRepository, disabledAccount.getId(), clock.instant());
         User member = person(community, CommunityRole.COMMUNITY_MEMBER);
         nextAdminChangeNotifications();
         awaitNextEmailsHandedOver();

@@ -36,28 +36,6 @@ public class UserAccessPolicy {
     }
 
     /**
-     * Acting on the account of someone <em>other</em> than oneself. Backs deleting, enabling and
-     * disabling a user, all three of which must be refused for everyone acting on their own account,
-     * admins included.
-     *
-     * <p>Nobody may do it. A community admin may not (#415): the account is shared by every community
-     * the person belongs to, so disabling or deleting it would remove them from all of them; a
-     * community suspends a member by disabling their membership instead. A platform admin may not
-     * either (#446): it has no access to other people's accounts.</p>
-     *
-     * <p>Visibility is settled first and the refusal only then: a caller who cannot see the target
-     * still gets not-visible (→ 404), and a caller who can, themselves included, gets forbidden
-     * (→ 403) rather than being told the target does not exist.</p>
-     */
-    public AccessDecision canEditOther(User caller, UUID userId,
-                                       Supplier<List<CommunityMembership>> targetMemberships) {
-        if (!canSee(caller, userId, targetMemberships)) {
-            return AccessDecision.NOT_VISIBLE;
-        }
-        return AccessDecision.FORBIDDEN;
-    }
-
-    /**
      * Listing the supplies of a user: the user themselves, or an active community admin of one of
      * their communities.
      *

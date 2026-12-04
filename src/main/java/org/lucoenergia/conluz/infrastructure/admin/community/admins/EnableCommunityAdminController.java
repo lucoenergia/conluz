@@ -36,8 +36,8 @@ public class EnableCommunityAdminController {
     @Operation(
             summary = "Enables a community admin's membership.",
             description = """
-                    Enables a community admin's membership of this community, so that it grants admin access again once it is accepted. Only the membership is written, never the account. Enabling an enabled membership changes nothing. Only memberships with the COMMUNITY_ADMIN role: any other is answered 404. Only a \
-                    platform admin may enable them.
+                    Enables a community admin's membership of this community, so that it grants admin access again once it is accepted. Only the membership is written, never the account. Enabling an enabled membership changes nothing. No invitation link is issued: a pending membership's invitation must be resent. Only memberships with the COMMUNITY_ADMIN role: any other is answered 404. Only a \
+                    platform admin may enable them, and never their own membership: that request is refused with 403 and changes nothing.
                     """,
             tags = ApiTag.MEMBERSHIPS,
             operationId = "enableCommunityAdmin",
@@ -54,7 +54,7 @@ public class EnableCommunityAdminController {
     @UnauthorizedErrorResponse
     @ForbiddenErrorResponse
     @NotFoundErrorResponse
-    @PreAuthorize("@communityAccessGuard.canManageCommunityAdmins(#communityId)")
+    @PreAuthorize("@communityAccessGuard.canChangeCommunityAdminState(#communityId, #userId)")
     public void enableCommunityAdmin(@AuthenticationPrincipal User currentUser,
                                     @PathVariable("communityId") UUID communityId,
                                     @PathVariable("userId") UUID userId) {

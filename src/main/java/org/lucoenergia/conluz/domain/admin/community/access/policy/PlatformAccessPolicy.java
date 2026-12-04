@@ -25,7 +25,8 @@ public class PlatformAccessPolicy {
 
     /**
      * Administering the platform, applied to someone other than oneself. Backs the revoke-platform-admin
-     * rule, where an admin must not be able to strip their own flag.
+     * rule, where an admin must not be able to strip their own flag, and the suspension and reactivation of a
+     * community admin, where nobody changes their own membership (MEM-043).
      */
     public AccessDecision canAdministerOtherUser(User caller, UUID userId) {
         if (!CallerMemberships.isPlatformAdmin(caller)) {

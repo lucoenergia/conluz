@@ -36,6 +36,10 @@ public final class SupplyProductionToday {
         this.zone = zone;
     }
 
+    public static SupplyProductionToday outOfCommunityToday() {
+        return withoutFigures(SupplyProductionTodayStatus.OUT_OF_COMMUNITY_TODAY);
+    }
+
     public static SupplyProductionToday noCoefficientToday() {
         return withoutFigures(SupplyProductionTodayStatus.NO_COEFFICIENT_TODAY);
     }

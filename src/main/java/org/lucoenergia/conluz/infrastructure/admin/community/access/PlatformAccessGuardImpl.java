@@ -47,6 +47,15 @@ class PlatformAccessGuardImpl implements PlatformAccessGuard {
     }
 
     @Override
+    public boolean canChangeCommunityAdminState(UUID communityId, UUID userId) {
+        User user = helper.getCurrentUser().orElse(null);
+        if (user == null) {
+            return false;
+        }
+        return policy.canAdministerOtherUser(user, userId).isAllowed();
+    }
+
+    @Override
     public boolean canListPlatformAdmins() {
         return administersPlatform();
     }

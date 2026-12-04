@@ -155,6 +155,15 @@ public class CommunityMembership {
         return !Boolean.TRUE.equals(enabled);
     }
 
+    /**
+     * Whether the membership is suspended: accepted and disabled. Its holder is told about it and may read the
+     * community's contact, and nothing else of the community (MEM-006, MEM-043). A pending membership, disabled or
+     * not, is never suspended: its holder has not joined the community yet.
+     */
+    public boolean isSuspended() {
+        return acceptedAt != null && !Boolean.TRUE.equals(enabled);
+    }
+
     public UUID getInvitedBy() {
         return invitedBy;
     }

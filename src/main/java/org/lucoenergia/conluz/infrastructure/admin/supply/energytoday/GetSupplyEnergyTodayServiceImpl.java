@@ -9,6 +9,7 @@ import org.lucoenergia.conluz.domain.admin.supply.energytoday.SupplyProductionTo
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.CoefficientResolver;
 import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.CoefficientSegment;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivityResolver;
 import org.lucoenergia.conluz.domain.production.huawei.get.GetHuaweiConfigRepository;
 import org.lucoenergia.conluz.domain.production.huawei.get.GetHuaweiProductionRepository;
 import org.lucoenergia.conluz.domain.production.plant.Plant;
@@ -33,14 +34,15 @@ import java.util.TreeMap;
 import java.util.UUID;
 
 /**
- * Reads what today's assigned production of a supply point is derived from: the supply's coefficient segments over
+ * Reads what today's assigned production of a supply point is derived from: whether the supply is in its community
+ * today, the supply's coefficient segments over
  * the current local day, in the time zone of its community, and the inverter snapshots of each plant it has a
  * coefficient in force in today, the last snapshot of the previous local day included, which only tells a carry-over
  * apart. The stations the snapshots are stored under never leave this class.
  *
  * <h2>Query cost</h2>
  *
- * <p>Two relational queries (the supply, and its coefficient segments of the day), then, per plant with a coefficient
+ * <p>Three relational queries (the supply, its status history, and its coefficient segments of the day), then, per plant with a coefficient
  * in force today, one for whether its Huawei configuration is enabled, and, per enabled plant, one for the plant and
  * one InfluxDB request of two statements. A supply holds a coefficient in few plants.
  */
@@ -49,6 +51,7 @@ import java.util.UUID;
 public class GetSupplyEnergyTodayServiceImpl implements GetSupplyEnergyTodayService {
 
     private final GetSupplyRepository getSupplyRepository;
+    private final SupplyActivityResolver supplyActivityResolver;
     private final CoefficientResolver coefficientResolver;
     private final GetHuaweiConfigRepository getHuaweiConfigRepository;
     private final GetPlantRepository getPlantRepository;
@@ -57,6 +60,7 @@ public class GetSupplyEnergyTodayServiceImpl implements GetSupplyEnergyTodayServ
     private final Clock clock;
 
     public GetSupplyEnergyTodayServiceImpl(GetSupplyRepository getSupplyRepository,
+                                           SupplyActivityResolver supplyActivityResolver,
                                            CoefficientResolver coefficientResolver,
                                            GetHuaweiConfigRepository getHuaweiConfigRepository,
                                            GetPlantRepository getPlantRepository,
@@ -64,6 +68,7 @@ public class GetSupplyEnergyTodayServiceImpl implements GetSupplyEnergyTodayServ
                                            ZoneResolver zoneResolver,
                                            Clock clock) {
         this.getSupplyRepository = getSupplyRepository;
+        this.supplyActivityResolver = supplyActivityResolver;
         this.coefficientResolver = coefficientResolver;
         this.getHuaweiConfigRepository = getHuaweiConfigRepository;
         this.getPlantRepository = getPlantRepository;
@@ -82,10 +87,16 @@ public class GetSupplyEnergyTodayServiceImpl implements GetSupplyEnergyTodayServ
         Instant now = clock.instant();
         LocalDate today = LocalDate.ofInstant(now, zone);
         Instant todayStart = today.atStartOfDay(zone).toInstant();
+        Instant tomorrowStart = today.plusDays(1).atStartOfDay(zone).toInstant();
+
+        // Out periods are whole local days, so the supply is either out for all of today or in for all of it.
+        if (!supplyActivityResolver.activity(List.of(id), todayStart, tomorrowStart, zone).get(id)
+                .isActiveInPeriod()) {
+            return SupplyProductionToday.outOfCommunityToday();
+        }
 
         Map<UUID, List<CoefficientSegment>> segmentsInForceToday = new TreeMap<>();
-        coefficientResolver.resolveSegmentsBySupply(supplyId, todayStart,
-                        today.plusDays(1).atStartOfDay(zone).toInstant())
+        coefficientResolver.resolveSegmentsBySupply(supplyId, todayStart, tomorrowStart)
                 .forEach((plantId, segments) -> {
                     if (segments.stream().anyMatch(segment -> !segment.from().isAfter(now))) {
                         segmentsInForceToday.put(plantId, segments);

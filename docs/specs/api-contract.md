@@ -4,9 +4,9 @@
 | --- | --- |
 | **Prefix** | `API` |
 | **Status** | Active |
-| **Contract** | OpenAPI snapshot (`src/main/resources/api/docs/api-docs.json`) → every request body schema; operations `getInstantProduction`, `getHourlyProduction`, `getDailyProduction`, `getMonthlyProduction`, `getYearlyProduction`, `getDatadisHourlyProduction`, `getDatadisDailyProduction`, `getDatadisMonthlyProduction`, `getDatadisYearlyProduction`, `getSupplyHourlyProduction`, `getSupplyDailyProduction`, `getSupplyMonthlyProduction`, `createSupply`, `updateSupply`, `createPlant`, `updatePlant`, `createCommunity`, `updateCommunity`, `registerMember`, `updateMemberRecord`, `updateProfile`, `init`, `importSupplies`, `importMembers` |
+| **Contract** | OpenAPI snapshot (`src/main/resources/api/docs/api-docs.json`) → every request body schema; operations `getInstantProduction`, `getHourlyProduction`, `getDailyProduction`, `getMonthlyProduction`, `getYearlyProduction`, `getDatadisHourlyProduction`, `getDatadisDailyProduction`, `getDatadisMonthlyProduction`, `getDatadisYearlyProduction`, `createSupply`, `updateSupply`, `createPlant`, `updatePlant`, `createCommunity`, `updateCommunity`, `registerMember`, `updateMemberRecord`, `updateProfile`, `init`, `importSupplies`, `importMembers` |
 | **Related ADRs** | — |
-| **Last reviewed against code** | #574 |
+| **Last reviewed against code** | #667 |
 
 ## Purpose
 
@@ -44,14 +44,16 @@ marks deprecated, and what it tells a client about them.
 - **Status:** Active
 - **Rule:** The old production read operations (`getInstantProduction`, `getHourlyProduction`,
   `getDailyProduction`, `getMonthlyProduction`, `getYearlyProduction`, `getDatadisHourlyProduction`,
-  `getDatadisDailyProduction`, `getDatadisMonthlyProduction`, `getDatadisYearlyProduction`,
-  `getSupplyHourlyProduction`, `getSupplyDailyProduction`, `getSupplyMonthlyProduction`) MUST be marked deprecated
-  in the contract, each naming its replacement, with no change to their behaviour.
+  `getDatadisDailyProduction`, `getDatadisMonthlyProduction`, `getDatadisYearlyProduction`) MUST be marked
+  deprecated in the contract, each naming its replacement, with no change to their behaviour.
 - **Rationale:** Clients must learn from the contract that these reads are superseded, and by what. They do not
   follow the period and value conventions (EPR, EVL), and their defects made them easy to misuse, as the plant
   detail did until lucoenergia/conluz-web#406. The production syncs and the Huawei configuration are still in use
-  and are not deprecated. Removing the reads is a separate decision, after a release cycle.
-- **Source:** #570
+  and are not deprecated. Removing the reads is a separate decision, after a release cycle. The per-supply series
+  (`getSupplyHourlyProduction`, `getSupplyDailyProduction`, `getSupplyMonthlyProduction`) were removed in #667: no
+  client called them, and they were the only supply figures not cut to the supply's periods in its community
+  (ADR-0007 §4); `getSupplyEnergyMetrics` and the supply consumption series (`assignedProductionKWh`) replace them.
+- **Source:** #570; #667 removed the per-supply series
 
 ### API-003 — Every maximum length of a request body is published, and a violation is answered FIELD_TOO_LONG
 

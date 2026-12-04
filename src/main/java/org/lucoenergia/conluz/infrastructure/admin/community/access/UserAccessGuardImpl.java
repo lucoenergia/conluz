@@ -51,16 +51,6 @@ class UserAccessGuardImpl implements UserAccessGuard {
     }
 
     @Override
-    public boolean canEnableUser(UUID userId) {
-        return canEditSomeoneElse(userId);
-    }
-
-    @Override
-    public boolean canDisableUser(UUID userId) {
-        return canEditSomeoneElse(userId);
-    }
-
-    @Override
     public boolean canListUsers() {
         User user = helper.getCurrentUser().orElse(null);
         if (user == null) {
@@ -74,14 +64,6 @@ class UserAccessGuardImpl implements UserAccessGuard {
     public UserScope visibleUsers() {
         // An absent caller yields the empty scope: CallerMemberships answers "nobody" for null.
         return policy.visibleUsers(helper.getCurrentUser().orElse(null));
-    }
-
-    private boolean canEditSomeoneElse(UUID userId) {
-        User user = helper.getCurrentUser().orElse(null);
-        if (user == null) {
-            return false;
-        }
-        return resolveUser(policy.canEditOther(user, userId, membershipsOf(userId)), userId);
     }
 
     private boolean resolveUser(AccessDecision decision, UUID userId) {

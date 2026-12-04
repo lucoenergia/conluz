@@ -36,7 +36,8 @@ class GetSupplyEnergyTodayApiDocsTest extends BaseControllerTest {
     }
 
     @Test
-    @DisplayName("PIP-006 PIP-007 every field is required, only the status is never null, and the status has four values in order")
+    @DisplayName("PIP-006 PIP-007 PIP-012 every field is required, only the status is never null, and the status has five "
+            + "values in order")
     void everyFieldIsRequiredAndOnlyTheStatusIsNeverNull() throws Exception {
         JsonNode schema = schema("SupplyProductionTodayResponse");
 
@@ -45,7 +46,8 @@ class GetSupplyEnergyTodayApiDocsTest extends BaseControllerTest {
         assertEquals(fields, sorted(textValues(schema.path("required"))));
         assertEquals(fields, sorted(fieldNames(schema.path("properties"))));
         assertEquals(List.of("string"), textValues(type(schema, "status")));
-        assertEquals(List.of("NO_COEFFICIENT_TODAY", "NOT_AVAILABLE", "NO_DATA_TODAY", "AVAILABLE"),
+        assertEquals(List.of("OUT_OF_COMMUNITY_TODAY", "NO_COEFFICIENT_TODAY", "NOT_AVAILABLE", "NO_DATA_TODAY",
+                        "AVAILABLE"),
                 textValues(schema.path("properties").path("status").path("enum")));
         assertEquals(List.of("array", "null"), textValues(type(schema, "assignedPowerCurve")));
         assertEquals(List.of("string", "null"), textValues(type(schema, "lastUpdatedAt")));

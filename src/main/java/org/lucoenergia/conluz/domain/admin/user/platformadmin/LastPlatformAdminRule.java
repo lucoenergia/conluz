@@ -5,9 +5,8 @@ import org.lucoenergia.conluz.domain.admin.user.User;
 import java.util.function.LongSupplier;
 
 /**
- * The safety rail that keeps the platform from being left without an enabled platform admin. Revoking the role,
- * disabling or deleting an account, and telling a client whether a revoke would be accepted all read it from here,
- * so they cannot disagree.
+ * The safety rail that keeps the platform from being left without an enabled platform admin. Revoking the role and
+ * telling a client whether a revoke would be accepted both read it from here, so they cannot disagree.
  */
 public final class LastPlatformAdminRule {
 
@@ -28,7 +27,7 @@ public final class LastPlatformAdminRule {
 
     /**
      * As {@link #blocksRevocation(User, long)}, counting the enabled platform admins only when the target is one of
-     * them. Disabling or deleting an account takes the role away from it as revoking does, so the same rule applies.
+     * them.
      */
     public static boolean blocksRevocation(User target, LongSupplier enabledPlatformAdmins) {
         return target.isPlatformAdmin() && target.isEnabled() && enabledPlatformAdmins.getAsLong() <= 1;

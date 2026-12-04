@@ -19,6 +19,7 @@ import org.lucoenergia.conluz.domain.consumption.datadis.get.GetDatadisConsumpti
 import org.lucoenergia.conluz.domain.consumption.datadis.get.GetDatadisConsumptionService;
 import org.lucoenergia.conluz.domain.consumption.datadis.get.PublishedMonthlyConsumptionReader;
 import org.lucoenergia.conluz.domain.consumption.savings.SupplySavingsCalculator;
+import org.lucoenergia.conluz.domain.datadis.DatadisHourlyRecord;
 import org.lucoenergia.conluz.domain.shared.SupplyId;
 import org.lucoenergia.conluz.domain.shared.time.ZoneResolver;
 import org.lucoenergia.conluz.infrastructure.shared.time.DateConverter;
@@ -33,10 +34,12 @@ import java.time.OffsetDateTime;
 import java.time.Period;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 
 @Service
 @Transactional(readOnly = true)
@@ -106,11 +109,85 @@ public class GetDatadisConsumptionServiceImpl implements GetDatadisConsumptionSe
                 .toList();
     }
 
+    /**
+     * The stored yearly points of the range, each cut to the hours the supply was in its community (SEM-005). A year
+     * the supply spent wholly in its community keeps its stored point. A year it spent partly out of it is summed
+     * again from its hourly records in the hours it was in, as the stored point sums every record of the year; one
+     * with no such record, or spent wholly out of it, gets no point, as a year with no record gets none.
+     */
     @Override
     public List<DatadisConsumption> getYearlyConsumptionBySupply(SupplyId supplyId, OffsetDateTime startDate,
                                                                   OffsetDateTime endDate) {
         Supply supply = getSupplyOrThrow(supplyId);
-        return getDatadisConsumptionRepository.getYearlyConsumptionsByRangeOfDates(supply, startDate, endDate);
+        List<DatadisConsumption> stored = getDatadisConsumptionRepository.getYearlyConsumptionsByRangeOfDates(
+                supply, startDate, endDate);
+        if (stored.isEmpty()) {
+            return stored;
+        }
+        ZoneId zone = zoneResolver.resolveZoneIdForSupply(supplyId.getId());
+        List<Integer> years = stored.stream().map(GetDatadisConsumptionServiceImpl::yearOf).toList();
+        Instant from = LocalDate.of(years.stream().min(Integer::compare).orElseThrow(), 1, 1)
+                .atStartOfDay(zone).toInstant();
+        Instant toExclusive = LocalDate.of(years.stream().max(Integer::compare).orElseThrow() + 1, 1, 1)
+                .atStartOfDay(zone).toInstant();
+        SupplyActivity activity = supplyActivityResolver.activity(List.of(supplyId), from, toExclusive, zone)
+                .get(supplyId);
+
+        List<DatadisConsumption> clipped = new ArrayList<>();
+        for (int i = 0; i < stored.size(); i++) {
+            Instant yearFrom = LocalDate.of(years.get(i), 1, 1).atStartOfDay(zone).toInstant();
+            Instant yearTo = LocalDate.of(years.get(i) + 1, 1, 1).atStartOfDay(zone).toInstant();
+            SupplyActivity yearActivity = activity.within(yearFrom, yearTo);
+            if (yearActivity.isActiveThroughout()) {
+                clipped.add(stored.get(i));
+            } else if (yearActivity.isActiveInPeriod()) {
+                sumOfActiveHours(supply, stored.get(i), yearFrom, yearTo, yearActivity, zone)
+                        .ifPresent(clipped::add);
+            }
+        }
+        return clipped;
+    }
+
+    private static int yearOf(DatadisConsumption point) {
+        return DateConverter.convertStringToLocalDate(point.getDate()).getYear();
+    }
+
+    /**
+     * The year's hourly records in the hours the supply was in its community, summed as the stored yearly point sums
+     * them: every energy field, a missing one counting as zero, and the obtain method of the last record.
+     */
+    private Optional<DatadisConsumption> sumOfActiveHours(Supply supply, DatadisConsumption storedPoint,
+                                                          Instant yearFrom, Instant yearTo,
+                                                          SupplyActivity yearActivity, ZoneId zone) {
+        List<DatadisHourlyRecord<DatadisConsumption>> records = getDatadisConsumptionRepository
+                .getHourlyRecordsByPeriod(supply, yearFrom.atZone(zone).toOffsetDateTime(),
+                        yearTo.atZone(zone).toOffsetDateTime())
+                .stream()
+                .filter(record -> yearActivity.isActiveAt(record.instant()))
+                .toList();
+        if (records.isEmpty()) {
+            return Optional.empty();
+        }
+        DatadisConsumption sum = new DatadisConsumption();
+        sum.setCups(storedPoint.getCups());
+        sum.setDate(storedPoint.getDate());
+        sum.setTime(storedPoint.getTime());
+        sum.setConsumptionKWh(sumOf(records, DatadisConsumption::getConsumptionKWh));
+        sum.setSelfConsumptionEnergyKWh(sumOf(records, DatadisConsumption::getSelfConsumptionEnergyKWh));
+        sum.setSurplusEnergyKWh(sumOf(records, DatadisConsumption::getSurplusEnergyKWh));
+        sum.setGenerationEnergyKWh(sumOf(records, DatadisConsumption::getGenerationEnergyKWh));
+        sum.setObtainMethod(records.get(records.size() - 1).record().getObtainMethod());
+        return Optional.of(sum);
+    }
+
+    private static Float sumOf(List<DatadisHourlyRecord<DatadisConsumption>> records,
+                               Function<DatadisConsumption, Float> field) {
+        double total = 0;
+        for (DatadisHourlyRecord<DatadisConsumption> record : records) {
+            Float value = field.apply(record.record());
+            total += value == null ? 0 : value;
+        }
+        return (float) total;
     }
 
     @Override

@@ -5,9 +5,12 @@ import org.lucoenergia.conluz.domain.admin.community.CommunityRole;
 import org.lucoenergia.conluz.domain.admin.community.MembershipNotFoundException;
 import org.lucoenergia.conluz.domain.admin.community.get.GetCommunityRepository;
 import org.lucoenergia.conluz.domain.admin.community.membership.DisableMembershipService;
+import org.lucoenergia.conluz.domain.admin.community.membership.GetMembershipsRepository;
 import org.lucoenergia.conluz.domain.admin.community.membership.SetMembershipEnabledRepository;
 import org.lucoenergia.conluz.domain.admin.community.membership.lock.LockMembershipRepository;
 import org.lucoenergia.conluz.domain.admin.user.lock.LockUserRepository;
+import org.lucoenergia.conluz.domain.admin.user.token.OneTimeTokenPurpose;
+import org.lucoenergia.conluz.domain.admin.user.token.RevokeOneTimeTokenService;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,15 +29,21 @@ public class DisableMembershipServiceImpl implements DisableMembershipService {
     private final LockUserRepository lockUserRepository;
     private final LockMembershipRepository lockMembershipRepository;
     private final SetMembershipEnabledRepository setMembershipEnabledRepository;
+    private final GetMembershipsRepository getMembershipsRepository;
+    private final RevokeOneTimeTokenService revokeOneTimeTokenService;
 
     public DisableMembershipServiceImpl(GetCommunityRepository getCommunityRepository,
                                         LockUserRepository lockUserRepository,
                                         LockMembershipRepository lockMembershipRepository,
-                                        SetMembershipEnabledRepository setMembershipEnabledRepository) {
+                                        SetMembershipEnabledRepository setMembershipEnabledRepository,
+                                        GetMembershipsRepository getMembershipsRepository,
+                                        RevokeOneTimeTokenService revokeOneTimeTokenService) {
         this.getCommunityRepository = getCommunityRepository;
         this.lockUserRepository = lockUserRepository;
         this.lockMembershipRepository = lockMembershipRepository;
         this.setMembershipEnabledRepository = setMembershipEnabledRepository;
+        this.getMembershipsRepository = getMembershipsRepository;
+        this.revokeOneTimeTokenService = revokeOneTimeTokenService;
     }
 
     @Override
@@ -50,7 +59,13 @@ public class DisableMembershipServiceImpl implements DisableMembershipService {
                 false)) {
             throw new MembershipNotFoundException(communityId, userId.getId());
         }
+        // A disabled membership keeps no usable link (MEM-043): its token rows are taken after the membership lock
+        boolean invitationRevoked = getMembershipsRepository.findByUserIdAndCommunityId(userId.getId(), communityId)
+                .orElseThrow(() -> new MembershipNotFoundException(communityId, userId.getId()))
+                .isPending()
+                && revokeOneTimeTokenService.revokeForMembership(userId, communityId, OneTimeTokenPurpose.INVITATION);
 
-        LOGGER.info("Membership disabled: userId={}, communityId={}", userId.getId(), communityId);
+        LOGGER.info("Membership disabled: userId={}, communityId={}, invitationRevoked={}", userId.getId(), communityId,
+                invitationRevoked);
     }
 }

@@ -178,6 +178,40 @@ public class DatadisConsumptionInfluxFixture {
     }
 
     /**
+     * Writes a yearly pre-aggregate point for the CUPS directly, stamped at local midnight of 1 January as the
+     * production aggregation stamps it, without summing any monthly point: a year aggregated from data that has
+     * changed since.
+     */
+    public void writeYearlyAggregate(String cups, int year, ZoneId zone, double consumptionKWh,
+                                     double selfConsumptionEnergyKWh, double surplusEnergyKWh) {
+        try (InfluxDB connection = influxDbConnectionManager.getConnection()) {
+            BatchPoints batchPoints = influxDbConnectionManager.createBatchPoints();
+            batchPoints.point(Point.measurement(DatadisConfigEntity.CONSUMPTION_KWH_YEAR_MEASUREMENT)
+                    .time(LocalDate.of(year, 1, 1).atStartOfDay(zone).toInstant().toEpochMilli(),
+                            TimeUnit.MILLISECONDS)
+                    .tag("cups", cups)
+                    .addField("consumption_kwh", consumptionKWh)
+                    .addField("self_consumption_energy_kwh", selfConsumptionEnergyKWh)
+                    .addField("surplus_energy_kwh", surplusEnergyKWh)
+                    .addField("generation_energy_kwh", 0.0)
+                    .addField("obtain_method", "Real")
+                    .build());
+            connection.write(batchPoints);
+        }
+    }
+
+    /**
+     * Removes the yearly pre-aggregates of the CUPS.
+     */
+    public void clearYearlyAggregates(String cups) {
+        try (InfluxDB connection = influxDbConnectionManager.getConnection()) {
+            connection.query(new Query(String.format(
+                    "DROP SERIES FROM \"%s\" WHERE \"cups\" = '%s'",
+                    DatadisConfigEntity.CONSUMPTION_KWH_YEAR_MEASUREMENT, cups)));
+        }
+    }
+
+    /**
      * Reads the monthly pre-aggregates of the CUPS stamped from {@code from}, included, to
      * {@code toExclusive}, with each figure as the {@code Float} the hourly records are stored as.
      */

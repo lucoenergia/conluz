@@ -1570,6 +1570,13 @@
           "platformCapabilities" : {
             "$ref" : "#/components/schemas/PlatformCapabilitiesResponse",
             "description" : "What the caller may do on the platform as a whole, independently of any one resource."
+          },
+          "suspendedMemberships" : {
+            "description" : "The caller's memberships that are accepted and disabled, apart from the active ones in `memberships`: the communities that have suspended the caller's access. A pending membership is never listed, disabled or not. Empty when there is none.",
+            "items" : {
+              "$ref" : "#/components/schemas/SuspendedMembershipResponse"
+            },
+            "type" : "array"
           }
         },
         "required" : [
@@ -1585,7 +1592,8 @@
           "number",
           "personalId",
           "phoneNumber",
-          "platformCapabilities"
+          "platformCapabilities",
+          "suspendedMemberships"
         ],
         "type" : "object"
       },
@@ -6987,8 +6995,9 @@
             ]
           },
           "status" : {
-            "description" : "Whether today's assigned production can be shown, the first that applies of: NO_COEFFICIENT_TODAY: the supply has no partition coefficient in force at any instant of today so far, in any plant. NOT_AVAILABLE: none of the plants where it has one has an enabled Huawei configuration. NO_DATA_TODAY: at least one of them has an enabled configuration, but none has an inverter snapshot of today. AVAILABLE otherwise. Every other field is null unless the status is AVAILABLE.",
+            "description" : "Whether today's assigned production can be shown, the first that applies of: OUT_OF_COMMUNITY_TODAY: the supply is out of its community today, disabled from today or an earlier date. NO_COEFFICIENT_TODAY: the supply has no partition coefficient in force at any instant of today so far, in any plant. NOT_AVAILABLE: none of the plants where it has one has an enabled Huawei configuration. NO_DATA_TODAY: at least one of them has an enabled configuration, but none has an inverter snapshot of today. AVAILABLE otherwise. Every other field is null unless the status is AVAILABLE.",
             "enum" : [
+              "OUT_OF_COMMUNITY_TODAY",
               "NO_COEFFICIENT_TODAY",
               "NOT_AVAILABLE",
               "NO_DATA_TODAY",
@@ -7239,6 +7248,19 @@
         "required" : [
           "failedSources",
           "outcome"
+        ],
+        "type" : "object"
+      },
+      "SuspendedMembershipResponse" : {
+        "description" : "A membership of the caller that is accepted and disabled: the community has suspended their access to it. Only the community's contact may be read (getCommunityContact).",
+        "properties" : {
+          "community" : {
+            "$ref" : "#/components/schemas/CommunityReferenceResponse",
+            "description" : "The community the membership belongs to."
+          }
+        },
+        "required" : [
+          "community"
         ],
         "type" : "object"
       },
@@ -7779,14 +7801,6 @@
       "UserCapabilitiesResponse" : {
         "description" : "What the caller may do with this user.",
         "properties" : {
-          "canDisable" : {
-            "description" : "Whether the caller may disable this user. Always false when the user is the caller. False on any other user, for every caller: nobody may disable another user's account; a community admin disables the membership instead.",
-            "type" : "boolean"
-          },
-          "canEnable" : {
-            "description" : "Whether the caller may enable this user. Always false when the user is the caller. False on any other user, for every caller: nobody may enable another user's account.",
-            "type" : "boolean"
-          },
           "canListSupplies" : {
             "description" : "Whether the caller may list this user's supplies (GET /api/v1/users/{userId}/supplies). Deliberately narrower than canRead: reading a user is not reading their supply data, so a community admin may list only the supplies in the communities they administer. Predicts whether the call is allowed, not what it returns: the listing carries only the supplies the caller may read one by one — all of them for the user themselves, otherwise those in communities the caller administers.",
             "type" : "boolean"
@@ -7801,8 +7815,6 @@
           }
         },
         "required" : [
-          "canDisable",
-          "canEnable",
           "canListSupplies",
           "canRead",
           "canRevokePlatformAdmin"
@@ -8931,7 +8943,7 @@
     },
     "/api/v1/communities/{communityId}/admins/{userId}/disable" : {
       "post" : {
-        "description" : "Disables a community admin's membership of this community: from the admin's next request it grants no access to this community, while their other communities are unaffected. Only the membership is written, never the account. Disabling a disabled membership changes nothing. Only memberships with the COMMUNITY_ADMIN role: any other is answered 404. Only a platform admin may disable them.\n",
+        "description" : "Disables a community admin's membership of this community: from the admin's next request it grants no access to this community, while their other communities are unaffected. Only the membership is written, never the account. Disabling a disabled membership changes nothing. A pending membership's invitation link is revoked in the same request; enabling the membership again issues none, so the invitation must be resent. Only memberships with the COMMUNITY_ADMIN role: any other is answered 404. Only a platform admin may disable them, and never their own membership: that request is refused with 403 and changes nothing.\n",
         "operationId" : "disableCommunityAdmin",
         "parameters" : [
           {
@@ -9060,7 +9072,7 @@
     },
     "/api/v1/communities/{communityId}/admins/{userId}/enable" : {
       "post" : {
-        "description" : "Enables a community admin's membership of this community, so that it grants admin access again once it is accepted. Only the membership is written, never the account. Enabling an enabled membership changes nothing. Only memberships with the COMMUNITY_ADMIN role: any other is answered 404. Only a platform admin may enable them.\n",
+        "description" : "Enables a community admin's membership of this community, so that it grants admin access again once it is accepted. Only the membership is written, never the account. Enabling an enabled membership changes nothing. No invitation link is issued: a pending membership's invitation must be resent. Only memberships with the COMMUNITY_ADMIN role: any other is answered 404. Only a platform admin may enable them, and never their own membership: that request is refused with 403 and changes nothing.\n",
         "operationId" : "enableCommunityAdmin",
         "parameters" : [
           {
@@ -10795,7 +10807,7 @@
     },
     "/api/v1/communities/{communityId}/contact" : {
       "get" : {
-        "description" : "Returns how the members of the community can contact it: its phone numbers, email addresses and postal addresses, in the order the community admins listed them. The list is empty if the community has none.\n\nOnly the active members of the community and platform admins may read them; anyone else is answered 404, so the response does not reveal whether the community exists.\n",
+        "description" : "Returns how the members of the community can contact it: its phone numbers, email addresses and postal addresses, in the order the community admins listed them. The list is empty if the community has none.\n\nOnly the active members of the community and platform admins may read them, and also a person whose accepted membership of the community is suspended, so that they learn whom to contact; anyone else is answered 404, so the response does not reveal whether the community exists.\n",
         "operationId" : "getCommunityContact",
         "parameters" : [
           {
@@ -13428,7 +13440,7 @@
     },
     "/api/v1/communities/{communityId}/memberships/{userId}/disable" : {
       "post" : {
-        "description" : "Disables a member's membership of this community: from the member's next request it grants no access to this community, while their other communities are unaffected, and no invitation is sent to it. Only the membership is written, never the account, which the person shares with their other communities. Disabling a disabled membership changes nothing.\n\nThis is how a community suspends a member: a community admin cannot disable the account itself (`POST /api/v1/users/{userId}/disable`).\n\nOnly memberships with the COMMUNITY_MEMBER role, pending or accepted: a membership with any other role, or none, is answered 404. Admin memberships are disabled by the platform admin (`POST /api/v1/communities/{communityId}/admins/{userId}/disable`).\n\n**Required: Community Admin of this community.** A platform admin who is not one is refused with 403.\n",
+        "description" : "Disables a member's membership of this community: from the member's next request it grants no access to this community, while their other communities are unaffected, and no invitation is sent to it. Only the membership is written, never the account, which the person shares with their other communities. Disabling a disabled membership changes nothing. A pending membership's invitation link is revoked in the same request; enabling the membership again issues none, so the invitation must be resent.\n\nThis is how a community suspends a member: no operation disables the account itself.\n\nOnly memberships with the COMMUNITY_MEMBER role, pending or accepted: a membership with any other role, or none, is answered 404. Admin memberships are disabled by the platform admin (`POST /api/v1/communities/{communityId}/admins/{userId}/disable`).\n\n**Required: Community Admin of this community.** A platform admin who is not one is refused with 403. Nobody may disable their own membership: that request is refused with 403 and changes nothing.\n",
         "operationId" : "disableMembership",
         "parameters" : [
           {
@@ -13557,7 +13569,7 @@
     },
     "/api/v1/communities/{communityId}/memberships/{userId}/enable" : {
       "post" : {
-        "description" : "Enables a member's membership of this community, so that it grants access to this community again once it is accepted. Only the membership is written, never the account, which the person shares with their other communities. Enabling an enabled membership changes nothing.\n\nOnly memberships with the COMMUNITY_MEMBER role, pending or accepted: a membership with any other role, or none, is answered 404. Admin memberships are enabled by the platform admin (`POST /api/v1/communities/{communityId}/admins/{userId}/enable`).\n\n**Required: Community Admin of this community.** A platform admin who is not one is refused with 403.\n",
+        "description" : "Enables a member's membership of this community, so that it grants access to this community again once it is accepted. Only the membership is written, never the account, which the person shares with their other communities. Enabling an enabled membership changes nothing. No invitation link is issued: a pending membership's invitation must be resent.\n\nOnly memberships with the COMMUNITY_MEMBER role, pending or accepted: a membership with any other role, or none, is answered 404. Admin memberships are enabled by the platform admin (`POST /api/v1/communities/{communityId}/admins/{userId}/enable`).\n\n**Required: Community Admin of this community.** A platform admin who is not one is refused with 403. Nobody may enable their own membership: that request is refused with 403 and changes nothing.\n",
         "operationId" : "enableMembership",
         "parameters" : [
           {
@@ -26093,7 +26105,7 @@
     },
     "/api/v1/supplies/{supplyId}/consumption/yearly" : {
       "get" : {
-        "description" : "This endpoint retrieves yearly consumption data from Datadis for a specific supply within a given date range.\n\n**Authorization Rules:**\n- Community Admins can retrieve consumption data for any supply they administer\n- Supply owners can only retrieve consumption data for their own supplies\n\nThe consumption data includes:\n- Energy taken from the grid\n- Surplus energy (energy sent to grid)\n- Self-consumption energy\n- Obtain method (Real/Estimated)\n\nData is aggregated by year within the specified date range.\n\n**`date` and `time`:** `date` is 1 January and `time` is `00:00`: the local midnight,\nin the time zone the application is configured with, at which the year starts.\n\n**Time zone:** each year covers the local calendar year of the time zone the\napplication is configured with, not the UTC one, so its total includes the first\nand last local hours of the year and nothing from its neighbours.\n\n**Range bounds:** `startDate` and `endDate` are both inclusive, and they select\npre-aggregated points by the instant each one is stamped at, which is local\nmidnight on the first day of its year. Pass them with the zone's offset to\nselect the years intended: local `2023-01-01T00:00:00+01:00` is\n`2022-12-31T23:00:00Z`, so a bound expressed in UTC can select one year too few\nor too many.\n",
+        "description" : "This endpoint retrieves yearly consumption data from Datadis for a specific supply within a given date range.\n\n**Authorization Rules:**\n- Community Admins can retrieve consumption data for any supply they administer\n- Supply owners can only retrieve consumption data for their own supplies\n\nThe consumption data includes:\n- Energy taken from the grid\n- Surplus energy (energy sent to grid)\n- Self-consumption energy\n- Obtain method (Real/Estimated)\n\nData is aggregated by year within the specified date range.\n\n**Supply out of its community:** a year the supply spent wholly in its community is the\nstored yearly total. A year it spent partly out of it counts only its hourly records in\nthe hours it was in it, and a year it spent wholly out of it is left out, as a year with\nno record is.\n\n**`date` and `time`:** `date` is 1 January and `time` is `00:00`: the local midnight,\nin the time zone the application is configured with, at which the year starts.\n\n**Time zone:** each year covers the local calendar year of the time zone the\napplication is configured with, not the UTC one, so its total includes the first\nand last local hours of the year and nothing from its neighbours.\n\n**Range bounds:** `startDate` and `endDate` are both inclusive, and they select\npre-aggregated points by the instant each one is stamped at, which is local\nmidnight on the first day of its year. Pass them with the zone's offset to\nselect the years intended: local `2023-01-01T00:00:00+01:00` is\n`2022-12-31T23:00:00Z`, so a bound expressed in UTC can select one year too few\nor too many.\n",
         "operationId" : "getSupplyYearlyConsumption",
         "parameters" : [
           {
@@ -26820,7 +26832,7 @@
     },
     "/api/v1/supplies/{supplyId}/energy-today" : {
       "get" : {
-        "description" : "Derives the share of today's production assigned to the supply point from the real-time\nsnapshots the Huawei inverters of its plants report about every 5 minutes, and from the\nsupply's partition coefficients. \"Today\" is the current local day in the community's time\nzone, from local midnight. The plants used are those where the supply has a partition\ncoefficient in force at some instant of today so far, an enabled Huawei configuration and\nat least one snapshot of today. No plant, station code, provider code or credential is\nreported.\n\nThis is derived from inverter data: the gross output the inverter measures. It may differ\nfrom the distributor's figures and is never summed with the energy metrics or energy series\nfigures.\n\n- `production.status`, the first that applies: `NO_COEFFICIENT_TODAY` when the supply has\n  no partition coefficient in force at any instant of today so far, in any plant;\n  `NOT_AVAILABLE` when none of those plants has an enabled Huawei configuration;\n  `NO_DATA_TODAY` when at least one has, but none has a snapshot of today; and `AVAILABLE`\n  otherwise. Every other field of `production` is `null` unless the status is `AVAILABLE`.\n- Intervals: per plant, one interval from local midnight to the first snapshot of today,\n  then one per pair of consecutive snapshots. Each interval's energy is counted from the\n  inverter day counter, with the same carry-over rule as `getPlantInverterProductionToday`,\n  and multiplied by the supply's partition coefficient in that plant in force at the\n  interval's start, 0 when none is.\n- `assignedEnergyKWh`: the sum over every interval of every plant used. Intervals longer\n  than 15 minutes, the gaps of the curve, are included.\n- `assignedPowerCurve`: one point per fixed 5-minute slot from local midnight, at the slot's\n  end, for every slot ending at or before `lastUpdatedAt`: the assigned energy of the slot\n  divided by its 5 minutes, in kW. An interval's energy is split over the slots it overlaps\n  in proportion to the time overlapped. A slot is `null` when an interval longer than 15\n  minutes overlaps it, or when the snapshots of a plant used do not cover all of it.\n- With several plants, energy and power are the sums over them.\n- `currentAssignedPowerKW` is the value of the last point of the curve, and\n  `currentPlantPowerKW` the power of the plants used in that same slot, before applying\n  any partition coefficient.\n- `lastUpdatedAt`: the latest snapshot of today across the plants used. `stale`: whether it\n  is more than 15 minutes old; one exactly 15 minutes old is not stale.\n\nEnergy and power are rounded to 3 decimals, after computing.\n\n**Required: the caller can read the supply** (the supply's `canRead` capability): its owner,\nwhile their membership in the supply's community is active, or an active community admin\nof that community. Every other caller, a member of the same community, a member of another\ncommunity and a platform admin who is not a member included, is answered 404, as is a\nsupply that does not exist.\n",
+        "description" : "Derives the share of today's production assigned to the supply point from the real-time\nsnapshots the Huawei inverters of its plants report about every 5 minutes, and from the\nsupply's partition coefficients. \"Today\" is the current local day in the community's time\nzone, from local midnight. The plants used are those where the supply has a partition\ncoefficient in force at some instant of today so far, an enabled Huawei configuration and\nat least one snapshot of today. No plant, station code, provider code or credential is\nreported.\n\nThis is derived from inverter data: the gross output the inverter measures. It may differ\nfrom the distributor's figures and is never summed with the energy metrics or energy series\nfigures.\n\n- `production.status`, the first that applies: `OUT_OF_COMMUNITY_TODAY` when the supply is\n  out of its community today, disabled from today or an earlier date;\n  `NO_COEFFICIENT_TODAY` when the supply has no partition coefficient in force at any\n  instant of today so far, in any plant; `NOT_AVAILABLE` when none of those plants has an\n  enabled Huawei configuration; `NO_DATA_TODAY` when at least one has, but none has a\n  snapshot of today; and `AVAILABLE` otherwise. Every other field of `production` is\n  `null` unless the status is `AVAILABLE`.\n- Intervals: per plant, one interval from local midnight to the first snapshot of today,\n  then one per pair of consecutive snapshots. Each interval's energy is counted from the\n  inverter day counter, with the same carry-over rule as `getPlantInverterProductionToday`,\n  and multiplied by the supply's partition coefficient in that plant in force at the\n  interval's start, 0 when none is.\n- `assignedEnergyKWh`: the sum over every interval of every plant used. Intervals longer\n  than 15 minutes, the gaps of the curve, are included.\n- `assignedPowerCurve`: one point per fixed 5-minute slot from local midnight, at the slot's\n  end, for every slot ending at or before `lastUpdatedAt`: the assigned energy of the slot\n  divided by its 5 minutes, in kW. An interval's energy is split over the slots it overlaps\n  in proportion to the time overlapped. A slot is `null` when an interval longer than 15\n  minutes overlaps it, or when the snapshots of a plant used do not cover all of it.\n- With several plants, energy and power are the sums over them.\n- `currentAssignedPowerKW` is the value of the last point of the curve, and\n  `currentPlantPowerKW` the power of the plants used in that same slot, before applying\n  any partition coefficient.\n- `lastUpdatedAt`: the latest snapshot of today across the plants used. `stale`: whether it\n  is more than 15 minutes old; one exactly 15 minutes old is not stale.\n\nEnergy and power are rounded to 3 decimals, after computing.\n\n**Required: the caller can read the supply** (the supply's `canRead` capability): its owner,\nwhile their membership in the supply's community is active, or an active community admin\nof that community. Every other caller, a member of the same community, a member of another\ncommunity and a platform admin who is not a member included, is answered 404, as is a\nsupply that does not exist.\n",
         "operationId" : "getSupplyEnergyToday",
         "parameters" : [
           {
@@ -27520,438 +27532,6 @@
           }
         ],
         "summary" : "Returns the coefficients that were active at the given point in time, one per plant.",
-        "tags" : [
-          "Supplies"
-        ]
-      }
-    },
-    "/api/v1/supplies/{supplyId}/production/daily" : {
-      "get" : {
-        "deprecated" : true,
-        "description" : "Deprecated: use `getSupplyEnergyMetrics` and the supply consumption series (`assignedProductionKWh`).\n\nThis endpoint retrieves daily energy production data assigned to a specific supply point within a given date interval. The production values are calculated by multiplying the total production by the supply's partition coefficient. This endpoint is useful for tracking the energy production allocated to individual supply points in the energy community. **Required: the supply owner or a Community Admin of the supply's community.**",
-        "operationId" : "getSupplyDailyProduction",
-        "parameters" : [
-          {
-            "in" : "path",
-            "name" : "supplyId",
-            "required" : true,
-            "schema" : {
-              "format" : "uuid",
-              "type" : "string"
-            }
-          },
-          {
-            "in" : "query",
-            "name" : "startDate",
-            "required" : true,
-            "schema" : {
-              "format" : "date-time",
-              "type" : "string"
-            }
-          },
-          {
-            "in" : "query",
-            "name" : "endDate",
-            "required" : true,
-            "schema" : {
-              "format" : "date-time",
-              "type" : "string"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "items" : {
-                    "$ref" : "#/components/schemas/ProductionByTime"
-                  },
-                  "type" : "array"
-                }
-              }
-            },
-            "description" : "Query executed successfully"
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "The request contains invalid data.",
-                  "status" : 400,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "The request contains invalid data."
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "You are not authorized to make this request.",
-                  "status" : 401,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "You are not authorized to make this request."
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "examples" : {
-                  "Not authorized" : {
-                    "description" : "Not authorized",
-                    "value" : {
-                      "message" : "You are not authorized to make this request.",
-                      "status" : 403,
-                      "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                    }
-                  },
-                  "Password change required" : {
-                    "description" : "Password change required",
-                    "value" : {
-                      "errors" : [
-                        {
-                          "code" : "USER_PASSWORD_CHANGE_REQUIRED",
-                          "message" : "You must change your password before you can continue.",
-                          "params" : null
-                        }
-                      ],
-                      "message" : "You must change your password before you can continue.",
-                      "status" : 403,
-                      "timestamp" : "2026-10-06T10:10:25.534035352+02:00",
-                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                    }
-                  }
-                },
-                "schema" : {
-                  "$ref" : "#/components/schemas/RestError"
-                }
-              }
-            },
-            "description" : "You are not authorized to make this request, or your password must be changed first (`USER_PASSWORD_CHANGE_REQUIRED`): while `mustChangePassword` is true on `GET /api/v1/users/current`, every request other than reading the current user, changing the password and logging out is refused."
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "The requested data can not be found. Please check you are authorised or this content exists.",
-                  "status" : 404,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "The requested data can not be found. Please check you are authorised or this content exists."
-          },
-          "500" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "There was a problem processing your request.",
-                  "status" : 500,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "There was a problem processing your request."
-          }
-        },
-        "summary" : "Retrieves daily production data assigned to a specific supply",
-        "tags" : [
-          "Supplies"
-        ]
-      }
-    },
-    "/api/v1/supplies/{supplyId}/production/hourly" : {
-      "get" : {
-        "deprecated" : true,
-        "description" : "Deprecated: use `getSupplyEnergyMetrics` and the supply consumption series (`assignedProductionKWh`).\n\nThis endpoint retrieves hourly energy production data assigned to a specific supply point within a given date interval. The production values are calculated by multiplying the total production by the supply's partition coefficient. This endpoint is useful for tracking the energy production allocated to individual supply points in the energy community. **Required: the supply owner or a Community Admin of the supply's community.**",
-        "operationId" : "getSupplyHourlyProduction",
-        "parameters" : [
-          {
-            "in" : "path",
-            "name" : "supplyId",
-            "required" : true,
-            "schema" : {
-              "format" : "uuid",
-              "type" : "string"
-            }
-          },
-          {
-            "in" : "query",
-            "name" : "startDate",
-            "required" : true,
-            "schema" : {
-              "format" : "date-time",
-              "type" : "string"
-            }
-          },
-          {
-            "in" : "query",
-            "name" : "endDate",
-            "required" : true,
-            "schema" : {
-              "format" : "date-time",
-              "type" : "string"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "items" : {
-                    "$ref" : "#/components/schemas/ProductionByTime"
-                  },
-                  "type" : "array"
-                }
-              }
-            },
-            "description" : "Query executed successfully"
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "The request contains invalid data.",
-                  "status" : 400,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "The request contains invalid data."
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "You are not authorized to make this request.",
-                  "status" : 401,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "You are not authorized to make this request."
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "examples" : {
-                  "Not authorized" : {
-                    "description" : "Not authorized",
-                    "value" : {
-                      "message" : "You are not authorized to make this request.",
-                      "status" : 403,
-                      "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                    }
-                  },
-                  "Password change required" : {
-                    "description" : "Password change required",
-                    "value" : {
-                      "errors" : [
-                        {
-                          "code" : "USER_PASSWORD_CHANGE_REQUIRED",
-                          "message" : "You must change your password before you can continue.",
-                          "params" : null
-                        }
-                      ],
-                      "message" : "You must change your password before you can continue.",
-                      "status" : 403,
-                      "timestamp" : "2026-10-06T10:10:25.534035352+02:00",
-                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                    }
-                  }
-                },
-                "schema" : {
-                  "$ref" : "#/components/schemas/RestError"
-                }
-              }
-            },
-            "description" : "You are not authorized to make this request, or your password must be changed first (`USER_PASSWORD_CHANGE_REQUIRED`): while `mustChangePassword` is true on `GET /api/v1/users/current`, every request other than reading the current user, changing the password and logging out is refused."
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "The requested data can not be found. Please check you are authorised or this content exists.",
-                  "status" : 404,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "The requested data can not be found. Please check you are authorised or this content exists."
-          },
-          "500" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "There was a problem processing your request.",
-                  "status" : 500,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "There was a problem processing your request."
-          }
-        },
-        "summary" : "Retrieves hourly production data assigned to a specific supply",
-        "tags" : [
-          "Supplies"
-        ]
-      }
-    },
-    "/api/v1/supplies/{supplyId}/production/monthly" : {
-      "get" : {
-        "deprecated" : true,
-        "description" : "Deprecated: use `getSupplyEnergyMetrics` and the supply consumption series (`assignedProductionKWh`).\n\nThis endpoint retrieves monthly energy production data assigned to a specific supply point within a given date interval. The production values are calculated by multiplying the total production by the supply's partition coefficient. This endpoint is useful for tracking the energy production allocated to individual supply points in the energy community. **Required: the supply owner or a Community Admin of the supply's community.**",
-        "operationId" : "getSupplyMonthlyProduction",
-        "parameters" : [
-          {
-            "in" : "path",
-            "name" : "supplyId",
-            "required" : true,
-            "schema" : {
-              "format" : "uuid",
-              "type" : "string"
-            }
-          },
-          {
-            "in" : "query",
-            "name" : "startDate",
-            "required" : true,
-            "schema" : {
-              "format" : "date-time",
-              "type" : "string"
-            }
-          },
-          {
-            "in" : "query",
-            "name" : "endDate",
-            "required" : true,
-            "schema" : {
-              "format" : "date-time",
-              "type" : "string"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "items" : {
-                    "$ref" : "#/components/schemas/ProductionByTime"
-                  },
-                  "type" : "array"
-                }
-              }
-            },
-            "description" : "Query executed successfully"
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "The request contains invalid data.",
-                  "status" : 400,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "The request contains invalid data."
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "You are not authorized to make this request.",
-                  "status" : 401,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "You are not authorized to make this request."
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "examples" : {
-                  "Not authorized" : {
-                    "description" : "Not authorized",
-                    "value" : {
-                      "message" : "You are not authorized to make this request.",
-                      "status" : 403,
-                      "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                    }
-                  },
-                  "Password change required" : {
-                    "description" : "Password change required",
-                    "value" : {
-                      "errors" : [
-                        {
-                          "code" : "USER_PASSWORD_CHANGE_REQUIRED",
-                          "message" : "You must change your password before you can continue.",
-                          "params" : null
-                        }
-                      ],
-                      "message" : "You must change your password before you can continue.",
-                      "status" : 403,
-                      "timestamp" : "2026-10-06T10:10:25.534035352+02:00",
-                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                    }
-                  }
-                },
-                "schema" : {
-                  "$ref" : "#/components/schemas/RestError"
-                }
-              }
-            },
-            "description" : "You are not authorized to make this request, or your password must be changed first (`USER_PASSWORD_CHANGE_REQUIRED`): while `mustChangePassword` is true on `GET /api/v1/users/current`, every request other than reading the current user, changing the password and logging out is refused."
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "The requested data can not be found. Please check you are authorised or this content exists.",
-                  "status" : 404,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "The requested data can not be found. Please check you are authorised or this content exists."
-          },
-          "500" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "There was a problem processing your request.",
-                  "status" : 500,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "There was a problem processing your request."
-          }
-        },
-        "summary" : "Retrieves monthly production data assigned to a specific supply",
         "tags" : [
           "Supplies"
         ]
@@ -29128,246 +28708,6 @@
           }
         ],
         "summary" : "Retrieves a single user by ID",
-        "tags" : [
-          "Users"
-        ]
-      }
-    },
-    "/api/v1/users/{userId}/disable" : {
-      "post" : {
-        "description" : "    This endpoint is designed to disable a user within the system by specifying the user's unique identifier in the endpoint path.\n\n    This operation requires proper authentication, through an authentication token, to ensure secure access.\n    **Required: nobody may use it on another user's account, and you cannot disable your own account.** Nobody may disable another user's account: neither a Community Admin, whatever their role in the user's communities (#415), nor a Platform Admin (#446). A caller who cannot see the user is answered 404; one who can is answered 403.\n\n    The account is shared by every community the person belongs to (#415). To suspend a member in one community, enable or disable their membership instead (`POST /api/v1/communities/{communityId}/memberships/{userId}/enable` or `/disable`).\n\n    Upon a successful request, the server responds with an HTTP status code of 200, indicating that the user has been disabled.\n\n    The endpoint provides an effective means to temporarily suspend user accounts or restrict access, crucial for security and user management purposes.\n\n    In cases where the disablement encounters errors, the server returns an appropriate error status code along with a descriptive error message to guide clients in addressing and resolving the issue.\n",
-        "operationId" : "disableUser",
-        "parameters" : [
-          {
-            "in" : "path",
-            "name" : "userId",
-            "required" : true,
-            "schema" : {
-              "format" : "uuid",
-              "type" : "string"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "description" : "User disabled successfully"
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "The request contains invalid data.",
-                  "status" : 400,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "The request contains invalid data."
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "You are not authorized to make this request.",
-                  "status" : 401,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "You are not authorized to make this request."
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "examples" : {
-                  "Not authorized" : {
-                    "description" : "Not authorized",
-                    "value" : {
-                      "message" : "You are not authorized to make this request.",
-                      "status" : 403,
-                      "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                    }
-                  },
-                  "Password change required" : {
-                    "description" : "Password change required",
-                    "value" : {
-                      "errors" : [
-                        {
-                          "code" : "USER_PASSWORD_CHANGE_REQUIRED",
-                          "message" : "You must change your password before you can continue.",
-                          "params" : null
-                        }
-                      ],
-                      "message" : "You must change your password before you can continue.",
-                      "status" : 403,
-                      "timestamp" : "2026-10-06T10:10:25.534035352+02:00",
-                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                    }
-                  }
-                },
-                "schema" : {
-                  "$ref" : "#/components/schemas/RestError"
-                }
-              }
-            },
-            "description" : "You are not authorized to make this request, or your password must be changed first (`USER_PASSWORD_CHANGE_REQUIRED`). Nobody may change another user's account: a caller who can see the user is refused, whatever their role in that user's communities and whether or not they are a platform admin, because the account is shared by every community the person belongs to. While `mustChangePassword` is true on `GET /api/v1/users/current`, every request other than reading the current user, changing the password and logging out is refused."
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "The requested data can not be found. Please check you are authorised or this content exists.",
-                  "status" : 404,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "The requested data can not be found. Please check you are authorised or this content exists."
-          },
-          "500" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "There was a problem processing your request.",
-                  "status" : 500,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "There was a problem processing your request."
-          }
-        },
-        "security" : [
-          {
-            "bearerToken" : [ ]
-          }
-        ],
-        "summary" : "Disables a user by ID",
-        "tags" : [
-          "Users"
-        ]
-      }
-    },
-    "/api/v1/users/{userId}/enable" : {
-      "post" : {
-        "description" : "This endpoint serves the purpose of enabling a previously disabled user within the system, with the user's unique identifier specified in the endpoint path.\n\nProper authentication, through an authentication token, is required for secure access.\n**Required: nobody may use it on another user's account, and you cannot enable your own account.** Nobody may enable another user's account: neither a Community Admin, whatever their role in the user's communities (#415), nor a Platform Admin (#446). A caller who cannot see the user is answered 404; one who can is answered 403.\n\nThe account is shared by every community the person belongs to (#415). To suspend a member in one community, enable or disable their membership instead (`POST /api/v1/communities/{communityId}/memberships/{userId}/enable` or `/disable`).\n\nUpon a successful request, the server responds with an HTTP status code of 200, indicating that the user has been successfully enabled.\n\nThis endpoint provides a crucial mechanism for restoring user access or lifting restrictions, supporting effective user management.\n\nIn situations where the enabling process encounters errors, the server responds with an appropriate error status code, accompanied by a descriptive error message to assist clients in diagnosing and resolving the issue.",
-        "operationId" : "enableUser",
-        "parameters" : [
-          {
-            "in" : "path",
-            "name" : "userId",
-            "required" : true,
-            "schema" : {
-              "format" : "uuid",
-              "type" : "string"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "description" : "User enabled successfully"
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "The request contains invalid data.",
-                  "status" : 400,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "The request contains invalid data."
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "You are not authorized to make this request.",
-                  "status" : 401,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "You are not authorized to make this request."
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "examples" : {
-                  "Not authorized" : {
-                    "description" : "Not authorized",
-                    "value" : {
-                      "message" : "You are not authorized to make this request.",
-                      "status" : 403,
-                      "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                    }
-                  },
-                  "Password change required" : {
-                    "description" : "Password change required",
-                    "value" : {
-                      "errors" : [
-                        {
-                          "code" : "USER_PASSWORD_CHANGE_REQUIRED",
-                          "message" : "You must change your password before you can continue.",
-                          "params" : null
-                        }
-                      ],
-                      "message" : "You must change your password before you can continue.",
-                      "status" : 403,
-                      "timestamp" : "2026-10-06T10:10:25.534035352+02:00",
-                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                    }
-                  }
-                },
-                "schema" : {
-                  "$ref" : "#/components/schemas/RestError"
-                }
-              }
-            },
-            "description" : "You are not authorized to make this request, or your password must be changed first (`USER_PASSWORD_CHANGE_REQUIRED`). Nobody may change another user's account: a caller who can see the user is refused, whatever their role in that user's communities and whether or not they are a platform admin, because the account is shared by every community the person belongs to. While `mustChangePassword` is true on `GET /api/v1/users/current`, every request other than reading the current user, changing the password and logging out is refused."
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "The requested data can not be found. Please check you are authorised or this content exists.",
-                  "status" : 404,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "The requested data can not be found. Please check you are authorised or this content exists."
-          },
-          "500" : {
-            "content" : {
-              "application/json" : {
-                "example" : {
-                  "message" : "There was a problem processing your request.",
-                  "status" : 500,
-                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
-                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
-                }
-              }
-            },
-            "description" : "There was a problem processing your request."
-          }
-        },
-        "security" : [
-          {
-            "bearerToken" : [ ]
-          }
-        ],
-        "summary" : "Enables a user by ID",
         "tags" : [
           "Users"
         ]

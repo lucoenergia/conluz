@@ -73,18 +73,21 @@ class AcceptInvitationAsCurrentUserControllerTest extends BaseInvitationAcceptan
     }
 
     @Test
-    @DisplayName("MEM-018 a disabled membership is accepted by its logged-in account, and still grants no access")
-    void aDisabledMembership_isAccepted_andStillGrantsNoAccess() throws Exception {
+    @DisplayName("MEM-015 an unrevoked link of a disabled membership is refused to its logged-in account, writing nothing")
+    void aDisabledMembershipsLink_isAnInvalidToken_andNothingIsWritten() throws Exception {
         InvitedAccount invited = invitedAccountWithPassword();
         UUID communityId = invited.member().community().getId();
+        // Only the flag, as a membership disabled before MEM-043 revoked its link
         MembershipStateTestSupport.markDisabled(membershipJpaRepository, invited.member().userId(), communityId);
+        Map<String, Object> membershipBefore = membershipRow(invited.member().personalId(), communityId);
         String bearer = loginUser(invited.user());
 
-        acceptAsUser(bearer, invited.member().token(), "192.0.2.32").andExpect(status().isNoContent());
+        acceptAsUser(bearer, invited.member().token(), "192.0.2.32")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].code").value("MEMBERSHIP_INVITATION_TOKEN_INVALID"));
 
-        assertThat(acceptedAt(invited.member().personalId(), communityId)).isNotNull();
-        currentUser(bearer).andExpect(jsonPath("$.memberships['" + communityId + "']").doesNotExist());
-        community(bearer, communityId).andExpect(status().isNotFound());
+        assertThat(membershipRow(invited.member().personalId(), communityId)).isEqualTo(membershipBefore);
+        verify(consumeOneTimeTokenService, never()).consumeForMembership(any(), any());
     }
 
     @Test

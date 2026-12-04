@@ -6,7 +6,7 @@
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → operations `getInstantProduction`, `getHourlyProduction`, `getDailyProduction`, `getMonthlyProduction`, `getYearlyProduction`, `getDatadisHourlyProduction`, `getDatadisDailyProduction`, `getDatadisMonthlyProduction`, `getDatadisYearlyProduction` |
 | **Related ADRs** | — |
-| **Last reviewed against code** | #570 |
+| **Last reviewed against code** | #667 |
 
 ## Purpose
 
@@ -33,9 +33,9 @@ covers only the rule #552 touched.
   applies to both the Huawei and the Datadis variants.
 - **Rationale:** Any active member can call these reads. Accepting any community supply exposes
   other members' coefficient-weighted allocations, which `canReadSupply` protects on the
-  supply-scoped path (`/api/v1/supplies/{supplyId}/production/*`). The 404 does not confirm that a
-  supply the read does not cover exists.
-- **Source:** #552
+  supply's own reads (`getSupplyEnergyMetrics` and the supply consumption series). The 404 does not
+  confirm that a supply the read does not cover exists.
+- **Source:** #552; rationale updated in #667, which removed the supply-scoped production path
 - **Note:** The operations this rule governs are deprecated (#570, API-002). The rule holds while they exist.
 
 **Scenarios**

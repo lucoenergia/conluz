@@ -354,4 +354,23 @@ class CallerMembershipsTest {
                 PolicyFixtures.membershipIn(active, CommunityRole.COMMUNITY_MEMBER, true),
                 PolicyFixtures.pending(PolicyFixtures.membershipIn(pending, CommunityRole.COMMUNITY_MEMBER, true)))));
     }
+
+    @Test
+    @DisplayName("MEM-043 holdsSuspendedMembershipIn is true only for an accepted, disabled membership of that community")
+    void holdsSuspendedMembershipIn_onlyForAnAcceptedDisabledMembershipOfThatCommunity() {
+        Community community = PolicyFixtures.community();
+
+        assertTrue(CallerMemberships.holdsSuspendedMembershipIn(PolicyFixtures.disabledMemberOf(community),
+                community.getId()));
+        assertTrue(CallerMemberships.holdsSuspendedMembershipIn(PolicyFixtures.disabledAdminOf(community),
+                community.getId()));
+        assertFalse(CallerMemberships.holdsSuspendedMembershipIn(
+                PolicyFixtures.pending(PolicyFixtures.disabledMemberOf(community)), community.getId()));
+        assertFalse(CallerMemberships.holdsSuspendedMembershipIn(PolicyFixtures.memberOf(community),
+                community.getId()));
+        assertFalse(CallerMemberships.holdsSuspendedMembershipIn(PolicyFixtures.disabledMemberOf(community),
+                UUID.randomUUID()));
+        assertFalse(CallerMemberships.holdsSuspendedMembershipIn(PolicyFixtures.platformAdmin(), community.getId()));
+        assertFalse(CallerMemberships.holdsSuspendedMembershipIn(null, community.getId()));
+    }
 }

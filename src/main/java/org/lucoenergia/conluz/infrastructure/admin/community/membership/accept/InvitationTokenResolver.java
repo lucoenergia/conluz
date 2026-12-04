@@ -19,9 +19,9 @@ import java.util.Optional;
 
 /**
  * The checks every invitation endpoint applies to a token before doing anything with it (#394). A token is usable
- * when it is a valid invitation token whose membership is still pending and whose account is enabled; whether the
- * membership is enabled does not matter, since accepting a disabled membership is allowed (ADR-0003, "What states
- * mean"). Every other case is refused the same way, counted against the client address.
+ * when it is a valid invitation token whose membership is still pending and enabled and whose account is enabled. A
+ * disabled membership is never accepted (MEM-015, MEM-043): disabling it revokes its link, and a link issued before
+ * that rule is refused here. Every other case is refused the same way, counted against the client address.
  * <p>
  * Runs in the caller's transaction, so that the locks it takes are held until the caller has written.
  */
@@ -90,7 +90,7 @@ public class InvitationTokenResolver {
         }
         Optional<CommunityMembership> membership = getMembershipsRepository
                 .findByUserIdAndCommunityId(token.userId().getId(), token.communityId());
-        if (membership.isEmpty() || !membership.get().isPending()) {
+        if (membership.isEmpty() || !membership.get().isAwaitingAcceptance()) {
             throw invalid(attempt);
         }
         return new UsableInvitation(token, user.get(), membership.get());

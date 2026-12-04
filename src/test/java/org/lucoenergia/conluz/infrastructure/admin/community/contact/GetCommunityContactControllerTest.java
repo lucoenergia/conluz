@@ -12,12 +12,16 @@ import org.lucoenergia.conluz.domain.admin.community.membership.CreateMembership
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.create.CreateUserRepository;
 import org.lucoenergia.conluz.domain.admin.user.platformadmin.ManagePlatformAdminRepository;
+import org.lucoenergia.conluz.infrastructure.admin.community.CommunityMembershipJpaRepository;
+import org.lucoenergia.conluz.infrastructure.admin.community.MembershipStateTestSupport;
 import org.lucoenergia.conluz.infrastructure.shared.BaseControllerTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.hasSize;
@@ -25,7 +29,9 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.lucoenergia.conluz.infrastructure.admin.community.contact.ContactChannelsFixtures.memberOf;
 import static org.lucoenergia.conluz.infrastructure.admin.community.contact.ContactChannelsFixtures.threeChannels;
 import static org.lucoenergia.conluz.infrastructure.admin.community.contact.ContactChannelsFixtures.twoOtherChannels;
+import static org.lucoenergia.conluz.infrastructure.shared.web.apidocs.ResponseContractAssertions.assertMatchesContract;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -45,6 +51,8 @@ class GetCommunityContactControllerTest extends BaseControllerTest {
     private ManagePlatformAdminRepository managePlatformAdminRepository;
     @Autowired
     private SetCommunityContactChannelsService setCommunityContactChannelsService;
+    @Autowired
+    private CommunityMembershipJpaRepository communityMembershipJpaRepository;
 
     private Community communityX;
     private Community communityY;
@@ -116,6 +124,70 @@ class GetCommunityContactControllerTest extends BaseControllerTest {
         getContact(communityX.getId(), loginUser(adminOfY))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.channels").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("CTC-001 MEM-043 the holder of a suspended membership reads the community's channels as a member "
+            + "does, and the response matches the contract")
+    void theHolderOfASuspendedMembershipReadsTheChannels() throws Exception {
+        for (CommunityRole role : CommunityRole.values()) {
+            User suspended = memberOf(communityX.getId(), role, createUserRepository, createMembershipRepository);
+            MembershipStateTestSupport.markDisabled(communityMembershipJpaRepository, suspended.getId(),
+                    communityX.getId());
+
+            ResultActions result = getContact(communityX.getId(), loginUser(suspended));
+            assertChannelsOfX(result);
+            String body = result.andReturn().getResponse().getContentAsString();
+            assertMatchesContract(mockMvc, objectMapper, "CommunityContactResponse", body);
+        }
+    }
+
+    @Test
+    @DisplayName("CTC-001 a pending holder, disabled or not, and the suspended holder of another community's "
+            + "membership get 404")
+    void aPendingHolderAndTheSuspendedHolderOfAnotherCommunityGet404() throws Exception {
+        User pendingAndDisabled = memberOf(communityX.getId(), CommunityRole.COMMUNITY_MEMBER, createUserRepository,
+                createMembershipRepository);
+        MembershipStateTestSupport.markPending(communityMembershipJpaRepository, pendingAndDisabled.getId(),
+                communityX.getId());
+        MembershipStateTestSupport.markDisabled(communityMembershipJpaRepository, pendingAndDisabled.getId(),
+                communityX.getId());
+        User pending = memberOf(communityX.getId(), CommunityRole.COMMUNITY_MEMBER, createUserRepository,
+                createMembershipRepository);
+        MembershipStateTestSupport.markPending(communityMembershipJpaRepository, pending.getId(), communityX.getId());
+        User suspendedInY = memberOf(communityY.getId(), CommunityRole.COMMUNITY_MEMBER, createUserRepository,
+                createMembershipRepository);
+        MembershipStateTestSupport.markDisabled(communityMembershipJpaRepository, suspendedInY.getId(),
+                communityY.getId());
+
+        for (User caller : List.of(pendingAndDisabled, pending, suspendedInY)) {
+            getContact(communityX.getId(), loginUser(caller))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.channels").doesNotExist());
+        }
+    }
+
+    @Test
+    @DisplayName("MEM-043 the holder of a suspended membership reads nothing else of the community: not the "
+            + "community, its supplies or its roster, and may not replace its contact")
+    void theHolderOfASuspendedMembershipReadsNothingElse() throws Exception {
+        User suspended = memberOf(communityX.getId(), CommunityRole.COMMUNITY_ADMIN, createUserRepository,
+                createMembershipRepository);
+        MembershipStateTestSupport.markDisabled(communityMembershipJpaRepository, suspended.getId(),
+                communityX.getId());
+        String bearer = loginUser(suspended);
+
+        for (String path : List.of("", "/supplies", "/memberships")) {
+            mockMvc.perform(get("/api/v1/communities/" + communityX.getId() + path)
+                            .header(HttpHeaders.AUTHORIZATION, bearer))
+                    .andExpect(status().isNotFound());
+        }
+        mockMvc.perform(put(String.format(URL_TEMPLATE, communityX.getId()))
+                        .header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new SetCommunityContactBody(List.of()))))
+                .andExpect(status().isNotFound());
+        assertChannelsOfX(getContact(communityX.getId(), loginAsCommunityMember(communityX.getId())));
     }
 
     @Test

@@ -91,14 +91,25 @@ class InvitationTokenResolverTest {
     }
 
     @Test
-    @DisplayName("MEM-018 a disabled membership is usable")
-    void find_acceptsADisabledMembership() {
+    @DisplayName("MEM-015 a token of a disabled pending membership is refused and counted")
+    void find_refusesADisabledMembership() {
         givenTheToken();
         givenTheUser(user);
         givenTheMembership(membership(false, null));
 
-        assertThat(resolver.find(TOKEN, attempt).membership()).isNotNull();
-        verify(attempt, never()).failed();
+        assertRefused(() -> resolver.find(TOKEN, attempt));
+    }
+
+    @Test
+    @DisplayName("MEM-015 a membership disabled while the locks were awaited is refused and counted")
+    void lockAndFind_refusesAMembershipDisabledUnderTheLocks() {
+        givenTheToken();
+        when(lockUserRepository.lock(userId)).thenReturn(true);
+        when(lockMembershipRepository.lock(userId, communityId)).thenReturn(true);
+        givenTheUser(user);
+        givenTheMembership(membership(false, null));
+
+        assertRefused(() -> resolver.lockAndFind(TOKEN, attempt));
     }
 
     @Test

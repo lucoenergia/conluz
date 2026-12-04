@@ -34,11 +34,11 @@ public class EnableMembershipController {
     @Operation(
             summary = "Enables a member's membership.",
             description = """
-                    Enables a member's membership of this community, so that it grants access to this community again once it is accepted. Only the membership is written, never the account, which the person shares with their other communities. Enabling an enabled membership changes nothing.
+                    Enables a member's membership of this community, so that it grants access to this community again once it is accepted. Only the membership is written, never the account, which the person shares with their other communities. Enabling an enabled membership changes nothing. No invitation link is issued: a pending membership's invitation must be resent.
 
                     Only memberships with the COMMUNITY_MEMBER role, pending or accepted: a membership with any other role, or none, is answered 404. Admin memberships are enabled by the platform admin (`POST /api/v1/communities/{communityId}/admins/{userId}/enable`).
 
-                    **Required: Community Admin of this community.** A platform admin who is not one is refused with 403.
+                    **Required: Community Admin of this community.** A platform admin who is not one is refused with 403. Nobody may enable their own membership: that request is refused with 403 and changes nothing.
                     """,
             tags = ApiTag.MEMBERSHIPS,
             operationId = "enableMembership",

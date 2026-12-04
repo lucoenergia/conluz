@@ -34,13 +34,13 @@ public class DisableMembershipController {
     @Operation(
             summary = "Disables a member's membership.",
             description = """
-                    Disables a member's membership of this community: from the member's next request it grants no access to this community, while their other communities are unaffected, and no invitation is sent to it. Only the membership is written, never the account, which the person shares with their other communities. Disabling a disabled membership changes nothing.
+                    Disables a member's membership of this community: from the member's next request it grants no access to this community, while their other communities are unaffected, and no invitation is sent to it. Only the membership is written, never the account, which the person shares with their other communities. Disabling a disabled membership changes nothing. A pending membership's invitation link is revoked in the same request; enabling the membership again issues none, so the invitation must be resent.
 
-                    This is how a community suspends a member: a community admin cannot disable the account itself (`POST /api/v1/users/{userId}/disable`).
+                    This is how a community suspends a member: no operation disables the account itself.
 
                     Only memberships with the COMMUNITY_MEMBER role, pending or accepted: a membership with any other role, or none, is answered 404. Admin memberships are disabled by the platform admin (`POST /api/v1/communities/{communityId}/admins/{userId}/disable`).
 
-                    **Required: Community Admin of this community.** A platform admin who is not one is refused with 403.
+                    **Required: Community Admin of this community.** A platform admin who is not one is refused with 403. Nobody may disable their own membership: that request is refused with 403 and changes nothing.
                     """,
             tags = ApiTag.MEMBERSHIPS,
             operationId = "disableMembership",

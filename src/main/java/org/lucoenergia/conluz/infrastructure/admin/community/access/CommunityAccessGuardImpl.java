@@ -120,6 +120,15 @@ public class CommunityAccessGuardImpl implements CommunityAccessGuard {
     }
 
     @Override
+    public boolean canReadCommunityContact(UUID communityId) {
+        User user = helper.getCurrentUser().orElse(null);
+        if (user == null) {
+            return false;
+        }
+        return resolveCommunity(communityAccessPolicy.canReadContact(user, communityId), communityId);
+    }
+
+    @Override
     public boolean canManageCommunityContact(UUID communityId) {
         User user = helper.getCurrentUser().orElse(null);
         if (user == null) {
@@ -171,16 +180,6 @@ public class CommunityAccessGuardImpl implements CommunityAccessGuard {
     @Override
     public boolean canListSuppliesOfUser(UUID userId) {
         return userAccessGuard.canListSuppliesOfUser(userId);
-    }
-
-    @Override
-    public boolean canEnableUser(UUID userId) {
-        return userAccessGuard.canEnableUser(userId);
-    }
-
-    @Override
-    public boolean canDisableUser(UUID userId) {
-        return userAccessGuard.canDisableUser(userId);
     }
 
     @Override
@@ -274,6 +273,11 @@ public class CommunityAccessGuardImpl implements CommunityAccessGuard {
     @Override
     public boolean canManageCommunityAdmins(UUID communityId) {
         return platformAccessGuard.canManageCommunityAdmins(communityId);
+    }
+
+    @Override
+    public boolean canChangeCommunityAdminState(UUID communityId, UUID userId) {
+        return platformAccessGuard.canChangeCommunityAdminState(communityId, userId);
     }
 
     @Override

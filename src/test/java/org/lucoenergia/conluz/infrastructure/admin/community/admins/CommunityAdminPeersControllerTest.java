@@ -8,9 +8,10 @@ import org.lucoenergia.conluz.domain.admin.community.CommunityRole;
 import org.lucoenergia.conluz.domain.admin.supply.SupplyMother;
 import org.lucoenergia.conluz.domain.admin.supply.create.CreateSupplyService;
 import org.lucoenergia.conluz.domain.admin.user.User;
-import org.lucoenergia.conluz.domain.admin.user.disable.DisableUserService;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.UserPersonalId;
+import org.lucoenergia.conluz.infrastructure.admin.user.AccountStateTestSupport;
+import org.lucoenergia.conluz.infrastructure.admin.user.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -37,7 +38,7 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
     private static final String LAST_ACTIVE_ADMIN = "MEMBERSHIP_LAST_ACTIVE_ADMIN";
 
     @Autowired
-    private DisableUserService disableUserService;
+    private UserRepository userRepository;
     @Autowired
     private CreateSupplyService createSupplyService;
 
@@ -180,8 +181,8 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
         User active = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
         User disabled = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
         User disabledToo = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
-        disableUserService.disable(UserId.of(disabled.getId()));
-        disableUserService.disable(UserId.of(disabledToo.getId()));
+        AccountStateTestSupport.markDisabled(userRepository, disabled.getId(), clock.instant());
+        AccountStateTestSupport.markDisabled(userRepository, disabledToo.getId(), clock.instant());
         String bearer = loginUser(active);
         assertThat(lastActiveAdmin(bearer, community, active)).isTrue();
         assertThat(lastActiveAdmin(bearer, community, disabled)).isFalse();

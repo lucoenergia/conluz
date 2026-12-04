@@ -7,6 +7,11 @@ package org.lucoenergia.conluz.domain.admin.supply.energytoday;
 public enum SupplyProductionTodayStatus {
 
     /**
+     * The supply is out of its community during the current local day (ADR-0007): an out period covers it.
+     */
+    OUT_OF_COMMUNITY_TODAY,
+
+    /**
      * The supply has no partition coefficient in force at any instant of the current local day so far, in any plant.
      */
     NO_COEFFICIENT_TODAY,

@@ -124,8 +124,6 @@ final class CapabilityInventory {
 
         // --- user ---
         report("canReadUser", capability(USER, "canRead"));
-        report("canEnableUser", capability(USER, "canEnable"));
-        report("canDisableUser", capability(USER, "canDisable"));
         report("canRevokePlatformAdmin",
                 capability(USER, "canRevokePlatformAdmin"),
                 capability(PLATFORM_ADMIN, "canRevoke"));
@@ -159,9 +157,18 @@ final class CapabilityInventory {
                         + "memberships each row carries, after canListUsers -- reported as "
                         + "platform.canListUsers -- has let the request through. Each returned user "
                         + "carries its own capabilities.");
+        serverOnly("canReadCommunityContact",
+                "canReadCommunity -- reported as community.canRead -- and, beyond it, the holder of a suspended "
+                        + "membership of the community (MEM-043). That holder is never sent the community, so no "
+                        + "capability could reach them: they learn of it through the current user's "
+                        + "suspendedMemberships, which exists to offer this one read.");
+        serverOnly("canChangeCommunityAdminState",
+                "canManageCommunityAdmins -- reported as community.canManageAdmins -- with the caller's own "
+                        + "membership left out (MEM-043). Which row is the caller's own is a fact the client "
+                        + "already has, and the admins listing carries no capabilities per row.");
         serverOnly("isCurrentUser",
                 "A fact the client already has -- it knows who it is. The rules that care about it "
-                        + "(canEnableUser and friends) fold it in and are reported themselves.");
+                        + "(canRevokePlatformAdmin and friends) fold it in and are reported themselves.");
 
         // --- capabilities with no guard of their own ---
         // Creating a plant always names a supply, so no endpoint asks this question community-wide.

@@ -115,9 +115,16 @@ class GetProductionServiceImplIntegrationTest extends BaseIntegrationTest {
         huaweiProduction.clear(OTHER_STATION_CODE);
     }
 
+    /**
+     * A supply of the default community that backs a plant of its own, with no production: the community variants
+     * read a supply's production only for a supply backing a plant of the community.
+     */
     private Supply createTestedSupply() {
         User user = createUserRepository.create(UserMother.randomUser());
-        return createSupplyRepository.create(SupplyMother.random(user).build(), UserId.of(user.getId()), DEFAULT_COMMUNITY_ID);
+        Supply supply = createSupplyRepository.create(SupplyMother.random(user).build(), UserId.of(user.getId()),
+                DEFAULT_COMMUNITY_ID);
+        createPlantRepository.create(PlantMother.random(supply).build(), SupplyId.of(supply.getId()));
+        return supply;
     }
 
     private void persistCoefficient(UUID supplyId, Plant plant, BigDecimal coefficient, Instant validFrom, Instant validTo) {
@@ -170,8 +177,9 @@ class GetProductionServiceImplIntegrationTest extends BaseIntegrationTest {
     void supplyWithNoCoefficientRowsYieldsEmptyProductionWithoutError() {
         Supply supply = createTestedSupply();
 
-        List<ProductionByTime> result = service.getHourlyProductionByRangeOfDatesAndSupply(
-                OffsetDateTime.parse(START_DATE), OffsetDateTime.parse(END_DATE), SupplyId.of(supply.getId()));
+        List<ProductionByTime> result = service.getHourlyProductionByRangeOfDatesAndCommunityAndSupply(
+                OffsetDateTime.parse(START_DATE), OffsetDateTime.parse(END_DATE), DEFAULT_COMMUNITY_ID,
+                SupplyId.of(supply.getId()));
 
         assertTrue(result.isEmpty());
     }
@@ -184,8 +192,9 @@ class GetProductionServiceImplIntegrationTest extends BaseIntegrationTest {
         persistCoefficient(supply.getId(), plant, BigDecimal.valueOf(0.3), Instant.parse("2020-01-01T00:00:00Z"), PEAK_HOUR);
         persistCoefficient(supply.getId(), plant, BigDecimal.valueOf(0.7), PEAK_HOUR, null);
 
-        List<ProductionByTime> result = service.getHourlyProductionByRangeOfDatesAndSupply(
-                OffsetDateTime.parse(START_DATE), OffsetDateTime.parse(END_DATE), SupplyId.of(supply.getId()));
+        List<ProductionByTime> result = service.getHourlyProductionByRangeOfDatesAndCommunityAndSupply(
+                OffsetDateTime.parse(START_DATE), OffsetDateTime.parse(END_DATE), DEFAULT_COMMUNITY_ID,
+                SupplyId.of(supply.getId()));
 
         ProductionByTime hourBeforeTransition = result.stream()
                 .filter(p -> p.getTime().toInstant().equals(PEAK_HOUR.minusSeconds(3600)))
@@ -210,8 +219,9 @@ class GetProductionServiceImplIntegrationTest extends BaseIntegrationTest {
         persistCoefficient(supply.getId(), plant, BigDecimal.valueOf(0.4), Instant.parse("2020-01-01T00:00:00Z"), null);
         persistCoefficient(supply.getId(), secondPlant, BigDecimal.valueOf(0.6), Instant.parse("2020-01-01T00:00:00Z"), null);
 
-        List<ProductionByTime> result = service.getHourlyProductionByRangeOfDatesAndSupply(
-                OffsetDateTime.parse(START_DATE), OffsetDateTime.parse(END_DATE), SupplyId.of(supply.getId()));
+        List<ProductionByTime> result = service.getHourlyProductionByRangeOfDatesAndCommunityAndSupply(
+                OffsetDateTime.parse(START_DATE), OffsetDateTime.parse(END_DATE), DEFAULT_COMMUNITY_ID,
+                SupplyId.of(supply.getId()));
 
         ProductionByTime peakHour = result.stream()
                 .filter(p -> p.getTime().toInstant().equals(PEAK_HOUR))
@@ -228,12 +238,14 @@ class GetProductionServiceImplIntegrationTest extends BaseIntegrationTest {
         persistCoefficient(supply.getId(), plant, BigDecimal.valueOf(0.3), Instant.parse("2020-01-01T00:00:00Z"), PEAK_HOUR);
         persistCoefficient(supply.getId(), plant, BigDecimal.valueOf(0.7), PEAK_HOUR, null);
 
-        List<ProductionByTime> hourly = service.getHourlyProductionByRangeOfDatesAndSupply(
-                OffsetDateTime.parse(START_DATE), OffsetDateTime.parse(END_DATE), SupplyId.of(supply.getId()));
+        List<ProductionByTime> hourly = service.getHourlyProductionByRangeOfDatesAndCommunityAndSupply(
+                OffsetDateTime.parse(START_DATE), OffsetDateTime.parse(END_DATE), DEFAULT_COMMUNITY_ID,
+                SupplyId.of(supply.getId()));
         double expectedTotal = hourly.stream().mapToDouble(ProductionByTime::getPower).sum();
 
-        List<ProductionByTime> monthly = service.getMonthlyProductionByRangeOfDatesAndSupply(
-                OffsetDateTime.parse(START_DATE), OffsetDateTime.parse(END_DATE), SupplyId.of(supply.getId()));
+        List<ProductionByTime> monthly = service.getMonthlyProductionByRangeOfDatesAndCommunityAndSupply(
+                OffsetDateTime.parse(START_DATE), OffsetDateTime.parse(END_DATE), DEFAULT_COMMUNITY_ID,
+                SupplyId.of(supply.getId()));
 
         assertEquals(1, monthly.size());
         assertEquals(expectedTotal, monthly.get(0).getPower(), 0.01d);
@@ -274,11 +286,12 @@ class GetProductionServiceImplIntegrationTest extends BaseIntegrationTest {
         // coefficient row pointing at a plant it has no community relationship with still gets that
         // plant's production -- this is intentional (the coefficient table IS the participation
         // relation), not a regression. Do not "fix" this by reintroducing a community filter.
-        Supply supply = createTestedSupply(); // owned by an unrelated user/community, no plant of its own
+        Supply supply = createTestedSupply(); // owned by an unrelated user; its own plant has no production
         persistCoefficient(supply.getId(), plant, BigDecimal.valueOf(1.0), Instant.parse("2020-01-01T00:00:00Z"), null);
 
-        List<ProductionByTime> result = service.getHourlyProductionByRangeOfDatesAndSupply(
-                OffsetDateTime.parse(START_DATE), OffsetDateTime.parse(END_DATE), SupplyId.of(supply.getId()));
+        List<ProductionByTime> result = service.getHourlyProductionByRangeOfDatesAndCommunityAndSupply(
+                OffsetDateTime.parse(START_DATE), OffsetDateTime.parse(END_DATE), DEFAULT_COMMUNITY_ID,
+                SupplyId.of(supply.getId()));
 
         assertEquals(236.15d, result.stream().mapToDouble(ProductionByTime::getPower).sum(), 0.01d);
     }

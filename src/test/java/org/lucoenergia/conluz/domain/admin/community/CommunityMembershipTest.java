@@ -57,6 +57,15 @@ class CommunityMembershipTest {
         assertFalse(membership(ACCEPTED_AT, false).isAwaitingAcceptance());
     }
 
+    @Test
+    @DisplayName("MEM-006 only an accepted, disabled membership is suspended")
+    void isSuspended_onlyWhenAcceptedAndDisabled() {
+        assertTrue(membership(ACCEPTED_AT, false).isSuspended());
+        assertFalse(membership(ACCEPTED_AT, true).isSuspended());
+        assertFalse(membership(null, false).isSuspended());
+        assertFalse(membership(null, true).isSuspended());
+    }
+
     private static CommunityMembership membership(Instant acceptedAt, boolean enabled) {
         return new CommunityMembership.Builder()
                 .withRole(CommunityRole.COMMUNITY_MEMBER)

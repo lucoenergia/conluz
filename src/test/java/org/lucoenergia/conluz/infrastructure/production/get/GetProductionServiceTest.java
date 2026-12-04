@@ -6,7 +6,6 @@ import org.lucoenergia.conluz.domain.admin.community.CommunityMother;
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
 import org.lucoenergia.conluz.domain.admin.supply.SupplyMother;
 import org.lucoenergia.conluz.domain.admin.supply.SupplyNotFoundException;
-import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.CoefficientResolver;
 import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.CoefficientSegment;
 import org.lucoenergia.conluz.domain.production.InstantProduction;
@@ -45,7 +44,7 @@ import static org.mockito.Mockito.when;
 /**
  * Unit tests for {@link GetProductionServiceImpl}. Authorization is enforced at the controller layer
  * (via {@code @PreAuthorize}), so this service performs data access and coefficient-driven scaling
- * only. Per-supply behaviour is exercised here at the mocked-repository level (wiring, boundary
+ * only. A supply's production is exercised here, through the community variants, at the mocked-repository level (wiring, boundary
  * attribution, N+1 guards); real end-to-end numeric correctness against a live InfluxDB/Postgres
  * (transition, two-plants, monthly-across-transition, community-total unchanged) is covered by
  * {@link GetProductionServiceImplIntegrationTest}.
@@ -53,7 +52,6 @@ import static org.mockito.Mockito.when;
 class GetProductionServiceTest {
 
     private final GetProductionRepository getProductionRepository = Mockito.mock(GetProductionRepository.class);
-    private final GetSupplyRepository getSupplyRepository = Mockito.mock(GetSupplyRepository.class);
     private final GetPlantRepository getPlantRepository = Mockito.mock(GetPlantRepository.class);
     private final CoefficientResolver coefficientResolver = Mockito.mock(CoefficientResolver.class);
     private final CommunityPlantSupplyResolver communityPlantSupplyResolver =
@@ -61,10 +59,11 @@ class GetProductionServiceTest {
     private final TimeConfiguration timeConfiguration = Mockito.mock(TimeConfiguration.class);
 
     private final GetProductionService service = new GetProductionServiceImpl(
-            getProductionRepository, getSupplyRepository, getPlantRepository, coefficientResolver,
+            getProductionRepository, getPlantRepository, coefficientResolver,
             communityPlantSupplyResolver, timeConfiguration,
             Clock.fixed(Instant.parse("2025-01-01T00:00:00Z"), ZoneOffset.UTC));
 
+    private static final UUID COMMUNITY_ID = UUID.randomUUID();
     private static final UUID PLANT_ID = UUID.randomUUID();
     private static final UUID OTHER_PLANT_ID = UUID.randomUUID();
     private static final String STATION_CODE = "PLANT001";
@@ -86,49 +85,19 @@ class GetProductionServiceTest {
         return instant.atOffset(ZoneOffset.UTC);
     }
 
-    // --- Supply-scoped: not found / no coefficient rows ---
+    // --- A supply's production, through the community variants: no coefficient rows ---
 
     @Test
-    void getHourlyProductionByRangeOfDatesAndSupply_throwsWhenSupplyNotFound() {
-        SupplyId supplyId = SupplyId.of(UUID.randomUUID());
-        when(getSupplyRepository.findById(supplyId)).thenReturn(Optional.empty());
-
-        assertThrows(SupplyNotFoundException.class,
-                () -> service.getHourlyProductionByRangeOfDatesAndSupply(startDate, endDate, supplyId));
-        verifyNoInteractions(coefficientResolver, getProductionRepository);
-    }
-
-    @Test
-    void getDailyProductionByRangeOfDatesAndSupply_throwsWhenSupplyNotFound() {
-        SupplyId supplyId = SupplyId.of(UUID.randomUUID());
-        when(getSupplyRepository.findById(supplyId)).thenReturn(Optional.empty());
-
-        assertThrows(SupplyNotFoundException.class,
-                () -> service.getDailyProductionByRangeOfDatesAndSupply(startDate, endDate, supplyId));
-        verifyNoInteractions(coefficientResolver, getProductionRepository);
-    }
-
-    @Test
-    void getMonthlyProductionByRangeOfDatesAndSupply_throwsWhenSupplyNotFound() {
-        SupplyId supplyId = SupplyId.of(UUID.randomUUID());
-        when(getSupplyRepository.findById(supplyId)).thenReturn(Optional.empty());
-
-        assertThrows(SupplyNotFoundException.class,
-                () -> service.getMonthlyProductionByRangeOfDatesAndSupply(startDate, endDate, supplyId));
-        verifyNoInteractions(coefficientResolver, getProductionRepository);
-    }
-
-    @Test
-    void getHourlyProductionByRangeOfDatesAndSupply_noCoefficientRows_returnsEmptyWithoutError() {
+    void getHourlyProductionByRangeOfDatesAndCommunityAndSupply_noCoefficientRows_returnsEmptyWithoutError() {
         // A supply with zero supply_partition_coefficient rows must yield empty production, not an
         // error and not a fallback to any stale scalar -- this is the pre-flight-gate contract.
         UUID supplyUuid = UUID.randomUUID();
         SupplyId supplyId = SupplyId.of(supplyUuid);
-        when(getSupplyRepository.findById(supplyId)).thenReturn(Optional.of(SupplyMother.random().withId(supplyUuid).build()));
+        when(communityPlantSupplyResolver.resolve(COMMUNITY_ID, supplyId)).thenReturn(SupplyMother.random().withId(supplyUuid).build());
         when(coefficientResolver.resolveSegmentsBySupply(supplyUuid, startDate.toInstant(), exclusiveTo(endDate)))
                 .thenReturn(Map.of());
 
-        List<ProductionByTime> result = service.getHourlyProductionByRangeOfDatesAndSupply(startDate, endDate, supplyId);
+        List<ProductionByTime> result = service.getHourlyProductionByRangeOfDatesAndCommunityAndSupply(startDate, endDate, COMMUNITY_ID, supplyId);
 
         assertTrue(result.isEmpty());
         verifyNoInteractions(getProductionRepository);
@@ -137,32 +106,12 @@ class GetProductionServiceTest {
     // --- Hourly: segment-driven scaling, boundary attribution, N+1 guard ---
 
     @Test
-    void getHourlyProductionByRangeOfDatesAndSupply_appliesSegmentCoefficient() {
-        UUID supplyUuid = UUID.randomUUID();
-        SupplyId supplyId = SupplyId.of(supplyUuid);
-        when(getSupplyRepository.findById(supplyId)).thenReturn(Optional.of(SupplyMother.random().withId(supplyUuid).build()));
-        stubPlant(PLANT_ID, STATION_CODE);
-
-        Instant exclusiveTo = exclusiveTo(endDate);
-        CoefficientSegment segment = new CoefficientSegment(startDate.toInstant(), exclusiveTo, BigDecimal.valueOf(0.5));
-        when(coefficientResolver.resolveSegmentsBySupply(supplyUuid, startDate.toInstant(), exclusiveTo))
-                .thenReturn(Map.of(PLANT_ID, List.of(segment)));
-        when(getProductionRepository.getHourlyProductionHalfOpen(startDate, toOffsetDateTime(exclusiveTo), List.of(STATION_CODE)))
-                .thenReturn(List.of(new ProductionByTime(startDate, 10d)));
-
-        List<ProductionByTime> result = service.getHourlyProductionByRangeOfDatesAndSupply(startDate, endDate, supplyId);
-
-        assertEquals(1, result.size());
-        assertEquals(5d, result.get(0).getPower(), 0.0001d);
-    }
-
-    @Test
-    void getHourlyProductionByRangeOfDatesAndSupply_transitionAppliesOldBetaBeforeAndNewBetaAfter() {
+    void getHourlyProductionByRangeOfDatesAndCommunityAndSupply_transitionAppliesOldBetaBeforeAndNewBetaAfter() {
         // Regression for the bug this phase fixes: a single static beta would scale every point in
         // the range by the same value, which is wrong the moment beta changes mid-range.
         UUID supplyUuid = UUID.randomUUID();
         SupplyId supplyId = SupplyId.of(supplyUuid);
-        when(getSupplyRepository.findById(supplyId)).thenReturn(Optional.of(SupplyMother.random().withId(supplyUuid).build()));
+        when(communityPlantSupplyResolver.resolve(COMMUNITY_ID, supplyId)).thenReturn(SupplyMother.random().withId(supplyUuid).build());
         stubPlant(PLANT_ID, STATION_CODE);
 
         Instant exclusiveTo = exclusiveTo(endDate);
@@ -181,7 +130,7 @@ class GetProductionServiceTest {
                         new ProductionByTime(pointAtMid, 10d),
                         new ProductionByTime(pointAfterMid, 10d)));
 
-        List<ProductionByTime> result = service.getHourlyProductionByRangeOfDatesAndSupply(startDate, endDate, supplyId);
+        List<ProductionByTime> result = service.getHourlyProductionByRangeOfDatesAndCommunityAndSupply(startDate, endDate, COMMUNITY_ID, supplyId);
 
         assertEquals(3, result.size());
         assertEquals(3d, result.get(0).getPower(), 0.0001d); // 10 * 0.3 (before)
@@ -192,12 +141,12 @@ class GetProductionServiceTest {
     }
 
     @Test
-    void getHourlyProductionByRangeOfDatesAndSupply_pointAtRequestEndDateIsIncludedNotZeroed() {
+    void getHourlyProductionByRangeOfDatesAndCommunityAndSupply_pointAtRequestEndDateIsIncludedNotZeroed() {
         // Outer-boundary regression: the public endDate is inclusive, but segments/fetches are
         // internally half-open. A point exactly at endDate must still be covered.
         UUID supplyUuid = UUID.randomUUID();
         SupplyId supplyId = SupplyId.of(supplyUuid);
-        when(getSupplyRepository.findById(supplyId)).thenReturn(Optional.of(SupplyMother.random().withId(supplyUuid).build()));
+        when(communityPlantSupplyResolver.resolve(COMMUNITY_ID, supplyId)).thenReturn(SupplyMother.random().withId(supplyUuid).build());
         stubPlant(PLANT_ID, STATION_CODE);
 
         Instant exclusiveTo = exclusiveTo(endDate);
@@ -207,17 +156,17 @@ class GetProductionServiceTest {
         when(getProductionRepository.getHourlyProductionHalfOpen(startDate, toOffsetDateTime(exclusiveTo), List.of(STATION_CODE)))
                 .thenReturn(List.of(new ProductionByTime(endDate, 8d)));
 
-        List<ProductionByTime> result = service.getHourlyProductionByRangeOfDatesAndSupply(startDate, endDate, supplyId);
+        List<ProductionByTime> result = service.getHourlyProductionByRangeOfDatesAndCommunityAndSupply(startDate, endDate, COMMUNITY_ID, supplyId);
 
         assertEquals(1, result.size());
         assertEquals(4d, result.get(0).getPower(), 0.0001d); // 8 * 0.5, not zeroed
     }
 
     @Test
-    void getHourlyProductionByRangeOfDatesAndSupply_twoPlantsMergeAtSameTimestamp() {
+    void getHourlyProductionByRangeOfDatesAndCommunityAndSupply_twoPlantsMergeAtSameTimestamp() {
         UUID supplyUuid = UUID.randomUUID();
         SupplyId supplyId = SupplyId.of(supplyUuid);
-        when(getSupplyRepository.findById(supplyId)).thenReturn(Optional.of(SupplyMother.random().withId(supplyUuid).build()));
+        when(communityPlantSupplyResolver.resolve(COMMUNITY_ID, supplyId)).thenReturn(SupplyMother.random().withId(supplyUuid).build());
         stubPlant(PLANT_ID, STATION_CODE);
         stubPlant(OTHER_PLANT_ID, OTHER_STATION_CODE);
 
@@ -231,19 +180,19 @@ class GetProductionServiceTest {
         when(getProductionRepository.getHourlyProductionHalfOpen(startDate, toOffsetDateTime(exclusiveTo), List.of(OTHER_STATION_CODE)))
                 .thenReturn(List.of(new ProductionByTime(startDate, 20d)));
 
-        List<ProductionByTime> result = service.getHourlyProductionByRangeOfDatesAndSupply(startDate, endDate, supplyId);
+        List<ProductionByTime> result = service.getHourlyProductionByRangeOfDatesAndCommunityAndSupply(startDate, endDate, COMMUNITY_ID, supplyId);
 
         assertEquals(1, result.size());
         assertEquals(16d, result.get(0).getPower(), 0.0001d); // 10*0.4 + 20*0.6
     }
 
     @Test
-    void getHourlyProductionByRangeOfDatesAndSupply_callsRepositoryAndResolverOnceEachPerPlant() {
+    void getHourlyProductionByRangeOfDatesAndCommunityAndSupply_callsRepositoryAndResolverOnceEachPerPlant() {
         // N+1 guard: resolving segments and fetching raw points must each happen once per plant for
         // the whole range, never once per point.
         UUID supplyUuid = UUID.randomUUID();
         SupplyId supplyId = SupplyId.of(supplyUuid);
-        when(getSupplyRepository.findById(supplyId)).thenReturn(Optional.of(SupplyMother.random().withId(supplyUuid).build()));
+        when(communityPlantSupplyResolver.resolve(COMMUNITY_ID, supplyId)).thenReturn(SupplyMother.random().withId(supplyUuid).build());
         stubPlant(PLANT_ID, STATION_CODE);
 
         Instant exclusiveTo = exclusiveTo(endDate);
@@ -256,7 +205,7 @@ class GetProductionServiceTest {
                         new ProductionByTime(startDate.plusHours(1), 2d),
                         new ProductionByTime(startDate.plusHours(2), 3d)));
 
-        service.getHourlyProductionByRangeOfDatesAndSupply(startDate, endDate, supplyId);
+        service.getHourlyProductionByRangeOfDatesAndCommunityAndSupply(startDate, endDate, COMMUNITY_ID, supplyId);
 
         verify(coefficientResolver, times(1)).resolveSegmentsBySupply(supplyUuid, startDate.toInstant(), exclusiveTo);
         verify(getProductionRepository, times(1))
@@ -266,10 +215,10 @@ class GetProductionServiceTest {
     // --- Daily: one query per segment, not per output bucket ---
 
     @Test
-    void getDailyProductionByRangeOfDatesAndSupply_oneQueryPerSegmentMergesPartialDay() {
+    void getDailyProductionByRangeOfDatesAndCommunityAndSupply_oneQueryPerSegmentMergesPartialDay() {
         UUID supplyUuid = UUID.randomUUID();
         SupplyId supplyId = SupplyId.of(supplyUuid);
-        when(getSupplyRepository.findById(supplyId)).thenReturn(Optional.of(SupplyMother.random().withId(supplyUuid).build()));
+        when(communityPlantSupplyResolver.resolve(COMMUNITY_ID, supplyId)).thenReturn(SupplyMother.random().withId(supplyUuid).build());
         stubPlant(PLANT_ID, STATION_CODE);
 
         Instant exclusiveTo = exclusiveTo(endDate);
@@ -290,7 +239,7 @@ class GetProductionServiceTest {
         when(getProductionRepository.getDailyProductionHalfOpen(toOffsetDateTime(midDay), toOffsetDateTime(exclusiveTo), List.of(STATION_CODE)))
                 .thenReturn(List.of(new ProductionByTime(dayBucket, 200d)));
 
-        List<ProductionByTime> result = service.getDailyProductionByRangeOfDatesAndSupply(startDate, endDate, supplyId);
+        List<ProductionByTime> result = service.getDailyProductionByRangeOfDatesAndCommunityAndSupply(startDate, endDate, COMMUNITY_ID, supplyId);
 
         assertEquals(1, result.size());
         assertEquals(170d, result.get(0).getPower(), 0.0001d); // 100*0.3 + 200*0.7
@@ -304,10 +253,10 @@ class GetProductionServiceTest {
     // --- Monthly: configured-local-timezone-aligned days folded into YearMonth, one query per segment ---
 
     @Test
-    void getMonthlyProductionByRangeOfDatesAndSupply_foldsLocalCalendarDaysIntoYearMonth() {
+    void getMonthlyProductionByRangeOfDatesAndCommunityAndSupply_foldsLocalCalendarDaysIntoYearMonth() {
         UUID supplyUuid = UUID.randomUUID();
         SupplyId supplyId = SupplyId.of(supplyUuid);
-        when(getSupplyRepository.findById(supplyId)).thenReturn(Optional.of(SupplyMother.random().withId(supplyUuid).build()));
+        when(communityPlantSupplyResolver.resolve(COMMUNITY_ID, supplyId)).thenReturn(SupplyMother.random().withId(supplyUuid).build());
         stubPlant(PLANT_ID, STATION_CODE);
         when(timeConfiguration.getZoneId()).thenReturn(ZoneId.of("Europe/Madrid"));
 
@@ -322,17 +271,17 @@ class GetProductionServiceTest {
                 toOffsetDateTime(startDate.toInstant()), toOffsetDateTime(exclusiveTo), List.of(STATION_CODE)))
                 .thenReturn(List.of(new ProductionByTime(day1, 100d), new ProductionByTime(day2, 50d)));
 
-        List<ProductionByTime> result = service.getMonthlyProductionByRangeOfDatesAndSupply(startDate, endDate, supplyId);
+        List<ProductionByTime> result = service.getMonthlyProductionByRangeOfDatesAndCommunityAndSupply(startDate, endDate, COMMUNITY_ID, supplyId);
 
         assertEquals(1, result.size());
         assertEquals(75d, result.get(0).getPower(), 0.0001d); // (100 + 50) * 0.5, folded into one month
     }
 
     @Test
-    void getMonthlyProductionByRangeOfDatesAndSupply_transitionMidMonthMergesPartialMonth() {
+    void getMonthlyProductionByRangeOfDatesAndCommunityAndSupply_transitionMidMonthMergesPartialMonth() {
         UUID supplyUuid = UUID.randomUUID();
         SupplyId supplyId = SupplyId.of(supplyUuid);
-        when(getSupplyRepository.findById(supplyId)).thenReturn(Optional.of(SupplyMother.random().withId(supplyUuid).build()));
+        when(communityPlantSupplyResolver.resolve(COMMUNITY_ID, supplyId)).thenReturn(SupplyMother.random().withId(supplyUuid).build());
         stubPlant(PLANT_ID, STATION_CODE);
         when(timeConfiguration.getZoneId()).thenReturn(ZoneId.of("Europe/Madrid"));
 
@@ -354,7 +303,7 @@ class GetProductionServiceTest {
                 toOffsetDateTime(midDay), toOffsetDateTime(exclusiveTo), List.of(STATION_CODE)))
                 .thenReturn(List.of(new ProductionByTime(sameLocalDay, 200d)));
 
-        List<ProductionByTime> result = service.getMonthlyProductionByRangeOfDatesAndSupply(startDate, endDate, supplyId);
+        List<ProductionByTime> result = service.getMonthlyProductionByRangeOfDatesAndCommunityAndSupply(startDate, endDate, COMMUNITY_ID, supplyId);
 
         assertEquals(1, result.size());
         assertEquals(170d, result.get(0).getPower(), 0.0001d); // 100*0.3 + 200*0.7, same month bucket

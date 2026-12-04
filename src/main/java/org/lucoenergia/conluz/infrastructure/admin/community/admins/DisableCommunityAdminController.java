@@ -36,8 +36,8 @@ public class DisableCommunityAdminController {
     @Operation(
             summary = "Disables a community admin's membership.",
             description = """
-                    Disables a community admin's membership of this community: from the admin's next request it grants no access to this community, while their other communities are unaffected. Only the membership is written, never the account. Disabling a disabled membership changes nothing. Only memberships with the COMMUNITY_ADMIN role: any other is answered 404. Only a \
-                    platform admin may disable them.
+                    Disables a community admin's membership of this community: from the admin's next request it grants no access to this community, while their other communities are unaffected. Only the membership is written, never the account. Disabling a disabled membership changes nothing. A pending membership's invitation link is revoked in the same request; enabling the membership again issues none, so the invitation must be resent. Only memberships with the COMMUNITY_ADMIN role: any other is answered 404. Only a \
+                    platform admin may disable them, and never their own membership: that request is refused with 403 and changes nothing.
                     """,
             tags = ApiTag.MEMBERSHIPS,
             operationId = "disableCommunityAdmin",
@@ -54,7 +54,7 @@ public class DisableCommunityAdminController {
     @UnauthorizedErrorResponse
     @ForbiddenErrorResponse
     @NotFoundErrorResponse
-    @PreAuthorize("@communityAccessGuard.canManageCommunityAdmins(#communityId)")
+    @PreAuthorize("@communityAccessGuard.canChangeCommunityAdminState(#communityId, #userId)")
     public void disableCommunityAdmin(@AuthenticationPrincipal User currentUser,
                                       @PathVariable("communityId") UUID communityId,
                                       @PathVariable("userId") UUID userId) {

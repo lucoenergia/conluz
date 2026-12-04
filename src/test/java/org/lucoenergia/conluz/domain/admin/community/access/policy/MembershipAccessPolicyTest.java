@@ -235,7 +235,7 @@ class MembershipAccessPolicyTest {
     void canChangeMemberState_allows_anActiveCommunityAdminOnAMembersMembership() {
         Community community = PolicyFixtures.community();
         assertEquals(AccessDecision.ALLOWED, policy.canChangeMemberState(PolicyFixtures.adminOf(community),
-                community.getId(), membershipIn(community, CommunityRole.COMMUNITY_MEMBER)));
+                community.getId(), UUID.randomUUID(), membershipIn(community, CommunityRole.COMMUNITY_MEMBER)));
     }
 
     @Test
@@ -245,7 +245,7 @@ class MembershipAccessPolicyTest {
         CommunityMembership pending = PolicyFixtures.pending(
                 PolicyFixtures.membershipIn(community, CommunityRole.COMMUNITY_MEMBER, true));
         assertEquals(AccessDecision.ALLOWED, policy.canChangeMemberState(PolicyFixtures.adminOf(community),
-                community.getId(), () -> pending));
+                community.getId(), UUID.randomUUID(), () -> pending));
     }
 
     @Test
@@ -254,7 +254,7 @@ class MembershipAccessPolicyTest {
         Community community = PolicyFixtures.community();
         CommunityMembership disabled = PolicyFixtures.membershipIn(community, CommunityRole.COMMUNITY_MEMBER, false);
         assertEquals(AccessDecision.ALLOWED, policy.canChangeMemberState(PolicyFixtures.adminOf(community),
-                community.getId(), () -> disabled));
+                community.getId(), UUID.randomUUID(), () -> disabled));
     }
 
     @Test
@@ -262,7 +262,7 @@ class MembershipAccessPolicyTest {
     void canChangeMemberState_isNotVisible_onAnAdminsMembership() {
         Community community = PolicyFixtures.community();
         assertEquals(AccessDecision.NOT_VISIBLE, policy.canChangeMemberState(PolicyFixtures.adminOf(community),
-                community.getId(), membershipIn(community, CommunityRole.COMMUNITY_ADMIN)));
+                community.getId(), UUID.randomUUID(), membershipIn(community, CommunityRole.COMMUNITY_ADMIN)));
     }
 
     @Test
@@ -270,7 +270,7 @@ class MembershipAccessPolicyTest {
     void canChangeMemberState_isNotVisible_withoutAMembership() {
         Community community = PolicyFixtures.community();
         assertEquals(AccessDecision.NOT_VISIBLE, policy.canChangeMemberState(PolicyFixtures.adminOf(community),
-                community.getId(), () -> null));
+                community.getId(), UUID.randomUUID(), () -> null));
     }
 
     @Test
@@ -278,9 +278,9 @@ class MembershipAccessPolicyTest {
     void canChangeMemberState_forbids_aPlatformAdminWhoIsNotACommunityAdminThere() {
         Community community = PolicyFixtures.community();
         assertEquals(AccessDecision.FORBIDDEN, policy.canChangeMemberState(PolicyFixtures.platformAdmin(),
-                community.getId(), membershipIn(community, CommunityRole.COMMUNITY_MEMBER)));
+                community.getId(), UUID.randomUUID(), membershipIn(community, CommunityRole.COMMUNITY_MEMBER)));
         assertEquals(AccessDecision.FORBIDDEN, policy.canChangeMemberState(PolicyFixtures.platformAdminMemberOf(community),
-                community.getId(), membershipIn(community, CommunityRole.COMMUNITY_MEMBER)));
+                community.getId(), UUID.randomUUID(), membershipIn(community, CommunityRole.COMMUNITY_MEMBER)));
     }
 
     @Test
@@ -288,7 +288,7 @@ class MembershipAccessPolicyTest {
     void canChangeMemberState_forbids_aPlainMember() {
         Community community = PolicyFixtures.community();
         assertEquals(AccessDecision.FORBIDDEN, policy.canChangeMemberState(PolicyFixtures.memberOf(community),
-                community.getId(), membershipIn(community, CommunityRole.COMMUNITY_MEMBER)));
+                community.getId(), UUID.randomUUID(), membershipIn(community, CommunityRole.COMMUNITY_MEMBER)));
     }
 
     @Test
@@ -298,8 +298,25 @@ class MembershipAccessPolicyTest {
         for (User caller : new User[]{PolicyFixtures.pendingAdminOf(community),
                 PolicyFixtures.disabledAdminOf(community), PolicyFixtures.adminOf(PolicyFixtures.community())}) {
             assertEquals(AccessDecision.NOT_VISIBLE, policy.canChangeMemberState(caller, community.getId(),
+                    UUID.randomUUID(),
                     membershipIn(community, CommunityRole.COMMUNITY_MEMBER)));
         }
+    }
+
+    @Test
+    @DisplayName("MEM-043 a community admin may not enable or disable their own membership, which is forbidden "
+            + "rather than not visible, and is not loaded")
+    void canChangeMemberState_forbids_theCallersOwnMembership() {
+        Community community = PolicyFixtures.community();
+        User admin = PolicyFixtures.adminOf(community);
+        AtomicInteger loads = new AtomicInteger();
+
+        assertEquals(AccessDecision.FORBIDDEN, policy.canChangeMemberState(admin, community.getId(), admin.getId(),
+                () -> {
+                    loads.incrementAndGet();
+                    return admin.getMemberships().get(0);
+                }));
+        assertEquals(0, loads.get());
     }
 
     @Test
@@ -311,9 +328,9 @@ class MembershipAccessPolicyTest {
             return PolicyFixtures.membershipIn(community, CommunityRole.COMMUNITY_MEMBER, true);
         };
 
-        policy.canChangeMemberState(PolicyFixtures.platformAdmin(), community.getId(), counted);
-        policy.canChangeMemberState(PolicyFixtures.memberOf(community), community.getId(), counted);
-        policy.canChangeMemberState(PolicyFixtures.stranger(), community.getId(), counted);
+        policy.canChangeMemberState(PolicyFixtures.platformAdmin(), community.getId(), UUID.randomUUID(), counted);
+        policy.canChangeMemberState(PolicyFixtures.memberOf(community), community.getId(), UUID.randomUUID(), counted);
+        policy.canChangeMemberState(PolicyFixtures.stranger(), community.getId(), UUID.randomUUID(), counted);
 
         assertEquals(0, loads.get());
     }

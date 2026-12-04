@@ -40,8 +40,9 @@ public class GetCommunityContactController {
                     and postal addresses, in the order the community admins listed them. The list is empty if the \
                     community has none.
 
-                    Only the active members of the community and platform admins may read them; anyone else is \
-                    answered 404, so the response does not reveal whether the community exists.
+                    Only the active members of the community and platform admins may read them, and also a person \
+                    whose accepted membership of the community is suspended, so that they learn whom to contact; \
+                    anyone else is answered 404, so the response does not reveal whether the community exists.
                     """,
             tags = ApiTag.COMMUNITIES,
             operationId = "getCommunityContact",
@@ -58,7 +59,7 @@ public class GetCommunityContactController {
     @UnauthorizedErrorResponse
     @NotFoundErrorResponse
     @InternalServerErrorResponse
-    @PreAuthorize("@communityAccessGuard.canReadCommunity(#communityId)")
+    @PreAuthorize("@communityAccessGuard.canReadCommunityContact(#communityId)")
     public CommunityContactResponse getCommunityContact(@PathVariable("communityId") UUID communityId) {
         return CommunityContactResponse.of(service.findByCommunityId(communityId));
     }

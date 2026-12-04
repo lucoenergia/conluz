@@ -7,8 +7,6 @@ import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.UserMother;
 import org.lucoenergia.conluz.domain.admin.user.create.CreateUserRepository;
-import org.lucoenergia.conluz.domain.admin.user.disable.DisableUserRepository;
-import org.lucoenergia.conluz.domain.admin.user.disable.DisableUserService;
 import org.lucoenergia.conluz.domain.admin.user.platformadmin.GetPlatformAdminsRepository;
 import org.lucoenergia.conluz.domain.admin.user.platformadmin.LastPlatformAdminException;
 import org.lucoenergia.conluz.domain.admin.user.platformadmin.ManagePlatformAdminAccessService;
@@ -16,6 +14,8 @@ import org.lucoenergia.conluz.domain.admin.user.platformadmin.ManagePlatformAdmi
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.infrastructure.shared.BaseIntegrationTest;
 import org.lucoenergia.conluz.infrastructure.shared.db.LockWaitTestSupport;
+import org.lucoenergia.conluz.infrastructure.admin.user.AccountStateTestSupport;
+import org.lucoenergia.conluz.infrastructure.admin.user.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -43,15 +43,13 @@ class LastPlatformAdminConcurrencyTest extends BaseIntegrationTest {
     @Autowired
     private ManagePlatformAdminAccessService managePlatformAdminAccessService;
     @Autowired
-    private DisableUserService disableUserService;
-    @Autowired
     private CreateUserRepository createUserRepository;
     @Autowired
     private ManagePlatformAdminRepository managePlatformAdminRepository;
     @Autowired
     private GetPlatformAdminsRepository getPlatformAdminsRepository;
     @Autowired
-    private DisableUserRepository disableUserRepository;
+    private UserRepository userRepository;
     @Autowired
     private PlatformTransactionManager transactionManager;
     @Autowired
@@ -70,7 +68,7 @@ class LastPlatformAdminConcurrencyTest extends BaseIntegrationTest {
             if (admin.isEnabled()) {
                 setAside.add(new EnabledPlatformAdmin(admin.getId(), jdbcTemplate.queryForObject(
                         "SELECT disabled_at FROM users WHERE id = ?", Timestamp.class, admin.getId())));
-                disableUserRepository.disable(UserId.of(admin.getId()), Instant.now());
+                AccountStateTestSupport.markDisabled(userRepository, admin.getId(), Instant.now());
             }
         }
         assertThat(getPlatformAdminsRepository.countPlatformAdmins()).isZero();
@@ -99,22 +97,6 @@ class LastPlatformAdminConcurrencyTest extends BaseIntegrationTest {
         Throwable secondOutcome = LockWaitTestSupport.runWhileHeld(transactionManager, jdbcTemplate,
                 () -> managePlatformAdminAccessService.revoke(UserId.of(first.getId())),
                 () -> managePlatformAdminAccessService.revoke(UserId.of(second.getId())));
-
-        assertThat(secondOutcome).isInstanceOf(LastPlatformAdminException.class);
-        assertThat(getPlatformAdminsRepository.countPlatformAdmins()).isEqualTo(1);
-        assertThat(isEnabledPlatformAdmin(second)).isTrue();
-    }
-
-    @Test
-    @DisplayName("ACC-008 ACC-013 two disablings of the last two enabled platform admins at the same time: exactly one "
-            + "succeeds, and one enabled platform admin remains")
-    void twoDisablings_onlyOneSucceeds() throws Exception {
-        User first = newEnabledPlatformAdmin();
-        User second = newEnabledPlatformAdmin();
-
-        Throwable secondOutcome = LockWaitTestSupport.runWhileHeld(transactionManager, jdbcTemplate,
-                () -> disableUserService.disable(UserId.of(first.getId())),
-                () -> disableUserService.disable(UserId.of(second.getId())));
 
         assertThat(secondOutcome).isInstanceOf(LastPlatformAdminException.class);
         assertThat(getPlatformAdminsRepository.countPlatformAdmins()).isEqualTo(1);
