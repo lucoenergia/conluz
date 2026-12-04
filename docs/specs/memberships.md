@@ -6,7 +6,7 @@
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tags `Memberships`, `Users`, `Communities`; operations `registerMember`, `sendInvitation`, `resendInvitation`, `revokeInvitation`, `sendInvitations`, `inspectInvitation`, `acceptInvitation`, `acceptInvitationAsCurrentUser`, `inviteCommunityAdmin`, `getCommunityAdmins`, `resendCommunityAdminInvitation`, `revokeCommunityAdminInvitation`, `enableCommunityAdmin`, `disableCommunityAdmin`, `deleteCommunityAdmin`, `enableMembership`, `disableMembership`, `updateMemberRecord`, `updateMembershipRole`, `deleteMembership`, `importMembers`, `getAllUsers`, `getUserById`, `getSupply`, `getAllSupplies`, `getSuppliesByUserId`, `createSupply`, `updateSupply`, `enableSupply`, `disableSupply`, `getMemberships`, `getCurrentUser`, `getAllCommunities`, `getCommunityById`, `setMembershipInvestment`, `clearMembershipInvestment`, `getMembershipPayback`, `getMembershipMonthlyConsumption`, `getMembershipDailyConsumption`, `getMembershipHourlyConsumption`, `getMembershipEnergyMetrics`, `getMembershipHourlyProfile` |
 | **Related ADRs** | ADR-0003 (`docs/architecture/adr/0003-separate-person-accounts-from-community-member-records.md`), ADR-0009 (`docs/architecture/adr/0009-suspend-people-per-community-only-and-delete-the-account-with-the-last-membership.md`) |
-| **Last reviewed against code** | #667 |
+| **Last reviewed against code** | #669 |
 
 ## Purpose
 
@@ -515,15 +515,17 @@ lazily, as issues touch it.
   (OTT-005), and MEM-040 applied to the account. The deletion MUST lock the community, then the user, then the
   membership (MEM-033), before checking for supplies; supply creation locks the user too (SUP-002), so a supply
   created at the same time either refuses the deletion or finds the membership gone. When the deletion also breaks
-  MEM-033, it MUST be refused with MEM-033's code instead. Who may delete a membership is MEM-034's, and the platform
-  admin's deletion of a community admin's membership is MEM-041's, which applies this rule too.
+  MEM-033, it MUST be refused with MEM-033's code instead. Who may delete a membership is MEM-034's, which refuses
+  one's own membership, and the platform admin's deletion of a community admin's membership is MEM-041's, which
+  applies this rule too.
 - **Rationale:** The owner of a supply belongs to the supply's community (#341, SUP-002). Since #415, deleting the
   membership is how a community admin removes someone from their community, and it used to leave supplies whose
   owner was no longer a member. Suspending the member, by disabling the membership (MEM-027), withdraws their
   access and keeps their supplies and records; deleting the membership is possible once their supplies in the
   community are deleted (SUP-001).
 - **Source:** #412, #341, #415. #449 added the community lock and MEM-033's precedence. #663 applied MEM-040 to the
-  account and MEM-041 to the platform admin's deletion, ADR-0009 §5 and §6.
+  account and MEM-041 to the platform admin's deletion, ADR-0009 §5 and §6. #669 pointed to MEM-034's refusal of
+  self-removal.
 
 ### MEM-030 — A community admin imports members from a CSV file through the registration, without sending
 
@@ -639,44 +641,52 @@ lazily, as issues touch it.
 ### MEM-033 — A community admin does not demote or remove the community's last active admin
 
 - **Status:** Active
-- **Rule:** A community admin MUST NOT demote, or delete the membership of, the community's last active admin,
-  themselves included. A role change to `COMMUNITY_MEMBER` (`updateMembershipRole`) or a deletion
-  (`deleteMembership`) whose target is an active admin MUST be refused with 409 `MEMBERSHIP_LAST_ACTIVE_ADMIN` when
-  no other active admin of the community would remain, and nothing MUST change. Only active admins count: a pending
-  admin, a suspended admin or an admin whose account is disabled MUST NOT be counted, and demoting or deleting one of
-  them MUST NOT be refused by this rule. When a deletion breaks both this rule and MEM-029, it MUST be refused with
-  `MEMBERSHIP_LAST_ACTIVE_ADMIN`. Both operations MUST lock the community row, then the user, then the membership,
-  before reading the target and counting, so that two of them in the same community run one after another and
-  never both succeed in leaving it without an active admin. The platform admin's suspension of an admin
-  (`disableCommunityAdmin`, MEM-023) MUST NOT be refused by this rule. Every membership in the roster
-  (`getMemberships`) and in the role change's response MUST carry `lastActiveAdmin`, true exactly when this rule
-  would refuse demoting or deleting it, computed by the same rule; the capabilities `canUpdateRole` and `canDelete`
-  MUST NOT reflect it.
+- **Rule:** A community admin MUST NOT demote the community's last active admin, themselves included, nor delete the
+  membership of the community's last active admin. A role change to `COMMUNITY_MEMBER` (`updateMembershipRole`) or a
+  deletion (`deleteMembership`) whose target is an active admin MUST be refused with 409
+  `MEMBERSHIP_LAST_ACTIVE_ADMIN` when no other active admin of the community would remain, and nothing MUST change.
+  Only active admins count: a pending admin, a suspended admin or an admin whose account is disabled MUST NOT be
+  counted, and demoting or deleting one of them MUST NOT be refused by this rule. When a deletion breaks both this
+  rule and MEM-029, it MUST be refused with `MEMBERSHIP_LAST_ACTIVE_ADMIN`. Both operations MUST lock the community
+  row, then the user, then the membership, before reading the target and counting, so that two of them in the same
+  community run one after another and never both succeed in leaving it without an active admin. The platform admin's
+  suspension of an admin (`disableCommunityAdmin`, MEM-023) MUST NOT be refused by this rule. Every membership in the
+  roster (`getMemberships`) and in the role change's response MUST carry `lastActiveAdmin`, true exactly when this
+  rule would refuse demoting or deleting it, computed by the same rule; the capabilities `canUpdateRole` and
+  `canDelete` MUST NOT reflect it.
 - **Rationale:** A community governs its own admins (MEM-034), so a mistake or a misuse could otherwise leave it
   with no admin who can act for it, and only the operator could recover it by inviting a new one. An admin who
   cannot log in, or whose access is suspended, cannot act, so they do not keep the community administered. The rule
   is state, not authorization, so it is reported apart from the capabilities (capability inventory, rule 1).
   Deleting the supplies would not make the deletion of the last active admin possible, so that refusal answers
-  first. The platform admin keeps suspension as a security tool, and can then invite another admin.
-- **Source:** #449, ADR-0003 §10
+  first. The platform admin keeps suspension as a security tool, and can then invite another admin. Since an active
+  admin can no longer remove their own membership (MEM-034), a deletion through `deleteMembership` is refused by this
+  rule only when two admins remove each other at the same time; the rule stays because it guards that race.
+- **Source:** #449, ADR-0003 §10. #669 left the caller's own membership to MEM-034 in the deletion case.
 
 ### MEM-034 — A community's admins manage each other; the platform admin suspends them
 
 - **Status:** Active
-- **Rule:** An active community admin MAY promote a member to admin (MEM-024) and demote or remove any admin of the
-  community, themselves included, subject to MEM-033 and MEM-029. The platform admin MUST NOT demote a community's
-  admins (MEM-031), and MAY invite them, resend and revoke their invitations, suspend and reactivate them, and delete
-  their memberships, through `…/admins` (MEM-020, MEM-022, MEM-023, MEM-041). An active community admin MAY send,
-  resend and revoke the invitation of a pending admin of the community through the member endpoints
-  (`sendInvitation`, `sendInvitations`, `resendInvitation`, `revokeInvitation`), as for any pending membership. A
-  community admin MUST NOT suspend another admin (MEM-027, MEM-023).
+- **Rule:** An active community admin MAY promote a member to admin (MEM-024), demote any admin of the community,
+  themselves included, subject to MEM-033, and remove any **other** admin, subject to MEM-033 and MEM-029. Removing
+  one's own membership through `deleteMembership` MUST be refused with 403, changing nothing; the membership
+  capability `canDelete` MUST be `false` on the caller's own row. A caller who cannot see the community is answered
+  404 as before, whatever the target. The platform admin's deletion through `…/admins` (MEM-041) is not affected by
+  this refusal. The platform admin MUST NOT demote a community's admins (MEM-031), and MAY invite them, resend and
+  revoke their invitations, suspend and reactivate them, and delete their memberships, through `…/admins` (MEM-020,
+  MEM-022, MEM-023, MEM-041). An active community admin MAY send, resend and revoke the invitation of a pending admin
+  of the community through the member endpoints (`sendInvitation`, `sendInvitations`, `resendInvitation`,
+  `revokeInvitation`), as for any pending membership. A community admin MUST NOT suspend another admin (MEM-027,
+  MEM-023).
 - **Rationale:** Admins of the same community are peers, and the community decides who administers it. The
   platform admin appoints a community's first admins and keeps suspension as a security tool, for example for a
   compromised account, but does not take part in the community's own governance. A pending admin, invited by the
   platform admin or promoted while pending, is reached through the same invitation flow as a member: a community
-  admin, a peer, may send it, and the send is told to the other admins (MEM-035).
+  admin, a peer, may send it, and the send is told to the other admins (MEM-035). Removal cannot be undone and can
+  delete the caller's account (MEM-040), and the community's peers decide who administers it, so a community admin
+  does not remove themselves; demotion is reversible, so it stays open to oneself.
 - **Source:** #449, #446, #415, #395, #482, ADR-0003 §10. #663 let the platform admin delete them (MEM-041),
-  ADR-0009 §6.
+  ADR-0009 §6. #669 refused self-removal, ADR-0009 §5.
 
 ### MEM-035 — Every change to a community's admins is told to its admins
 
