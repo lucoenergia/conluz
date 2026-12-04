@@ -33,6 +33,10 @@ public class EmailProperties {
      * Whether the connection must be upgraded with STARTTLS. When on, a server that does not offer it is refused.
      */
     private final boolean starttls;
+    /**
+     * The address replies go to, sent as {@code Reply-To}. Empty to send no {@code Reply-To}.
+     */
+    private final String replyTo;
 
     public EmailProperties(@DefaultValue("false") boolean enabled,
                            String host,
@@ -41,7 +45,8 @@ public class EmailProperties {
                            String password,
                            String fromAddress,
                            String fromName,
-                           @DefaultValue("true") boolean starttls) {
+                           @DefaultValue("true") boolean starttls,
+                           String replyTo) {
         this.enabled = enabled;
         this.host = host;
         this.port = port;
@@ -50,6 +55,7 @@ public class EmailProperties {
         this.fromAddress = fromAddress;
         this.fromName = fromName;
         this.starttls = starttls;
+        this.replyTo = replyTo;
     }
 
     public boolean isEnabled() {
@@ -82,6 +88,10 @@ public class EmailProperties {
 
     public boolean isStarttls() {
         return starttls;
+    }
+
+    public String getReplyTo() {
+        return replyTo;
     }
 
     /**

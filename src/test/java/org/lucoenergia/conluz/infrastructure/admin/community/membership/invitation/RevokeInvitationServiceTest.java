@@ -65,7 +65,7 @@ class RevokeInvitationServiceTest {
                 getMembershipsRepository, createOneTimeTokenService, getOneTimeTokenService,
                 updateMembershipInvitationRepository, emailSender,
                 new InvitationEmailFactory(mock(MessageSource.class), mock(EmailLayout.class)), InvitationLink.of(""),
-                new EmailProperties(false, "smtp.test", "587", null, null, "no-reply@conluz.test", null, true),
+                new EmailProperties(false, "smtp.test", "587", null, null, "no-reply@conluz.test", null, true, null),
                 Clock.systemUTC());
         return new RevokeInvitationServiceImpl(new InvitationRevoking(sending, revokeOneTimeTokenService), sending);
     }

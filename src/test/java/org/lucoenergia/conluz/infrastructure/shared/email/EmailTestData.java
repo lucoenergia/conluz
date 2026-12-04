@@ -2,8 +2,11 @@ package org.lucoenergia.conluz.infrastructure.shared.email;
 
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.IThrowableProxy;
+import jakarta.validation.Validation;
+import org.lucoenergia.conluz.domain.shared.contact.ContactEmailValidator;
 import org.lucoenergia.conluz.domain.shared.email.Email;
 import org.lucoenergia.conluz.domain.shared.email.EmailCategory;
+import org.lucoenergia.conluz.infrastructure.shared.contact.ContactEmailValidatorImpl;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -26,6 +29,7 @@ final class EmailTestData {
     static final String PASSWORD = "contraseña-smtp-secreta-42";
     static final String FROM_ADDRESS = "comunidad@example.org";
     static final String FROM_NAME = "Comunidad Energética Ñandú";
+    static final String REPLY_TO = "respuestas.secretas@example.org";
 
     private EmailTestData() {
     }
@@ -39,13 +43,24 @@ final class EmailTestData {
     }
 
     static EmailProperties enabledProperties(String host, int port) {
+        return enabledProperties(host, port, null);
+    }
+
+    static EmailProperties enabledProperties(String host, int port, String replyTo) {
         return new EmailProperties(true, host, String.valueOf(port), USERNAME, PASSWORD, FROM_ADDRESS, FROM_NAME,
-                false);
+                false, replyTo);
+    }
+
+    /**
+     * The validator the application checks the reply-to address with, on a Bean Validation provider of its own.
+     */
+    static ContactEmailValidator emailValidator() {
+        return new ContactEmailValidatorImpl(Validation.buildDefaultValidatorFactory().getValidator());
     }
 
     static EmailProperties disabledProperties(String host, int port) {
         return new EmailProperties(false, host, String.valueOf(port), USERNAME, PASSWORD, FROM_ADDRESS, FROM_NAME,
-                false);
+                false, null);
     }
 
     /**
@@ -56,11 +71,11 @@ final class EmailTestData {
 
     /**
      * No message, argument or exception of any event the application logs carries the recipient, the subject,
-     * either body or the password, whole or in part.
+     * either body, the password or the reply-to address, whole or in part.
      */
     static void assertNoSensitiveData(List<ILoggingEvent> events, String... extraSubjects) {
         List<String> secrets = new ArrayList<>(List.of(RECIPIENT, "destinataria.secreta", SUBJECT, "asunto secreto",
-                BODY, "ÑANDÚ-7f3e9c", HTML_BODY, "ÑANDÚ-8d4f0a", PASSWORD));
+                BODY, "ÑANDÚ-7f3e9c", HTML_BODY, "ÑANDÚ-8d4f0a", PASSWORD, REPLY_TO, "respuestas.secretas"));
         secrets.addAll(Arrays.asList(extraSubjects));
         for (ILoggingEvent event : events) {
             if (event.getLoggerName().startsWith(EMBEDDED_SERVER_LOGGERS)) {

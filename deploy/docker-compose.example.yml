@@ -63,6 +63,7 @@ services:
       - CONLUZ_MAIL_FROM_ADDRESS=${CONLUZ_MAIL_FROM_ADDRESS:-}
       - CONLUZ_MAIL_FROM_NAME=${CONLUZ_MAIL_FROM_NAME:-}
       - CONLUZ_MAIL_STARTTLS=${CONLUZ_MAIL_STARTTLS:-true}
+      - CONLUZ_MAIL_REPLY_TO=${CONLUZ_MAIL_REPLY_TO:-}
       # Public address of the web client, linked from password reset emails (see .env.example)
       - CONLUZ_PUBLIC_WEB_URL=${CONLUZ_PUBLIC_WEB_URL:-}
       - SPRING_DATASOURCE_URL

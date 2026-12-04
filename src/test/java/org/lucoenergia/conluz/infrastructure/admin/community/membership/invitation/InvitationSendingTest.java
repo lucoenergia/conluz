@@ -81,7 +81,7 @@ class InvitationSendingTest {
                 new InvitationEmailFactory(messages(), new EmailLayout(messages(), PublicWebUrl.of(publicUrl))),
                 InvitationLink.of(publicUrl),
                 new EmailProperties(emailEnabled, "smtp.test", "587", null, null, "no-reply@conluz.test", null,
-                        true),
+                        true, null),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 

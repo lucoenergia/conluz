@@ -1,5 +1,8 @@
 package org.lucoenergia.conluz.infrastructure.shared.email;
 
+import jakarta.mail.internet.AddressException;
+import jakarta.mail.internet.InternetAddress;
+import org.lucoenergia.conluz.domain.shared.contact.ContactEmailValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -32,17 +35,43 @@ public class EmailConfiguration {
     static final int TIMEOUT_MILLIS = 5000;
 
     @Bean
-    EmailTransport emailTransport(EmailProperties properties) {
+    EmailTransport emailTransport(EmailProperties properties, ContactEmailValidator emailValidator) {
         if (!properties.isEnabled()) {
             return new DisabledEmailTransport();
         }
+        InternetAddress replyTo = replyTo(properties.getReplyTo(), emailValidator);
         List<String> invalid = invalidSettings(properties);
         if (!invalid.isEmpty()) {
             LOGGER.warn("Email sending is enabled but not configured (missing or invalid: {}); every email will fail",
                     String.join(", ", invalid));
             return new UnconfiguredEmailTransport();
         }
-        return new SmtpEmailTransport(mailSender(properties), properties.getFromAddress(), properties.getFromName());
+        return new SmtpEmailTransport(mailSender(properties), properties.getFromAddress(), properties.getFromName(),
+                replyTo);
+    }
+
+    /**
+     * The reply-to address, or null to send no {@code Reply-To}: when it is not set, and when it is not a valid
+     * address, which is reported by one warning naming the setting, never its value (EML-006). An invalid one never
+     * stops the application, nor fails an email.
+     *
+     * <p>Valid means valid by the rule the application applies to member contact emails, and parsed as a strict
+     * RFC 822 address, since the header is built from it.</p>
+     */
+    static InternetAddress replyTo(String value, ContactEmailValidator emailValidator) {
+        if (isBlank(value)) {
+            return null;
+        }
+        String address = value.trim();
+        if (emailValidator.isValid(address)) {
+            try {
+                return new InternetAddress(address, true);
+            } catch (AddressException e) {
+                // Reported below, as any other invalid address
+            }
+        }
+        LOGGER.warn("CONLUZ_MAIL_REPLY_TO is not a valid email address; emails will be sent without Reply-To");
+        return null;
     }
 
     /**

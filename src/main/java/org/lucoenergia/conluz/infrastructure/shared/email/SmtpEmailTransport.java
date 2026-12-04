@@ -1,5 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.shared.email;
 
+import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeMultipart;
@@ -11,7 +12,8 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Delivers an email through an SMTP server, as {@code multipart/alternative}: the plain-text body first and the HTML
- * body second, both in UTF-8, so that a client shows the last one it can display.
+ * body second, both in UTF-8, so that a client shows the last one it can display. When a reply-to address is
+ * configured, it is sent as {@code Reply-To}.
  */
 class SmtpEmailTransport implements EmailTransport {
 
@@ -20,11 +22,16 @@ class SmtpEmailTransport implements EmailTransport {
     private final JavaMailSender mailSender;
     private final String fromAddress;
     private final String fromName;
+    /**
+     * Null to send no {@code Reply-To}.
+     */
+    private final InternetAddress replyTo;
 
-    SmtpEmailTransport(JavaMailSender mailSender, String fromAddress, String fromName) {
+    SmtpEmailTransport(JavaMailSender mailSender, String fromAddress, String fromName, InternetAddress replyTo) {
         this.mailSender = mailSender;
         this.fromAddress = fromAddress;
         this.fromName = fromName;
+        this.replyTo = replyTo;
     }
 
     @Override
@@ -36,6 +43,9 @@ class SmtpEmailTransport implements EmailTransport {
             helper.setFrom(fromAddress);
         } else {
             helper.setFrom(fromAddress, fromName);
+        }
+        if (replyTo != null) {
+            helper.setReplyTo(replyTo);
         }
         helper.setTo(email.recipient());
         helper.setSubject(email.subject());
