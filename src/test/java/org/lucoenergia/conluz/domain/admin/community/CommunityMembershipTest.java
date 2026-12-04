@@ -2,6 +2,8 @@ package org.lucoenergia.conluz.domain.admin.community;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.lucoenergia.conluz.domain.admin.user.User;
+import org.lucoenergia.conluz.domain.admin.user.UserMother;
 
 import java.time.Instant;
 
@@ -64,6 +66,41 @@ class CommunityMembershipTest {
         assertFalse(membership(ACCEPTED_AT, true).isSuspended());
         assertFalse(membership(null, false).isSuspended());
         assertFalse(membership(null, true).isSuspended());
+    }
+
+    @Test
+    @DisplayName("MEM-044 an accepted membership whose account has no password is access-closed, enabled or not")
+    void isAccessClosed_whenAcceptedAndTheAccountHasNoPassword() {
+        assertTrue(membership(ACCEPTED_AT, true, false).isAccessClosed());
+        assertTrue(membership(ACCEPTED_AT, false, false).isAccessClosed());
+    }
+
+    @Test
+    @DisplayName("MEM-044 an accepted membership whose account has a password is not access-closed")
+    void isNotAccessClosed_whenTheAccountHasAPassword() {
+        assertFalse(membership(ACCEPTED_AT, true, true).isAccessClosed());
+        assertFalse(membership(ACCEPTED_AT, false, true).isAccessClosed());
+    }
+
+    @Test
+    @DisplayName("MEM-044 a pending membership is never access-closed, whether its account has a password or not")
+    void isNotAccessClosed_whenPending() {
+        assertFalse(membership(null, true, false).isAccessClosed());
+        assertFalse(membership(null, true, true).isAccessClosed());
+        assertFalse(membership(null, false, false).isAccessClosed());
+    }
+
+    private static CommunityMembership membership(Instant acceptedAt, boolean enabled, boolean accountHasPassword) {
+        User user = UserMother.randomUser();
+        if (!accountHasPassword) {
+            user.setPassword(null);
+        }
+        return new CommunityMembership.Builder()
+                .withUser(user)
+                .withRole(CommunityRole.COMMUNITY_MEMBER)
+                .withAcceptedAt(acceptedAt)
+                .withEnabled(enabled)
+                .build();
     }
 
     private static CommunityMembership membership(Instant acceptedAt, boolean enabled) {
