@@ -119,7 +119,7 @@ public class PlatformAdminInvitationAcceptance {
     public Outcome acceptWithNewPassword(String rawToken, String confirmationCode, String newPassword,
                                          InvitationAttempt attempt) {
         Usable invitation = lockAndFind(rawToken, attempt);
-        if (invitation.user().getPassword() != null) {
+        if (invitation.user().hasPassword()) {
             throw new PlatformAdminInvitationLoginRequiredException();
         }
         passwordPolicy.check(newPassword);

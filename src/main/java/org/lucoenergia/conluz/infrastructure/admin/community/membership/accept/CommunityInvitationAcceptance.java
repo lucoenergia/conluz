@@ -80,7 +80,7 @@ public class CommunityInvitationAcceptance {
 
         // The link never sets or changes an existing password (ADR-0003 §6). Neither this refusal nor the policy
         // check below consumes the token, so the person can try again with the same link
-        if (user.getPassword() != null) {
+        if (user.hasPassword()) {
             throw new InvitationLoginRequiredException();
         }
         passwordPolicy.check(newPassword);

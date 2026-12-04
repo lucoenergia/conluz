@@ -76,7 +76,7 @@ public class RequestPasswordResetServiceImpl implements RequestPasswordResetServ
         if (!user.isEnabled()) {
             return PasswordResetRequestOutcome.DISABLED;
         }
-        if (user.getPassword() == null) {
+        if (!user.hasPassword()) {
             return PasswordResetRequestOutcome.NO_PASSWORD;
         }
         if (user.getEmail() == null || user.getEmail().isBlank()) {
