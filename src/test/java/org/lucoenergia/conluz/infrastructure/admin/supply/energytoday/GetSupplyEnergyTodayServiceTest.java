@@ -14,6 +14,9 @@ import org.lucoenergia.conluz.domain.admin.supply.energytoday.SupplyProductionTo
 import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.CoefficientResolver;
 import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.CoefficientSegment;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivity;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyActivityResolver;
+import org.lucoenergia.conluz.domain.admin.supply.status.SupplyOutPeriod;
 import org.lucoenergia.conluz.domain.production.huawei.get.GetHuaweiConfigRepository;
 import org.lucoenergia.conluz.domain.production.huawei.get.GetHuaweiProductionRepository;
 import org.lucoenergia.conluz.domain.production.plant.Plant;
@@ -40,6 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -56,6 +60,7 @@ class GetSupplyEnergyTodayServiceTest {
     private static final Instant TOMORROW_START = Instant.parse("2026-09-15T22:00:00Z");
 
     private final GetSupplyRepository getSupplyRepository = mock(GetSupplyRepository.class);
+    private final SupplyActivityResolver supplyActivityResolver = mock(SupplyActivityResolver.class);
     private final CoefficientResolver coefficientResolver = mock(CoefficientResolver.class);
     private final GetHuaweiConfigRepository getHuaweiConfigRepository = mock(GetHuaweiConfigRepository.class);
     private final GetPlantRepository getPlantRepository = mock(GetPlantRepository.class);
@@ -64,7 +69,7 @@ class GetSupplyEnergyTodayServiceTest {
     private final ZoneResolver zoneResolver = mock(ZoneResolver.class);
 
     private final GetSupplyEnergyTodayService service = new GetSupplyEnergyTodayServiceImpl(getSupplyRepository,
-            coefficientResolver, getHuaweiConfigRepository, getPlantRepository, getHuaweiProductionRepository,
+            supplyActivityResolver, coefficientResolver, getHuaweiConfigRepository, getPlantRepository, getHuaweiProductionRepository,
             zoneResolver, Clock.fixed(NOW, ZoneOffset.UTC));
 
     private final Community community = CommunityMother.random().build();
@@ -77,6 +82,7 @@ class GetSupplyEnergyTodayServiceTest {
     void givenTheSupplyAndItsPlants() {
         when(getSupplyRepository.findById(SupplyId.of(supply.getId()))).thenReturn(Optional.of(supply));
         when(zoneResolver.resolveZoneIdForCommunity(community.getId())).thenReturn(ZONE);
+        givenOutPeriods(List.of());
         when(coefficientResolver.resolveSegmentsBySupply(supply.getId(), TODAY_START, TOMORROW_START))
                 .thenReturn(segments);
         for (Plant plant : List.of(north, south)) {
@@ -148,6 +154,8 @@ class GetSupplyEnergyTodayServiceTest {
         service.getToday(supply.getId());
 
         verify(coefficientResolver).resolveSegmentsBySupply(supply.getId(), TODAY_START, TOMORROW_START);
+        verify(supplyActivityResolver).activity(List.of(SupplyId.of(supply.getId())), TODAY_START, TOMORROW_START,
+                ZONE);
     }
 
     @Test
@@ -157,6 +165,17 @@ class GetSupplyEnergyTodayServiceTest {
         when(getSupplyRepository.findById(SupplyId.of(unknown))).thenReturn(Optional.empty());
 
         assertThrows(SupplyNotFoundException.class, () -> service.getToday(unknown));
+    }
+
+    /**
+     * The activity the resolver builds from these out periods over the requested period, so the test exercises the
+     * real cut rather than a stubbed answer.
+     */
+    private void givenOutPeriods(List<SupplyOutPeriod> outPeriods) {
+        // doAnswer, since a test stubs again over the default its setup stubbed, and when() would call that one.
+        doAnswer(invocation -> Map.of(SupplyId.of(supply.getId()), SupplyActivity.of(outPeriods,
+                invocation.getArgument(1), invocation.getArgument(2), invocation.getArgument(3))))
+                .when(supplyActivityResolver).activity(any(), any(), any(), any());
     }
 
     private void givenSnapshots(Plant plant, Instant first, Instant last) {

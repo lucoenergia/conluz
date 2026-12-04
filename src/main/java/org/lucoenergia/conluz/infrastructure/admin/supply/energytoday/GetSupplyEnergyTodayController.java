@@ -49,11 +49,13 @@ public class GetSupplyEnergyTodayController {
                     from the distributor's figures and is never summed with the energy metrics or energy series
                     figures.
 
-                    - `production.status`, the first that applies: `NO_COEFFICIENT_TODAY` when the supply has
-                      no partition coefficient in force at any instant of today so far, in any plant;
-                      `NOT_AVAILABLE` when none of those plants has an enabled Huawei configuration;
-                      `NO_DATA_TODAY` when at least one has, but none has a snapshot of today; and `AVAILABLE`
-                      otherwise. Every other field of `production` is `null` unless the status is `AVAILABLE`.
+                    - `production.status`, the first that applies: `OUT_OF_COMMUNITY_TODAY` when the supply is
+                      out of its community today, disabled from today or an earlier date;
+                      `NO_COEFFICIENT_TODAY` when the supply has no partition coefficient in force at any
+                      instant of today so far, in any plant; `NOT_AVAILABLE` when none of those plants has an
+                      enabled Huawei configuration; `NO_DATA_TODAY` when at least one has, but none has a
+                      snapshot of today; and `AVAILABLE` otherwise. Every other field of `production` is
+                      `null` unless the status is `AVAILABLE`.
                     - Intervals: per plant, one interval from local midnight to the first snapshot of today,
                       then one per pair of consecutive snapshots. Each interval's energy is counted from the
                       inverter day counter, with the same carry-over rule as `getPlantInverterProductionToday`,
