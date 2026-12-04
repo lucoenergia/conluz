@@ -278,7 +278,7 @@ invitation's resend and revoke only on rows with one. On a pending row `revocabl
 | Capability | Guard |
 |---|---|
 | `canUpdateRole` | `canManageMemberships(communityId)` |
-| `canDelete` | `canManageMemberships(communityId)` |
+| `canDelete` | `canDeleteMembership(communityId, userId)` |
 | `canManageInvestment` | `canManageMembershipInvestment(communityId)` |
 | `canReadPayback` | `canReadMembershipPrivateData(communityId, userId)` |
 | `canInvite` | `canInviteMembers(communityId)` (invite, resend and revoke the invitation) |
@@ -290,9 +290,11 @@ invitation's resend and revoke only on rows with one. On a pending row `revocabl
 None of these has a platform-admin branch (#446, MEM-031): a platform admin who is not an active
 admin of the community gets every one of them `false`, and is refused the roster that carries them.
 
-`canUpdateRole` and `canDelete` are decided on the community alone: any active admin of it may
-demote or remove any admin, themselves included (#449, MEM-034). The last-active-admin rule is
-**not** part of them (rule 1): demoting or deleting the community's last active admin is refused with
+`canUpdateRole` is decided on the community alone: any active admin of it may demote any admin,
+themselves included (#449, MEM-034). `canDelete` is the same rule except on the caller's own row,
+where it is `false`: an admin removes any other admin or member, never themselves (#669, MEM-034).
+It is decided per row from the caller and the row's user id, with no query. The last-active-admin
+rule is **not** part of them (rule 1): demoting or deleting the community's last active admin is refused with
 409 `MEMBERSHIP_LAST_ACTIVE_ADMIN` (MEM-033), and that is state. The row reports it separately as
 `MembershipResponse.lastActiveAdmin`, computed per row from the loaded roster by the same
 `LastActiveCommunityAdminRule` the role change and the deletion apply, with no query. A client

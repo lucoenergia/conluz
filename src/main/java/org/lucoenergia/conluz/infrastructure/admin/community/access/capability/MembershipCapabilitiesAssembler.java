@@ -23,11 +23,11 @@ import java.util.stream.Collectors;
  * the member and is the only rule that may query: once for one membership, once for a whole roster
  * through {@link #assembleAll(User, Collection)}, and not at all if the rule does not ask.
  *
- * <p>{@code canUpdateRole} and {@code canDelete} share the guard {@code canManageMemberships}, which
- * is community-wide rather than per-membership; they are reported separately because they are
- * separate things to offer a user, and because the rule behind them may not stay shared. {@code canEnable} and
- * {@code canDisable} share {@code canChangeMemberState} for the same reason, which is decided on the membership in
- * hand, its role included.</p>
+ * <p>{@code canUpdateRole} is decided by the guard {@code canManageMemberships}, which is community-wide rather
+ * than per-membership; {@code canDelete} by {@code canDeleteMembership}, which is the same rule except on the caller's
+ * own membership (MEM-034). {@code canEnable} and {@code canDisable} share {@code canChangeMemberState}, which is
+ * decided on the membership in hand, its role included; they are reported separately because they are separate
+ * things to offer a user, and because the rule behind them may not stay shared.</p>
  */
 @Component
 public class MembershipCapabilitiesAssembler {
@@ -79,7 +79,7 @@ public class MembershipCapabilitiesAssembler {
 
         return MembershipCapabilitiesResponse.builder()
                 .withCanUpdateRole(canManageMemberships)
-                .withCanDelete(canManageMemberships)
+                .withCanDelete(policies.membership().canDeleteMembership(caller, communityId, userId).isAllowed())
                 .withCanManageInvestment(policies.membership().canManageInvestment(caller, communityId).isAllowed())
                 .withCanReadPayback(policies.membership().canReadMembershipPrivateData(caller, communityId, userId).isAllowed())
                 .withCanInvite(policies.membership().canInviteMembers(caller, communityId).isAllowed())

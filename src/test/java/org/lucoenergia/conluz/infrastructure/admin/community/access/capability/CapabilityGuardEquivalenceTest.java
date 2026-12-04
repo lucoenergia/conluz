@@ -365,7 +365,7 @@ class CapabilityGuardEquivalenceTest extends BaseIntegrationTest {
             assertSame("canUpdateRole", capabilities.isCanUpdateRole(),
                     () -> guard.canManageMemberships(communityId));
             assertSame("canDelete", capabilities.isCanDelete(),
-                    () -> guard.canManageMemberships(communityId));
+                    () -> guard.canDeleteMembership(communityId, userId));
             assertSame("canManageInvestment", capabilities.isCanManageInvestment(),
                     () -> guard.canManageMembershipInvestment(communityId));
             assertSame("canReadPayback", capabilities.isCanReadPayback(),
@@ -380,6 +380,23 @@ class CapabilityGuardEquivalenceTest extends BaseIntegrationTest {
                     () -> guard.canEditMemberRecord(communityId));
             assertSame("canListSupplies", capabilities.isCanListSupplies(),
                     () -> guard.canListSuppliesOfUser(userId));
+        });
+    }
+
+    /**
+     * The self case, which the matrix above reaches only for the owner: every caller with a membership of the
+     * community acting on their own, where canDelete must come out false for its admins too (MEM-034).
+     */
+    @Test
+    @DisplayName("MEM-034 deleting one's own membership is reported as its guard decides it")
+    void theDeleteCapabilityEqualsItsGuardOnTheCallersOwnMembership() {
+        UUID communityId = communityA.getId();
+        forEachCaller(caller -> {
+            UUID selfId = caller.getId();
+            getMembershipsRepository.findByUserIdAndCommunityId(selfId, communityId).ifPresent(own ->
+                    assertSame("canDelete on their own membership",
+                            membershipAssembler.assemble(caller, own).isCanDelete(),
+                            () -> guard.canDeleteMembership(communityId, selfId)));
         });
     }
 

@@ -306,6 +306,47 @@ class MembershipAccessGuardImplBehaviourTest {
         assertFalse(guard().canReadMembershipPrivateData(community.getId(), null));
     }
 
+    // --- canDeleteMembership ---
+
+    @Test
+    @DisplayName("MEM-034 an active community admin may delete another membership, which is not loaded")
+    void canDeleteMembership_returnsTrue_forAnActiveCommunityAdminOnAnotherMembership() {
+        Community community = CommunityMother.random().build();
+        User admin = userWithMembership(community, CommunityRole.COMMUNITY_ADMIN, true);
+        when(authService.getCurrentUser()).thenReturn(Optional.of(admin));
+
+        assertTrue(guard().canDeleteMembership(community.getId(), UUID.randomUUID()));
+        verifyNoInteractions(getMembershipsRepository);
+    }
+
+    @Test
+    @DisplayName("MEM-034 an active community admin is refused their own membership")
+    void canDeleteMembership_returnsFalse_onTheCallersOwnMembership() {
+        Community community = CommunityMother.random().build();
+        User admin = userWithMembership(community, CommunityRole.COMMUNITY_ADMIN, true);
+        when(authService.getCurrentUser()).thenReturn(Optional.of(admin));
+
+        assertFalse(guard().canDeleteMembership(community.getId(), admin.getId()));
+    }
+
+    @Test
+    @DisplayName("MEM-034 a caller who cannot see the community is not found, on their own id too")
+    void canDeleteMembership_throwsCommunityNotFound_forACallerWhoCannotSeeTheCommunity() {
+        Community community = CommunityMother.random().build();
+        User disabledAdmin = userWithMembership(community, CommunityRole.COMMUNITY_ADMIN, false);
+        when(authService.getCurrentUser()).thenReturn(Optional.of(disabledAdmin));
+
+        assertThrows(CommunityNotFoundException.class,
+                () -> guard().canDeleteMembership(community.getId(), disabledAdmin.getId()));
+    }
+
+    @Test
+    void canDeleteMembership_returnsFalse_whenNoAuthenticatedUser() {
+        when(authService.getCurrentUser()).thenReturn(Optional.empty());
+
+        assertFalse(guard().canDeleteMembership(UUID.randomUUID(), UUID.randomUUID()));
+    }
+
     // --- canChangeMemberState ---
 
     @Test

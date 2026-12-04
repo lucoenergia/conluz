@@ -78,8 +78,10 @@ final class CapabilityInventory {
         // to decide whether to offer the control on one row of the roster.
         report("canManageMemberships",
                 capability(COMMUNITY, "canManageMemberships"),
-                capability(MEMBERSHIP, "canUpdateRole"),
-                capability(MEMBERSHIP, "canDelete"));
+                capability(MEMBERSHIP, "canUpdateRole"));
+        // Decided on the target as well, since the caller's own membership is refused (MEM-034), so only the
+        // membership reports it.
+        report("canDeleteMembership", capability(MEMBERSHIP, "canDelete"));
         report("canRegisterMembers", capability(COMMUNITY, "canRegisterMembers"));
         report("canManageMembershipInvestment",
                 capability(COMMUNITY, "canManageMembershipInvestment"),

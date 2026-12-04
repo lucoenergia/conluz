@@ -39,6 +39,15 @@ class MembershipAccessGuardImpl implements MembershipAccessGuard {
     }
 
     @Override
+    public boolean canDeleteMembership(UUID communityId, UUID userId) {
+        User user = helper.getCurrentUser().orElse(null);
+        if (user == null) {
+            return false;
+        }
+        return resolve(policy.canDeleteMembership(user, communityId, userId), communityId);
+    }
+
+    @Override
     public boolean canRegisterMembers(UUID communityId) {
         User user = helper.getCurrentUser().orElse(null);
         if (user == null) {

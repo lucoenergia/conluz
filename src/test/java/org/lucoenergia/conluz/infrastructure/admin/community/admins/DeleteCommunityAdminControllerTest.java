@@ -82,6 +82,24 @@ class DeleteCommunityAdminControllerTest extends BaseCommunityAdminTest {
     }
 
     @Test
+    @DisplayName("MEM-041 MEM-034 a platform admin who is an admin of the community deletes their own admin "
+            + "membership through the admins endpoint, which the self rule of the memberships endpoint does not reach")
+    void thePlatformAdminDeletesTheirOwnAdminMembership() throws Exception {
+        Community community = newCommunity();
+        User other = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        User platformAdmin = newPlatformAdmin();
+        createMembershipRepository.create(community.getId(), platformAdmin.getId(), CommunityRole.COMMUNITY_ADMIN);
+
+        deleteAdmin(loginUser(platformAdmin), community.getId(), platformAdmin.getId()).andExpect(status().isOk());
+
+        assertThat(count("SELECT count(*) FROM community_memberships WHERE user_id = ? AND community_id = ?",
+                platformAdmin.getId(), community.getId())).isZero();
+        assertThat(count("SELECT count(*) FROM users WHERE id = ? AND is_platform_admin",
+                platformAdmin.getId())).isOne();
+        assertThat(count("SELECT count(*) FROM community_memberships WHERE user_id = ?", other.getId())).isOne();
+    }
+
+    @Test
     @DisplayName("MEM-041 the platform admin deletes a pending admin")
     void thePlatformAdminDeletesAPendingAdmin() throws Exception {
         Community community = newCommunity();
@@ -150,7 +168,7 @@ class DeleteCommunityAdminControllerTest extends BaseCommunityAdminTest {
 
     @Test
     @DisplayName("MEM-042 the roster reports which members own supplies in the community, enabled or not, and "
-            + "canDelete does not change with it")
+            + "canDelete does not change with it, being false only on the caller's own row (MEM-034)")
     void theRosterReportsWhoOwnsSupplies() throws Exception {
         Community community = newCommunity();
         Community other = newCommunity();
@@ -182,7 +200,8 @@ class DeleteCommunityAdminControllerTest extends BaseCommunityAdminTest {
             JsonNode entry = entryOf(roster, member.getKey());
             assertThat(entry.get("ownsSupplies").asBoolean()).as("ownsSupplies of %s", member.getKey())
                     .isEqualTo(member.getValue());
-            assertThat(entry.get("capabilities").get("canDelete").asBoolean()).isTrue();
+            assertThat(entry.get("capabilities").get("canDelete").asBoolean()).as("canDelete of %s", member.getKey())
+                    .isEqualTo(!member.getKey().equals(admin.getId()));
             assertMatchesContract(mockMvc, objectMapper, "MembershipResponse", entry.toString());
         }
     }

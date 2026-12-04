@@ -133,6 +133,22 @@ class CommunityAccessGuardImplDelegationTest {
     }
 
     @Test
+    void canDeleteMembership_isDelegatedToTheMembershipGuard() {
+        authenticated(UserMother.randomUser());
+
+        assertThrows(CommunityNotFoundException.class,
+                () -> guard().canDeleteMembership(UUID.randomUUID(), UUID.randomUUID()));
+    }
+
+    @Test
+    void canDeleteMembership_isDelegatedToTheMembershipGuard_inTheAllowingDirection() {
+        Community community = CommunityMother.random().build();
+        authenticated(userWithMembership(community, CommunityRole.COMMUNITY_ADMIN));
+
+        assertTrue(guard().canDeleteMembership(community.getId(), UUID.randomUUID()));
+    }
+
+    @Test
     void canManageMembershipInvestment_isDelegatedToTheMembershipGuard() {
         authenticated(UserMother.randomUser());
 

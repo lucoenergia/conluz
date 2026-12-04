@@ -17,10 +17,12 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.lucoenergia.conluz.infrastructure.shared.web.apidocs.ResponseContractAssertions.assertMatchesContract;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -30,8 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * A community's admins manage each other, and the community keeps at least one active admin (#449): admins of a
- * community demote and remove each other (MEM-034), but not the last active admin (MEM-033); the platform admin
- * suspends and reactivates admins, and does not demote or remove them.
+ * community demote and remove each other, and may demote but not remove themselves (MEM-034), but not the last
+ * active admin (MEM-033); the platform admin suspends and reactivates admins, and does not demote or remove them.
  */
 class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
 
@@ -87,6 +89,119 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
         assertThat(role(community, second)).isEqualTo("COMMUNITY_ADMIN");
     }
 
+    @Test
+    @DisplayName("MEM-034 an active admin removing their own membership, their last one, is refused with 403, and "
+            + "the membership, the account and the community's other memberships are unchanged")
+    void anActiveAdmin_cannotRemoveThemselves_evenWithAnotherActiveAdmin() throws Exception {
+        Community community = newCommunity();
+        User first = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        User second = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        User member = memberOf(community, CommunityRole.COMMUNITY_MEMBER);
+        String bearer = loginUser(first);
+        Map<String, Object> membershipBefore = membershipRow(first.getPersonalId(), community.getId());
+        Map<String, Object> accountBefore = accountRow(first);
+        List<Map<String, Object>> rosterBefore = rosterRows(community);
+        assertThat(membershipsOf(first)).isOne();
+
+        remove(bearer, community, first).andExpect(status().isForbidden());
+
+        assertThat(membershipRow(first.getPersonalId(), community.getId())).isEqualTo(membershipBefore);
+        assertThat(accountRow(first)).isEqualTo(accountBefore);
+        assertThat(rosterRows(community)).isEqualTo(rosterBefore);
+        assertThat(role(community, second)).isEqualTo("COMMUNITY_ADMIN");
+        assertThat(membershipExists(community, member)).isTrue();
+    }
+
+    @Test
+    @DisplayName("MEM-034 an active admin removes a member's membership as before")
+    void anActiveAdmin_removesAMember() throws Exception {
+        Community community = newCommunity();
+        User admin = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        User member = memberOf(community, CommunityRole.COMMUNITY_MEMBER);
+
+        remove(loginUser(admin), community, member).andExpect(status().isOk());
+
+        assertThat(membershipExists(community, member)).isFalse();
+    }
+
+    @Test
+    @DisplayName("MEM-034 a caller who cannot see the community, a suspended admin of it or an admin of another, "
+            + "removing their own id is answered 404, not 403")
+    void aCallerWhoCannotSeeTheCommunity_removingThemselves_isNotFound() throws Exception {
+        Community community = newCommunity();
+        Community other = newCommunity();
+        memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        User suspended = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        disableAdmin(loginAsPlatformAdmin(), community.getId(), suspended.getId()).andExpect(status().isOk());
+        User adminElsewhere = memberOf(other, CommunityRole.COMMUNITY_ADMIN);
+        Map<String, Object> before = membershipRow(suspended.getPersonalId(), community.getId());
+
+        remove(loginUser(suspended), community, suspended).andExpect(status().isNotFound());
+        remove(loginUser(adminElsewhere), community, adminElsewhere).andExpect(status().isNotFound());
+
+        assertThat(membershipRow(suspended.getPersonalId(), community.getId())).isEqualTo(before);
+        assertThat(membershipExists(other, adminElsewhere)).isTrue();
+    }
+
+    @Test
+    @DisplayName("MEM-034 an anonymous request to remove a membership is answered 401, and nothing changes")
+    void anAnonymousRequest_isUnauthorized() throws Exception {
+        Community community = newCommunity();
+        User admin = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        Map<String, Object> before = membershipRow(admin.getPersonalId(), community.getId());
+
+        mockMvc.perform(delete("/api/v1/communities/{communityId}/memberships/{userId}", community.getId(),
+                        admin.getId()))
+                .andExpect(status().isUnauthorized());
+
+        assertThat(membershipRow(admin.getPersonalId(), community.getId())).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("MEM-034 a platform admin without a membership of the community, removing their own id, is answered "
+            + "403 as on any other id, by the roster rule")
+    void aPlatformAdminWithoutAMembership_removingThemselves_isRefusedAsBefore() throws Exception {
+        Community community = newCommunity();
+        User member = memberOf(community, CommunityRole.COMMUNITY_MEMBER);
+        User platformAdmin = newPlatformAdmin();
+        String bearer = loginUser(platformAdmin);
+
+        String own = remove(bearer, community, platformAdmin).andExpect(status().isForbidden())
+                .andReturn().getResponse().getContentAsString();
+        String another = remove(bearer, community, member).andExpect(status().isForbidden())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(withoutTrace(own)).isEqualTo(withoutTrace(another));
+        assertThat(membershipExists(community, member)).isTrue();
+    }
+
+    @Test
+    @DisplayName("MEM-034 on the roster, canDelete is false on the caller's own row only, and canUpdateRole stays true "
+            + "on every row")
+    void theRoster_offersRemovalOnEveryRowButTheCallersOwn() throws Exception {
+        Community community = newCommunity();
+        User caller = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        User otherAdmin = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        User member = memberOf(community, CommunityRole.COMMUNITY_MEMBER);
+
+        JsonNode roster = objectMapper.readTree(mockMvc.perform(get("/api/v1/communities/{communityId}/memberships",
+                        community.getId())
+                        .header(HttpHeaders.AUTHORIZATION, loginUser(caller)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+
+        assertThat(roster).hasSize(3);
+        for (User user : List.of(caller, otherAdmin, member)) {
+            JsonNode entry = entryOf(roster, user.getId());
+            JsonNode capabilities = entry.get("capabilities");
+            assertThat(capabilities.get("canDelete").asBoolean()).as("canDelete of %s", user.getId())
+                    .isEqualTo(user != caller);
+            assertThat(capabilities.get("canUpdateRole").asBoolean()).as("canUpdateRole of %s", user.getId())
+                    .isTrue();
+            assertMatchesContract(mockMvc, objectMapper, "MembershipResponse", entry.toString());
+        }
+    }
+
     // --- The last active admin ---
 
     @Test
@@ -104,7 +219,7 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
     }
 
     @Test
-    @DisplayName("MEM-033 the only active admin removing their own membership is refused with 409, and nothing "
+    @DisplayName("MEM-034 the only active admin removing their own membership is refused with 403, and nothing "
             + "changes")
     void theOnlyActiveAdmin_cannotRemoveThemselves() throws Exception {
         Community community = newCommunity();
@@ -112,14 +227,14 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
         String bearer = loginUser(admin);
         Map<String, Object> before = membershipRow(admin.getPersonalId(), community.getId());
 
-        expectLastActiveAdmin(remove(bearer, community, admin), community, admin);
+        remove(bearer, community, admin).andExpect(status().isForbidden());
 
         assertThat(membershipRow(admin.getPersonalId(), community.getId())).isEqualTo(before);
     }
 
     @Test
-    @DisplayName("MEM-033 an admin with a pending invitation does not count: demoting or removing the only active "
-            + "admin is refused")
+    @DisplayName("MEM-033 an admin with a pending invitation does not count: demoting the only active admin is "
+            + "refused")
     void aPendingAdmin_doesNotCount() throws Exception {
         Community community = newCommunity();
         User active = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
@@ -129,7 +244,6 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
         assertThat(lastActiveAdmin(bearer, community, pending.userId())).isFalse();
 
         expectLastActiveAdmin(demote(bearer, community, active), community, active);
-        expectLastActiveAdmin(remove(bearer, community, active), community, active);
 
         assertThat(role(community, active)).isEqualTo("COMMUNITY_ADMIN");
     }
@@ -150,7 +264,7 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
 
     @Test
     @DisplayName("MEM-033 a suspended admin does not count: they can be demoted and removed, and the only active "
-            + "admin cannot")
+            + "admin cannot be demoted")
     void aSuspendedAdmin_doesNotCount() throws Exception {
         Community community = newCommunity();
         User active = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
@@ -164,7 +278,6 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
         assertThat(lastActiveAdmin(bearer, community, suspended)).isFalse();
 
         expectLastActiveAdmin(demote(bearer, community, active), community, active);
-        expectLastActiveAdmin(remove(bearer, community, active), community, active);
         demote(bearer, community, suspended).andExpect(status().isOk());
         remove(bearer, community, suspendedToo).andExpect(status().isOk());
 
@@ -175,7 +288,7 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
 
     @Test
     @DisplayName("MEM-033 an admin whose account is disabled does not count: they can be demoted and removed, and "
-            + "the only active admin cannot")
+            + "the only active admin cannot be demoted")
     void anAdminWithADisabledAccount_doesNotCount() throws Exception {
         Community community = newCommunity();
         User active = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
@@ -188,7 +301,6 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
         assertThat(lastActiveAdmin(bearer, community, disabled)).isFalse();
 
         expectLastActiveAdmin(demote(bearer, community, active), community, active);
-        expectLastActiveAdmin(remove(bearer, community, active), community, active);
         demote(bearer, community, disabled).andExpect(status().isOk());
         remove(bearer, community, disabledToo).andExpect(status().isOk());
 
@@ -198,15 +310,15 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
     }
 
     @Test
-    @DisplayName("MEM-033 MEM-029 removing the only active admin, who owns a supply in the community, is refused as "
-            + "the last active admin, and nothing is deleted")
-    void theLastActiveAdminRefusal_answersBeforeTheSupplyOwnerRefusal() throws Exception {
+    @DisplayName("MEM-034 the only active admin, who owns a supply in the community, removing their own membership "
+            + "is refused with 403 before MEM-033 and MEM-029, and nothing is deleted")
+    void theSelfRemovalRefusal_answersBeforeTheLastActiveAdminAndSupplyOwnerRefusals() throws Exception {
         Community community = newCommunity();
         User admin = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
         createSupplyService.create(SupplyMother.random(admin).build(), UserPersonalId.of(admin.getPersonalId()),
                 community.getId());
 
-        expectLastActiveAdmin(remove(loginUser(admin), community, admin), community, admin);
+        remove(loginUser(admin), community, admin).andExpect(status().isForbidden());
 
         assertThat(membershipExists(community, admin)).isTrue();
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM supplies WHERE user_id = ? AND community_id = ?",
@@ -333,6 +445,20 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
     private String role(Community community, UUID userId) {
         return jdbcTemplate.queryForObject("SELECT role FROM community_memberships WHERE user_id = ? "
                 + "AND community_id = ?", String.class, userId, community.getId());
+    }
+
+    private Map<String, Object> accountRow(User user) {
+        return jdbcTemplate.queryForMap("SELECT * FROM users WHERE id = ?", user.getId());
+    }
+
+    private Integer membershipsOf(User user) {
+        return jdbcTemplate.queryForObject("SELECT count(*) FROM community_memberships WHERE user_id = ?",
+                Integer.class, user.getId());
+    }
+
+    private List<Map<String, Object>> rosterRows(Community community) {
+        return jdbcTemplate.queryForList("SELECT * FROM community_memberships WHERE community_id = ? ORDER BY user_id",
+                community.getId());
     }
 
     private boolean membershipExists(Community community, User user) {
