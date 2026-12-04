@@ -43,7 +43,7 @@ dependencies {
     // (see ConLuzApplication).
     implementation 'org.thymeleaf:thymeleaf-spring6'
 
-    implementation 'org.liquibase:liquibase-core:4.28.0'
+    implementation 'org.liquibase:liquibase-core:5.0.4'
     implementation 'org.influxdb:influxdb-java:2.25'
     // implementation, not runtimeOnly: PostgresConstraintName reads PSQLException's structured
     // ServerErrorMessage to identify a constraint violation by name, so the driver's exception
