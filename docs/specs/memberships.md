@@ -6,14 +6,14 @@
 | **Status** | Active |
 | **Contract** | OpenAPI snapshot → tags `Memberships`, `Users`, `Communities`; operations `registerMember`, `sendInvitation`, `resendInvitation`, `revokeInvitation`, `sendInvitations`, `inspectInvitation`, `acceptInvitation`, `acceptInvitationAsCurrentUser`, `inviteCommunityAdmin`, `getCommunityAdmins`, `resendCommunityAdminInvitation`, `revokeCommunityAdminInvitation`, `enableCommunityAdmin`, `disableCommunityAdmin`, `deleteCommunityAdmin`, `enableMembership`, `disableMembership`, `updateMemberRecord`, `updateMembershipRole`, `deleteMembership`, `importMembers`, `getAllUsers`, `getUserById`, `getSupply`, `getAllSupplies`, `getSuppliesByUserId`, `createSupply`, `updateSupply`, `enableSupply`, `disableSupply`, `getMemberships`, `getCurrentUser`, `getAllCommunities`, `getCommunityById`, `setMembershipInvestment`, `clearMembershipInvestment`, `getMembershipPayback`, `getMembershipMonthlyConsumption`, `getMembershipDailyConsumption`, `getMembershipHourlyConsumption`, `getMembershipEnergyMetrics`, `getMembershipHourlyProfile` |
 | **Related ADRs** | ADR-0003 (`docs/architecture/adr/0003-separate-person-accounts-from-community-member-records.md`), ADR-0009 (`docs/architecture/adr/0009-suspend-people-per-community-only-and-delete-the-account-with-the-last-membership.md`) |
-| **Last reviewed against code** | #669 |
+| **Last reviewed against code** | #674 |
 
 ## Purpose
 
 A membership links a person's account to one community. It also holds that community's own record
 of the member, and the state of the link: whether it has been accepted, and who invited it and
 when. This spec covers how member registration fills the record and that state, how
-a registered member is invited, re-invited and has an invitation withdrawn, how an invitation is inspected and accepted, how the platform admin invites, lists, re-invites, enables, disables and deletes a community's admins, when deleting a membership deletes the account, what a membership reports about its member's supplies, how a community admin enables and disables its members' memberships, edits member records and imports members from a CSV file, what giving a membership the admin role requires, how a community's admins manage each other and keep at least one active admin, how they are told about every change to the community's admins, which memberships grant access, what a platform admin reaches of a community's memberships, what investment a membership may record and who records it, and where responses read member data from; the rest of the capability is specified
+a registered member is invited, re-invited and has an invitation withdrawn, how a member who closed their own access to the platform is invited back, how an invitation is inspected and accepted, how the platform admin invites, lists, re-invites, enables, disables and deletes a community's admins, when deleting a membership deletes the account, what a membership reports about its member's supplies, how a community admin enables and disables its members' memberships, edits member records and imports members from a CSV file, what giving a membership the admin role requires, how a community's admins manage each other and keep at least one active admin, how they are told about every change to the community's admins, which memberships grant access, what a platform admin reaches of a community's memberships, what investment a membership may record and who records it, and where responses read member data from; the rest of the capability is specified
 lazily, as issues touch it.
 
 ## Glossary
@@ -25,13 +25,14 @@ lazily, as issues touch it.
 | Disabled membership | A membership whose `enabled` flag is false. Independent of acceptance. |
 | Active membership | A membership that is both accepted and enabled (ADR-0003 §2). |
 | Suspended membership | A membership that is both accepted and disabled: the community has withdrawn its holder's access (MEM-043). A pending membership, disabled or not, is not suspended. |
-| Active admin | A membership with the `COMMUNITY_ADMIN` role that is active and whose account is enabled: an admin who can act for the community (ADR-0003 §10). |
+| Active admin | A membership with the `COMMUNITY_ADMIN` role that is active and whose account is enabled and has a password: an admin who can act for the community (ADR-0003 §10, ACC-025). |
+| Access-closed membership | An accepted membership whose account has no password: its member closed their own access to the platform (ACC-025) and still belongs to the community. A pending membership is never access-closed (MEM-044). |
 | Inviter | The user recorded as having invited a membership. |
 | Existing creation path | Adding a user to a community (`createMembership`), creating a user in a community (`createUser` with a community) and importing users into a community (`createUsersWithFile`). All three were removed in #447; the term is kept for MEM-001 and MEM-002. |
 | Member registration | A community admin registering a member by personal ID and member record (`registerMember`). |
 | Contact email | The email address in a member record. Distinct from the account's email. |
-| Usable invitation token | A valid `INVITATION` token (OTT-008) whose membership is still pending and whose account is enabled. Whether the membership is enabled does not matter (MEM-018). |
-| Awaiting acceptance | A membership that is pending and enabled: one a community still wants the member to accept. |
+| Usable invitation token | A valid `INVITATION` token (OTT-008) whose membership is awaiting acceptance and whose account is enabled (MEM-015). |
+| Awaiting acceptance | A membership that is enabled and either pending or access-closed: one a community still wants the member to accept (MEM-015). |
 | Invitation link | The `INVITATION` token sent to a member, and the link that carries it. Its expiry is that of the membership's valid `INVITATION` token (OTT-002). |
 
 ## Rules
@@ -155,19 +156,24 @@ lazily, as issues touch it.
   NOT, unless they are one. Inviting MUST issue an `INVITATION` token for the membership, record the invitation
   instant and, once the request commits, email the member record's contact email, never the account's email, a link
   `<public web URL>/accept-invitation#<token>` with the token only in the fragment. It MUST refuse, issuing and
-  sending nothing: an accepted membership with 409 `MEMBERSHIP_ALREADY_EXISTS`; a membership already invited with
-  409 `MEMBERSHIP_ALREADY_INVITED`; a member record without a contact email with 400
+  sending nothing: an accepted membership whose account has a password with 409 `MEMBERSHIP_ALREADY_EXISTS`; a
+  pending membership already invited, or an access-closed one (MEM-044) with an active link, with 409
+  `MEMBERSHIP_ALREADY_INVITED`; a member record without a contact email with 400
   `MEMBERSHIP_WITHOUT_CONTACT_EMAIL`; a disabled membership as MEM-025 says. When the server cannot send it, because
   the public web URL is not configured or email sending is disabled, it MUST refuse with 503 `MEMBERSHIP_INVITATION_UNAVAILABLE` before locking or
   issuing anything, leave the invitation instant empty, and log one warning naming only the email category. It
-  MUST log one line with the user and the community, and no email address.
+  MUST log one line with the user and the community, and no email address. An access-closed membership MAY be
+  invited when it has no active link, whether or not it was invited before it was accepted, and its email MUST invite
+  the person back to the platform, saying they are still a member, rather than invite them to join the community.
 - **Rationale:** The contact email is the community's own way to reach the member (ADR-0003 §1, §8); the account's
   email may have been entered by another community. The fragment keeps the token out of every access log
   (ADR-0002). An accepted member is already a member, so there is nothing to invite them to. Sending again is a
   resend, limited per membership and day (ADR-0003 §5, MEM-010). Inviting exists only to send the email: an
   invitation recorded but never sent would tell the community admin the member was invited, and leave the
-  membership "already invited" with nothing in the member's inbox.
-- **Source:** #392, #395, ADR-0003 §1, §5, §6 and §8, ADR-0002
+  membership "already invited" with nothing in the member's inbox. A member who closed their own access is still a
+  member, and the community restores it by inviting them again (ADR-0009 §4); an invitation to join would mislead
+  them. Their earlier invitation is history, so only a link they can still use makes them "already invited".
+- **Source:** #392, #395, ADR-0003 §1, §5, §6 and §8, ADR-0002. #674 added access-closed memberships, ADR-0009 §4.
 
 ### MEM-010 — Resending an invitation sends a new link, at most 4 sends per membership in 24 hours
 
@@ -176,49 +182,55 @@ lazily, as issues touch it.
   invited, whether its link is valid, expired or revoked. Resending MUST issue a new `INVITATION` token, which
   revokes the previous one, record the resend's instant as the invitation instant and, once the request commits,
   email the member record's current contact email the same text and link as MEM-009. It MUST refuse, issuing and
-  sending nothing: an accepted membership with 409 `MEMBERSHIP_ALREADY_EXISTS`; a membership never invited with
-  409 `MEMBERSHIP_NOT_INVITED`; a member record without a contact email with 400
+  sending nothing: an accepted membership whose account has a password with 409 `MEMBERSHIP_ALREADY_EXISTS`; a
+  membership never invited with 409 `MEMBERSHIP_NOT_INVITED`; a member record without a contact email with 400
   `MEMBERSHIP_WITHOUT_CONTACT_EMAIL`; a disabled membership as MEM-025 says; and a membership with 4 or more
   `INVITATION` tokens issued in the last 24 hours, whatever their state, with 429
   `MEMBERSHIP_INVITATION_RESEND_LIMIT_REACHED` and a `Retry-After` header, also in the error's `retryAfterSeconds`
   parameter, of the whole seconds until the oldest of them is more than 24 hours old. The count MUST be taken under the membership's lock. When the server cannot send, it MUST refuse
   exactly as MEM-009 does, before locking or issuing anything. It MUST log one line with the user, the community
-  and the outcome, and no email address.
+  and the outcome, and no email address. An access-closed membership (MEM-044) MUST be resent as a pending one, with
+  the email of MEM-009 that invites the person back.
 - **Rationale:** A link expires after 7 days (OTT-002) and an email can be lost after commit, so a member must be
   reachable again. ADR-0003 §5 allows one send plus 3 resends per membership and day, counted from the token store
   so the limit needs no column of its own (OTT-006); counting under the lock keeps two concurrent resends from
   both passing at the limit. A 429 with `Retry-After` is how the API already answers a limit (#332). A send stops
   counting only once it is more than 24 hours old, so a wait of a whole number of seconds is followed by one more.
   The current contact email is used because correcting a wrong address is a reason to resend. A membership never
-  invited is invited with `sendInvitation`, which records the first send.
-- **Source:** #393, #395, ADR-0003 §5
+  invited is invited with `sendInvitation`, which records the first send. An access-closed member is reached again
+  the same way, under the same limit (ADR-0009 §4).
+- **Source:** #393, #395, ADR-0003 §5. #674 added access-closed memberships, ADR-0009 §4.
 
 ### MEM-011 — Revoking an invitation withdraws its link and keeps the membership
 
 - **Status:** Active
-- **Rule:** The callers allowed by MEM-009 MAY revoke the invitation of a pending membership. Revoking MUST revoke
-  the membership's active `INVITATION` token (OTT-007), and MUST leave the membership pending, with its invitation
-  instant as it was. With no active token, it MUST change nothing. In both cases it MUST answer the member. It MUST
-  refuse an accepted membership with 409 `MEMBERSHIP_ALREADY_EXISTS`. It MUST NOT depend on whether the server can
+- **Rule:** The callers allowed by MEM-009 MAY revoke the invitation of a pending or access-closed (MEM-044)
+  membership. Revoking MUST revoke the membership's active `INVITATION` token (OTT-007), and MUST leave the
+  membership as it was, pending or accepted, with its invitation instant. With no active token, it MUST change
+  nothing. In both cases it MUST answer the member. It MUST refuse an accepted membership whose account has a
+  password with 409 `MEMBERSHIP_ALREADY_EXISTS`. It MUST NOT depend on whether the server can
   send. It MUST log one line with the user, the community and whether a token was revoked.
 - **Rationale:** A link sent to a wrong address must be withdrawn without losing the member record; removing the
   membership is a separate action (ADR-0003 §5). The invitation instant records the last send, which revoking does
   not undo, so the membership can be resent (MEM-010) and counts toward its limit. Withdrawing a link sends
-  nothing, so it must work when sending does not.
-- **Source:** #393, ADR-0003 §5
+  nothing, so it must work when sending does not. A link sent to invite an access-closed member back can reach a
+  wrong address too.
+- **Source:** #393, ADR-0003 §5. #674 added access-closed memberships, ADR-0009 §4.
 
 ### MEM-012 — Bulk sending invites up to 50 members awaiting acceptance and never invited
 
 - **Status:** Active
 - **Rule:** The callers allowed by MEM-009 MAY send the first invitation to the memberships of a community that are
-  awaiting acceptance, have a contact email and have never been invited, in one request. A request MUST invite at
+  pending and awaiting acceptance, have a contact email and have never been invited, in one request. An
+  access-closed membership (MEM-044) MUST NOT be picked, nor counted as remaining. A request MUST invite at
   most 50 of them, chosen and locked in ascending user id, and MUST re-check each one under its lock, skipping it
   if it is no longer eligible, so that no membership is invited twice. Each one invited MUST be invited as MEM-009
   specifies, in a transaction of its own. Every other membership, including a disabled one, MUST be skipped, not
   refused. The request MUST answer how many it sent and how many eligible memberships remain. When the server
   cannot send, it MUST refuse exactly as MEM-009 does, before selecting or issuing anything. It MUST log one line
   with the community and the counts. Whether a membership is awaiting acceptance MUST be decided only by
-  `CommunityMembership.isAwaitingAcceptance()`, and in queries by `ActiveMembershipJpql.AWAITING_ACCEPTANCE`. This
+  `CommunityMembership.isAwaitingAcceptance()`, and in queries by `ActiveMembershipJpql.AWAITING_ACCEPTANCE`, which
+  spells only its pending half. This
   is the request without a body, and it MUST be kept as it is; a request with a selection of members follows
   MEM-037.
 - **Rationale:** Members registered without an invitation, such as an import, are invited by an explicit action
@@ -228,8 +240,9 @@ lazily, as issues touch it.
   and keeps the invitations already made when a later one fails; the next request continues where it stopped. A
   single order of locks keeps two concurrent requests from deadlocking. One spelling of "awaiting acceptance", as
   for "active" (MEM-004), keeps the code and the queries in step. The mode without a body is kept for the clients
-  that use it, until none does (#527 D1).
-- **Source:** #393, #527, ADR-0003 §5
+  that use it, until none does (#527 D1). Inviting back a member who closed their own access is a decision about
+  one person, so it is not made in bulk (#674).
+- **Source:** #393, #527, ADR-0003 §5. #674 left access-closed memberships out, ADR-0009 §4.
 
 ### MEM-013 — A member shows when it was last invited and when its invitation link expires
 
@@ -263,8 +276,9 @@ lazily, as issues touch it.
 
 - **Status:** Active
 - **Rule:** On `inspectInvitation`, `acceptInvitation` and `acceptInvitationAsCurrentUser`, a token that is not a
-  usable invitation token — unknown, malformed, expired, used or revoked; of a membership or a platform-admin
-  invitation that is no longer pending; of a disabled membership; of a community invitation's disabled account; or, on
+  usable invitation token — unknown, malformed, expired, used or revoked; of a membership that is no longer awaiting
+  acceptance, accepted by an account that has a password, or of a platform-admin invitation that is no longer
+  pending; of a disabled membership; of a community invitation's disabled account; or, on
   `acceptInvitationAsCurrentUser`, of another account's membership or invitation — MUST be
   answered 400 `MEMBERSHIP_INVITATION_TOKEN_INVALID`, identically in every case and whatever the kind of
   invitation, with a message that names no community, and MUST change nothing. Each such
@@ -277,7 +291,8 @@ lazily, as issues touch it.
 - **Source:** #394, ADR-0002 §6, ADR-0003 §6. #452 added platform-admin invitations, whose disabled account is not
   refused (ACC-014). #667 added the token of a disabled membership, which was accepted until then (MEM-018), so that
   nobody accepts an invitation only to find themselves suspended (ADR-0009 §1); it also covers a link issued before
-  disabling revoked it (MEM-043).
+  disabling revoked it (MEM-043). #674 made an access-closed membership's token usable (ADR-0009 §4): accepting it
+  is how its member comes back.
 
 ### MEM-016 — Accepting an invitation without logging in sets the account's first password
 
@@ -291,7 +306,8 @@ lazily, as issues touch it.
   3. otherwise it MUST use up the token, set the password (clearing the "must change password" flag, with the
      change instant from the clock session tokens are compared with), set the account's email to the member
      record's contact email when the account has no email and the record has one, mark the membership accepted,
-     and answer 204 with no body and no session. Neither refusal counts against the client address.
+     keeping the instant it was first accepted when it is access-closed (MEM-044), and answer 204 with no body and
+     no session. Neither refusal counts against the client address.
 
   For a platform-admin invitation, the first refusal is answered 409 `PLATFORM_ADMIN_INVITATION_LOGIN_REQUIRED`
   instead, the code is checked after the first two steps (ACC-016), the invitation's destination email takes the
@@ -300,9 +316,11 @@ lazily, as issues touch it.
   sent to the member record's contact email (ADR-0003 §6, §7). An account with a password proves the person by
   logging in, and the link never sets or changes an existing password. The policy is checked before the token is
   used up so that a rejected password does not cost the link (ADR-0002 §6). The contact email becomes the
-  account's so that the person can recover the password they just chose.
+  account's so that the person can recover the password they just chose. An access-closed membership was accepted
+  before its member closed their access (ACC-025), so accepting again restores the access without rewriting when
+  the person joined.
 - **Source:** #394, ADR-0002 §6, ADR-0003 §6 and §7. #452 added the confirmation code and platform-admin
-  invitations, ADR-0004 §4 and §5.
+  invitations, ADR-0004 §4 and §5. #674 added access-closed memberships, ADR-0009 §4.
 
 ### MEM-017 — Accepting an invitation as the logged-in user accepts only the caller's own membership
 
@@ -481,19 +499,19 @@ lazily, as issues touch it.
 
 - **Status:** Active
 - **Rule:** Only an active community admin of the community MAY change a member record in it through
-  `updateMemberRecord`; a platform admin who is not one MUST be refused with 403. Any membership of the community
-  MAY be edited, whatever its role and state, the caller's own included; a user with no membership in it MUST be
-  answered 404. The request replaces the whole record: a contact email, address or phone number that is missing,
-  empty or blank, and a missing member number, MUST be stored as none, and nothing is trimmed. A membership with
-  the role `COMMUNITY_ADMIN` whose new record has no contact email MUST be refused with 400
-  `MEMBERSHIP_WITHOUT_CONTACT_EMAIL`, changing nothing. The change MUST write only the record's full name, member
-  number, contact email, address and phone number, never the account, the role, the state or the invitation
-  instant, and MUST take the user, then the membership lock. When the membership is pending and its contact email
-  changes, its active invitation link MUST be revoked in the same transaction, taking the token rows after the
-  membership lock: a link sent to the old address stops working, and the new address is reached by a send or a
-  resend (MEM-009, MEM-010). Whether the address changed MUST be decided on both values trimmed and lower-cased,
-  none and blank being equal, so a change only of case or of surrounding spaces keeps the link; the email is still
-  stored as it is sent. Any other edit, and an edit of an accepted membership, MUST revoke nothing. It MUST log one
+  `updateMemberRecord`; a platform admin who is not one MUST be refused with 403. Any membership of the community MAY
+  be edited, whatever its role and state, the caller's own included; a user with no membership in it MUST be answered
+  404. The request replaces the whole record: a contact email, address or phone number that is missing, empty or
+  blank, and a missing member number, MUST be stored as none, and nothing is trimmed. A membership with the role
+  `COMMUNITY_ADMIN` whose new record has no contact email MUST be refused with 400 `MEMBERSHIP_WITHOUT_CONTACT_EMAIL`,
+  changing nothing. The change MUST write only the record's full name, member number, contact email, address and phone
+  number, never the account, the role, the state or the invitation instant, and MUST take the user, then the
+  membership lock. When the membership is pending or access-closed (MEM-044) and its contact email changes, its active
+  invitation link MUST be revoked in the same transaction, taking the token rows after the membership lock: a link
+  sent to the old address stops working, and the new address is reached by a send or a resend (MEM-009, MEM-010).
+  Whether the address changed MUST be decided on both values trimmed and lower-cased, none and blank being equal, so a
+  change only of case or of surrounding spaces keeps the link; the email is still stored as it is sent. Any other
+  edit, and an edit of a membership accepted by an account that has a password, MUST revoke nothing. It MUST log one
   line with the user, the community and whether a link was revoked, and never an email address.
 - **Rationale:** The account belongs to the person and is shared by every community they belong to; what a
   community knows about a member is its own record (ADR-0003 §1), so correcting it must not reach the account
@@ -504,7 +522,7 @@ lazily, as issues touch it.
   (MEM-035), is needed to reach it. A change only of case or of surrounding spaces reaches the same mailbox in
   practice, so revoking for it would only force a pointless resend. The log line says whether a link was revoked,
   so support can tell a link revoked by a record edit apart from one revoked otherwise.
-- **Source:** #416, #482, ADR-0003 §1 and §8
+- **Source:** #416, #482, ADR-0003 §1 and §8. #674 extended the revocation to access-closed memberships.
 
 ### MEM-029 — The membership of a supply owner in the community is not deleted
 
@@ -645,15 +663,16 @@ lazily, as issues touch it.
   membership of the community's last active admin. A role change to `COMMUNITY_MEMBER` (`updateMembershipRole`) or a
   deletion (`deleteMembership`) whose target is an active admin MUST be refused with 409
   `MEMBERSHIP_LAST_ACTIVE_ADMIN` when no other active admin of the community would remain, and nothing MUST change.
-  Only active admins count: a pending admin, a suspended admin or an admin whose account is disabled MUST NOT be
-  counted, and demoting or deleting one of them MUST NOT be refused by this rule. When a deletion breaks both this
-  rule and MEM-029, it MUST be refused with `MEMBERSHIP_LAST_ACTIVE_ADMIN`. Both operations MUST lock the community
-  row, then the user, then the membership, before reading the target and counting, so that two of them in the same
-  community run one after another and never both succeed in leaving it without an active admin. The platform admin's
-  suspension of an admin (`disableCommunityAdmin`, MEM-023) MUST NOT be refused by this rule. Every membership in the
-  roster (`getMemberships`) and in the role change's response MUST carry `lastActiveAdmin`, true exactly when this
-  rule would refuse demoting or deleting it, computed by the same rule; the capabilities `canUpdateRole` and
-  `canDelete` MUST NOT reflect it.
+  Only active admins count: a pending admin, a suspended admin, an admin whose account is disabled or an admin whose
+  account has no password (ACC-025) MUST NOT be counted, and demoting or deleting one of them MUST NOT be refused by
+  this rule. When a deletion breaks both this rule and MEM-029, it MUST be refused with
+  `MEMBERSHIP_LAST_ACTIVE_ADMIN`. Both operations MUST lock the community row, then the user, then the membership,
+  before reading the target and counting, so that two of them in the same community run one after another and never
+  both succeed in leaving it without an active admin. The platform admin's suspension of an admin
+  (`disableCommunityAdmin`, MEM-023) MUST NOT be refused by this rule. Every membership in the roster
+  (`getMemberships`) and in the role change's response MUST carry `lastActiveAdmin`, true exactly when this rule would
+  refuse demoting or deleting it, computed by the same rule; the capabilities `canUpdateRole` and `canDelete` MUST NOT
+  reflect it. A deregistration applies this rule to every community of the person (ACC-025).
 - **Rationale:** A community governs its own admins (MEM-034), so a mistake or a misuse could otherwise leave it
   with no admin who can act for it, and only the operator could recover it by inviting a new one. An admin who
   cannot log in, or whose access is suspended, cannot act, so they do not keep the community administered. The rule
@@ -662,7 +681,8 @@ lazily, as issues touch it.
   first. The platform admin keeps suspension as a security tool, and can then invite another admin. Since an active
   admin can no longer remove their own membership (MEM-034), a deletion through `deleteMembership` is refused by this
   rule only when two admins remove each other at the same time; the rule stays because it guards that race.
-- **Source:** #449, ADR-0003 §10. #669 left the caller's own membership to MEM-034 in the deletion case.
+- **Source:** #449, ADR-0003 §10. #669 left the caller's own membership to MEM-034 in the deletion case. #674 left
+  out admins without a password, who cannot log in, ADR-0009 §4.
 
 ### MEM-034 — A community's admins manage each other; the platform admin suspends them
 
@@ -696,8 +716,10 @@ lazily, as issues touch it.
   invitation sent or resent by a community admin (`sendInvitation`, each admin's membership sent or resent by
   `sendInvitations`, `resendInvitation`), an admin invitation accepted (`acceptInvitation`,
   `acceptInvitationAsCurrentUser`), a member promoted to admin or an admin demoted (`updateMembershipRole`), an
-  admin's membership deleted (`deleteMembership`, `deleteCommunityAdmin`), and an admin suspended or reactivated
-  (`disableCommunityAdmin`, `enableCommunityAdmin`). The email MUST go to every other active admin of the community
+  admin's membership deleted (`deleteMembership`, `deleteCommunityAdmin`), an admin suspended or reactivated
+  (`disableCommunityAdmin`, `enableCommunityAdmin`), and an active admin's deregistration from the platform
+  (`deregisterCurrentUser`, ACC-025), told to the other active admins only, saying the admin can no longer log in
+  and can be invited back. The email MUST go to every other active admin of the community
   with a contact email, active as MEM-033 counts them, and to the affected admin when the change makes them lose
   access (a demotion, deletion or suspension of an active admin) or regain it (the reactivation that makes them
   active again). It MUST NOT go to the person who made the change, nor to a new admin about their own invitation or
@@ -716,7 +738,8 @@ lazily, as issues touch it.
   access changes: a pending admin never had it. An admin who cannot act is not told, as MEM-033 does not count them.
   A send or resend by a community admin is told like the platform admin's, since it can reach an address the
   sender chose (ADR-0003, accepted risk). A revocation gives no one access, so it is not told.
-- **Source:** #466, #482, #527, ADR-0003 §10. #663 added `deleteCommunityAdmin` (MEM-041), ADR-0009 §6.
+- **Source:** #466, #482, #527, ADR-0003 §10. #663 added `deleteCommunityAdmin` (MEM-041), ADR-0009 §6. #674
+  added an active admin's deregistration, after which the community has one admin fewer who can act, ADR-0009 §4.
 
 ### MEM-036 — A notification of a change to a community's admins carries no personal identifiers
 
@@ -741,10 +764,12 @@ lazily, as issues touch it.
   MUST be processed in a transaction of its own, in ascending user id, and locked before choosing what to do with
   it: one never invited MUST be sent its first invitation exactly as MEM-009 specifies, and one already invited MUST
   be resent it exactly as MEM-010 specifies, its limit included, each notified as MEM-035 specifies. A membership
-  that either refuses MUST get a refusal with the code and parameters that endpoint answers: accepted, disabled,
+  that either refuses MUST get a refusal with the code and parameters that endpoint answers: accepted by an account
+  that has a password, disabled,
   without a contact email, or over the resend limit with the wait in `retryAfterSeconds`. A user id that is not a
   membership of the community MUST get `MEMBERSHIP_NOT_FOUND`, the same result whether or not the account exists or
-  belongs to another community. One membership's refusal MUST NOT stop the others. The request MUST answer one
+  belongs to another community. An access-closed membership (MEM-044) is sent or resent as those endpoints say,
+  inviting the person back. One membership's refusal MUST NOT stop the others. The request MUST answer one
   result per selected user id, in the order requested, each `SENT`, `RESENT` or `REFUSED`, with how many were sent
   their first invitation and how many memberships remain eligible for one, as MEM-012 counts them. It MUST log one
   line with the community and the counts, and no user id.
@@ -754,7 +779,8 @@ lazily, as issues touch it.
   membership keeps one refusal, or one later failure, from undoing the invitations already made, as in MEM-012, and
   the limit of 50 keeps a request from overflowing the email queue. Answering every id outside the community alike
   tells a caller nothing about accounts that are not theirs to see.
-- **Source:** #527, #393, #482, ADR-0003 §5
+- **Source:** #527, #393, #482, ADR-0003 §5. #674 let a selection invite access-closed memberships back, as a
+  single send does, ADR-0009 §4.
 
 ### MEM-038 — A recorded investment is greater than zero, with at most ten integer digits and two decimals
 
@@ -786,10 +812,12 @@ lazily, as issues touch it.
 ### MEM-040 — An account left with no membership is deleted, unless it is a platform admin or owns a supply
 
 - **Status:** Active
-- **Rule:** Every operation that deletes a membership (`deleteMembership`, `deleteCommunityAdmin`) MUST, in the same
-  transaction and under the user lock, delete the account when it then has no membership left in any state and
-  community, is not a platform admin and owns no supply. Otherwise the account MUST be kept unchanged: a community
-  deleting a platform admin's last membership keeps the account and the role. Deleting it MUST delete its tokens and
+- **Rule:** Every operation that deletes a membership (`deleteMembership`, `deleteCommunityAdmin`), and a
+  deregistration (ACC-025), MUST, in the same transaction and under the user lock, delete the account when it then
+  has no membership left in any state and community, is not a platform admin and owns no supply. Otherwise the
+  account MUST be kept unchanged: a community deleting a platform admin's last membership keeps the account and the
+  role; a platform admin's account is deleted only through their own deregistration, which first revokes the role
+  unless they are the last enabled platform admin (ACC-025). Deleting it MUST delete its tokens and
   its pending platform-admin invitation, and empty the references of its audit attributions, whose copies stay
   (ACC-023). The response, the log lines and the notifications MUST be identical whether or not the account was
   deleted.
@@ -797,7 +825,7 @@ lazily, as issues touch it.
   hands, must not remain as an account nobody can see or remove. Audit records keep who acted through their own copy,
   so they no longer need the account. A community must not be able to take the platform-admin role away. Revealing
   the account's fate would tell the caller whether the person belongs to another community (ADR-0003 §3).
-- **Source:** ADR-0009 §5, #663
+- **Source:** ADR-0009 §5, #663. #674 added deregistration, ADR-0009 §4.
 
 ### MEM-041 — The platform admin deletes any community admin's membership
 
@@ -827,22 +855,35 @@ lazily, as issues touch it.
 ### MEM-043 — Suspending a membership withdraws all access to its community and keeps everything
 
 - **Status:** Active
-- **Rule:** A disabled membership MUST grant nothing in its community, whatever its role (MEM-004, SUP-003), and
-  MUST NOT change, by being disabled or enabled: the account, the person's other memberships, the member record, the
+- **Rule:** A disabled membership MUST grant nothing in its community, whatever its role (MEM-004, SUP-003), and MUST
+  NOT change, by being disabled or enabled: the account, the person's other memberships, the member record, the
   investment, the supplies the person owns (which stay enabled, synchronised and counted in the community's figures
-  and sharing agreements), or any coefficient or agreement. Disabling a pending membership MUST revoke its active
-  invitation link in the same transaction, taking the token rows after the membership lock; enabling MUST NOT issue a
-  new one. Accepting the token of a disabled membership is refused as any unusable token (MEM-015). A disabled,
-  accepted membership MUST still let its holder read the community's contact (CTC-001), read-only, and nothing else of
-  the community. Nobody MAY disable or enable their own membership: the request MUST be refused with 403 and change
-  nothing. Disabling MUST NOT be refused because the person owns supplies or is pending, nor, when the platform admin
-  does it, because the admin is the community's last active one (MEM-033).
+  and sharing agreements), or any coefficient or agreement. Disabling a pending or access-closed (MEM-044) membership
+  MUST revoke its active invitation link in the same transaction, taking the token rows after the membership lock;
+  enabling MUST NOT issue a new one. Accepting the token of a disabled membership is refused as any unusable token
+  (MEM-015). A disabled, accepted membership MUST still let its holder read the community's contact (CTC-001),
+  read-only, and nothing else of the community. Nobody MAY disable or enable their own membership: the request MUST be
+  refused with 403 and change nothing. Disabling MUST NOT be refused because the person owns supplies or is pending,
+  nor, when the platform admin does it, because the admin is the community's last active one (MEM-033).
 - **Rationale:** Suspension is a community's reversible decision about one person's access (ADR-0003 §2); everything
   the community operates through that person, above all their supplies, must keep running so that reactivating loses
   nothing. A link left valid would let the person accept only to find themselves suspended. The contact is the one
   thing a suspended person needs from the community: whom to ask, without routing every case to the operator.
   Suspending oneself would be a lock-out only another admin can undo.
-- **Source:** ADR-0009 §1, #667
+- **Source:** ADR-0009 §1, #667. #674 extended the revocation to access-closed memberships.
+
+### MEM-044 — A membership reports whether its member closed their own access to the platform
+
+- **Status:** Active
+- **Rule:** Every membership in the roster (`getMemberships`) and in the role change's response MUST carry
+  `accessClosed`, true exactly when the membership is accepted and its account has no password (ACC-025), enabled or
+  not, and false for every pending membership, whether its account has a password or not. It MUST be read with the
+  roster, without a query per membership. The capabilities MUST NOT reflect it.
+- **Rationale:** The community must see which of its members left the platform, to invite them back (MEM-009). It
+  is state, not authorization, so it is reported apart from the capabilities, as `lastActiveAdmin` is (MEM-033).
+  Whether a pending member's account has a password would tell whether the person has an account through another
+  community, which the roster must not reveal (ADR-0003 §3).
+- **Source:** ADR-0009 §4, #674
 
 ## Impossible states
 
