@@ -20,6 +20,8 @@ final class EmailTestData {
     static final String RECIPIENT = "destinataria.secreta@example.org";
     static final String SUBJECT = "Recuperación de contraseña – asunto secreto";
     static final String BODY = "Hola, María José:\n\nTu código de un solo uso es ÑANDÚ-7f3e9c-secreto.\n\nUn saludo.";
+    static final String HTML_BODY =
+            "<p>Hola, María José:</p><p>Tu código de un solo uso es <b>ÑANDÚ-8d4f0a-html</b>.</p>";
     static final String USERNAME = "remitente@example.org";
     static final String PASSWORD = "contraseña-smtp-secreta-42";
     static final String FROM_ADDRESS = "comunidad@example.org";
@@ -33,7 +35,7 @@ final class EmailTestData {
     }
 
     static Email email(String category, String subject) {
-        return new Email(RECIPIENT, subject, BODY, new EmailCategory(category));
+        return new Email(RECIPIENT, subject, BODY, HTML_BODY, new EmailCategory(category));
     }
 
     static EmailProperties enabledProperties(String host, int port) {
@@ -54,11 +56,11 @@ final class EmailTestData {
 
     /**
      * No message, argument or exception of any event the application logs carries the recipient, the subject,
-     * the body or the password, whole or in part.
+     * either body or the password, whole or in part.
      */
     static void assertNoSensitiveData(List<ILoggingEvent> events, String... extraSubjects) {
         List<String> secrets = new ArrayList<>(List.of(RECIPIENT, "destinataria.secreta", SUBJECT, "asunto secreto",
-                BODY, "ÑANDÚ-7f3e9c", PASSWORD));
+                BODY, "ÑANDÚ-7f3e9c", HTML_BODY, "ÑANDÚ-8d4f0a", PASSWORD));
         secrets.addAll(Arrays.asList(extraSubjects));
         for (ILoggingEvent event : events) {
             if (event.getLoggerName().startsWith(EMBEDDED_SERVER_LOGGERS)) {

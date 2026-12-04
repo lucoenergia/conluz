@@ -23,6 +23,8 @@ import org.lucoenergia.conluz.domain.shared.email.Email;
 import org.lucoenergia.conluz.domain.shared.email.EmailSender;
 import org.lucoenergia.conluz.infrastructure.admin.user.auth.throttle.LogCapture;
 import org.lucoenergia.conluz.infrastructure.shared.email.EmailProperties;
+import org.lucoenergia.conluz.infrastructure.shared.email.layout.EmailLayout;
+import org.lucoenergia.conluz.infrastructure.shared.web.PublicWebUrl;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -76,7 +78,8 @@ class InvitationSendingTest {
     private InvitationSending sending(String publicUrl, boolean emailEnabled) {
         return new InvitationSending(lockUserRepository, lockMembershipRepository, getMembershipsRepository,
                 createOneTimeTokenService, getOneTimeTokenService, updateMembershipInvitationRepository, emailSender,
-                new InvitationEmailFactory(messages()), InvitationLink.of(publicUrl),
+                new InvitationEmailFactory(messages(), new EmailLayout(messages(), PublicWebUrl.of(publicUrl))),
+                InvitationLink.of(publicUrl),
                 new EmailProperties(emailEnabled, "smtp.test", "587", null, null, "no-reply@conluz.test", null,
                         true),
                 Clock.fixed(NOW, ZoneOffset.UTC));

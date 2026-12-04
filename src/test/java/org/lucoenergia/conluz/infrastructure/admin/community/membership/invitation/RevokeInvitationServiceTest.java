@@ -20,6 +20,7 @@ import org.lucoenergia.conluz.domain.admin.user.token.RevokeOneTimeTokenService;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.domain.shared.email.EmailSender;
 import org.lucoenergia.conluz.infrastructure.shared.email.EmailProperties;
+import org.lucoenergia.conluz.infrastructure.shared.email.layout.EmailLayout;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.MessageSource;
@@ -63,7 +64,7 @@ class RevokeInvitationServiceTest {
         InvitationSending sending = new InvitationSending(lockUserRepository, lockMembershipRepository,
                 getMembershipsRepository, createOneTimeTokenService, getOneTimeTokenService,
                 updateMembershipInvitationRepository, emailSender,
-                new InvitationEmailFactory(mock(MessageSource.class)), InvitationLink.of(""),
+                new InvitationEmailFactory(mock(MessageSource.class), mock(EmailLayout.class)), InvitationLink.of(""),
                 new EmailProperties(false, "smtp.test", "587", null, null, "no-reply@conluz.test", null, true),
                 Clock.systemUTC());
         return new RevokeInvitationServiceImpl(new InvitationRevoking(sending, revokeOneTimeTokenService), sending);

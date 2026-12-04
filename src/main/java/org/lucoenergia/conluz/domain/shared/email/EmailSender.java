@@ -1,7 +1,7 @@
 package org.lucoenergia.conluz.domain.shared.email;
 
 /**
- * Sends one plain-text email to one recipient.
+ * Sends one email to one recipient, as plain text and HTML.
  *
  * <p>Sending never blocks the caller and never fails it: the email is handed to a background sender, and a
  * delivery failure is logged, not thrown. There is no retry.</p>

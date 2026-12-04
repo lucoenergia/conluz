@@ -46,7 +46,7 @@ class RequestPasswordResetControllerTest extends BasePasswordResetTest {
                 .extracting(address -> ((InternetAddress) address).getAddress())
                 .containsExactly(user.getEmail());
         assertThat(email.getSubject()).isEqualTo("Recupera tu contraseña");
-        assertThat(email.getContentType()).startsWith("text/plain");
+        assertThat(email.getContentType()).startsWith("multipart/alternative");
         String body = bodyOf(email);
         String token = tokenFrom(email);
         assertThat(body).isEqualTo("""
