@@ -22,6 +22,7 @@ import org.lucoenergia.conluz.infrastructure.admin.user.UserRepository;
 import org.lucoenergia.conluz.infrastructure.admin.user.auth.throttle.LogCapture;
 import org.lucoenergia.conluz.infrastructure.shared.BaseControllerTest;
 import org.lucoenergia.conluz.infrastructure.shared.email.EmailDispatchTestSupport;
+import org.lucoenergia.conluz.infrastructure.shared.email.ReceivedEmail;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -225,8 +226,11 @@ public abstract class BasePasswordResetTest extends BaseControllerTest {
         return received;
     }
 
+    /**
+     * The plain-text body of the email.
+     */
     protected static String bodyOf(MimeMessage message) throws Exception {
-        return ((String) message.getContent()).replace("\r\n", "\n");
+        return ReceivedEmail.textOf(message);
     }
 
     /**

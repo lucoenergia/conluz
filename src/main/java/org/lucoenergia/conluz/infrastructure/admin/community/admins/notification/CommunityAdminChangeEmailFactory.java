@@ -3,6 +3,7 @@ package org.lucoenergia.conluz.infrastructure.admin.community.admins.notificatio
 import org.lucoenergia.conluz.domain.admin.community.admins.notification.CommunityAdminChange;
 import org.lucoenergia.conluz.domain.shared.email.Email;
 import org.lucoenergia.conluz.domain.shared.email.EmailCategory;
+import org.lucoenergia.conluz.infrastructure.shared.email.layout.EmailLayout;
 import org.lucoenergia.conluz.infrastructure.shared.time.TimeConfiguration;
 import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Component;
@@ -16,7 +17,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * The email telling a community's admins about a change to its admins (#466): plain text, in Spanish. It names the
+ * The email telling a community's admins about a change to its admins (#466): in Spanish. It names the
  * affected person and the actor by the full names of their member records, and never carries a DNI, a contact email
  * or a phone (MEM-036).
  */
@@ -36,10 +37,13 @@ public class CommunityAdminChangeEmailFactory {
             CommunityAdminChange.INVITATION_RESENT, CommunityAdminChange.ACCEPTED);
 
     private final MessageSource messageSource;
+    private final EmailLayout layout;
     private final TimeConfiguration timeConfiguration;
 
-    public CommunityAdminChangeEmailFactory(MessageSource messageSource, TimeConfiguration timeConfiguration) {
+    public CommunityAdminChangeEmailFactory(MessageSource messageSource, TimeConfiguration timeConfiguration,
+                                            EmailLayout layout) {
         this.messageSource = messageSource;
+        this.layout = layout;
         this.timeConfiguration = timeConfiguration;
     }
 
@@ -78,7 +82,7 @@ public class CommunityAdminChangeEmailFactory {
         String subject = text("subject", message.communityName());
         String body = text(toAffected ? "body.affected" : "body.others", sentence, DATE.format(at), TIME.format(at),
                 zone.getDisplayName(TextStyle.FULL, LOCALE), message.communityName());
-        return new Email(recipient, subject, body, CATEGORY);
+        return new Email(recipient, subject, body, layout.renderPlainBody(subject, body, LOCALE), CATEGORY);
     }
 
     private String text(String key, Object... arguments) {

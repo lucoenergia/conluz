@@ -26,7 +26,8 @@ class EmailTestHarnessTest extends BaseCommunityAdminTest {
         long start = System.nanoTime();
 
         new TransactionTemplate(transactionManager).executeWithoutResult(transaction -> {
-            emailSender.send(new Email(newEmail(), "Never sent", "Rolled back", new EmailCategory("HARNESS")));
+            emailSender.send(new Email(newEmail(), "Never sent", "Rolled back", "<p>Rolled back</p>",
+                    new EmailCategory("HARNESS")));
             transaction.setRollbackOnly();
         });
 

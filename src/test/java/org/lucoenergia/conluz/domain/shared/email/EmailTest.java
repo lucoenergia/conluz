@@ -11,20 +11,25 @@ class EmailTest {
 
     @Test
     void printsItsCategoryOnly() {
-        Email email = new Email("someone@example.org", "Asunto", "Cuerpo con token", CATEGORY);
+        Email email = new Email("someone@example.org", "Asunto", "Cuerpo con token", "<p>Cuerpo con token</p>",
+                CATEGORY);
 
         assertThat(email).hasToString("Email{category=PASSWORD_RESET}");
     }
 
     @Test
     void requiresEveryPart() {
-        assertThatThrownBy(() -> new Email(" ", "Asunto", "Cuerpo", CATEGORY))
+        assertThatThrownBy(() -> new Email(" ", "Asunto", "Cuerpo", "<p>Cuerpo</p>", CATEGORY))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new Email("someone@example.org", null, "Cuerpo", CATEGORY))
+        assertThatThrownBy(() -> new Email("someone@example.org", null, "Cuerpo", "<p>Cuerpo</p>", CATEGORY))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new Email("someone@example.org", "Asunto", "", CATEGORY))
+        assertThatThrownBy(() -> new Email("someone@example.org", "Asunto", "", "<p>Cuerpo</p>", CATEGORY))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new Email("someone@example.org", "Asunto", "Cuerpo", null))
+        assertThatThrownBy(() -> new Email("someone@example.org", "Asunto", "Cuerpo", " ", CATEGORY))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Email("someone@example.org", "Asunto", "Cuerpo", null, CATEGORY))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Email("someone@example.org", "Asunto", "Cuerpo", "<p>Cuerpo</p>", null))
                 .isInstanceOf(NullPointerException.class);
     }
 }

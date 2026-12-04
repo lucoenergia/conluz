@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-07
+- **Amended:** 2026-12-04 by #672: §1 and §7 (emails are sent as multipart/alternative text and HTML from a shared layout; see ADR-0010)
 - **Deciders:** Víctor Cañizares
 - **Applies to:** `lucoenergia/conluz`: password recovery (`RequestPasswordResetServiceImpl`, `ResetPasswordServiceImpl`), one-time account tokens (`domain/admin/user/token`), transactional email (`domain/shared/email`, `infrastructure/shared/email`)
 

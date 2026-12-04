@@ -7,6 +7,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.lucoenergia.conluz.domain.admin.community.admins.notification.CommunityAdminChange;
 import org.lucoenergia.conluz.domain.shared.email.Email;
 import org.lucoenergia.conluz.infrastructure.shared.time.TimeConfiguration;
+import org.lucoenergia.conluz.infrastructure.shared.email.layout.EmailLayout;
+import org.lucoenergia.conluz.infrastructure.shared.web.PublicWebUrl;
 import org.springframework.context.MessageSource;
 import org.springframework.context.support.ResourceBundleMessageSource;
 
@@ -164,7 +166,8 @@ class CommunityAdminChangeEmailFactoryTest {
     private static CommunityAdminChangeEmailFactory factory(String zone) {
         TimeConfiguration timeConfiguration = mock(TimeConfiguration.class);
         when(timeConfiguration.getZoneId()).thenReturn(ZoneId.of(zone));
-        return new CommunityAdminChangeEmailFactory(messages(), timeConfiguration);
+        return new CommunityAdminChangeEmailFactory(messages(), timeConfiguration,
+                new EmailLayout(messages(), PublicWebUrl.of("")));
     }
 
     private static MessageSource messages() {

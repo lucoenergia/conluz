@@ -8,7 +8,11 @@ import com.icegreen.greenmail.util.ServerSetupTest;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.lucoenergia.conluz.domain.shared.email.EmailSender;
 import org.lucoenergia.conluz.infrastructure.admin.user.auth.throttle.LogCapture;
 import org.lucoenergia.conluz.infrastructure.shared.BaseIntegrationTest;
@@ -99,6 +103,32 @@ class EmailSenderTest extends BaseIntegrationTest {
         MimeMessage[] received = greenMail.getReceivedMessages();
         assertThat(received).hasSize(1);
         assertThat(received[0].getSubject()).isEqualTo(committedSubject);
+    }
+
+    @Test
+    @DisplayName("EML-006 with a reply-to address configured, the email carries it as Reply-To")
+    void aConfiguredReplyToIsSentAsReplyTo() throws Exception {
+        EmailSender sender = senderFor(enabledProperties(LOCALHOST, greenMail.getSmtp().getPort(), REPLY_TO));
+
+        sender.send(email("REPLY_TO"));
+
+        assertThat(greenMail.waitForIncomingEmail(DELIVERY.toMillis(), 1)).isTrue();
+        MimeMessage received = greenMail.getReceivedMessages()[0];
+        assertThat(received.getHeader("Reply-To")).containsExactly(REPLY_TO);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {" ", "not-an-address"})
+    @DisplayName("EML-006 without a valid reply-to address, the email carries no Reply-To")
+    void withoutAValidReplyToNoReplyToIsSent(String replyTo) throws Exception {
+        EmailSender sender = senderFor(enabledProperties(LOCALHOST, greenMail.getSmtp().getPort(), replyTo));
+
+        sender.send(email("NO_REPLY_TO"));
+
+        assertThat(greenMail.waitForIncomingEmail(DELIVERY.toMillis(), 1)).isTrue();
+        MimeMessage received = greenMail.getReceivedMessages()[0];
+        assertThat(received.getHeader("Reply-To")).isNull();
     }
 
     @Test
@@ -204,7 +234,8 @@ class EmailSenderTest extends BaseIntegrationTest {
     }
 
     private EmailSender senderFor(EmailProperties properties) {
-        return register(new AfterCommitEmailSender(new EmailConfiguration().emailTransport(properties), 1, 10));
+        return register(new AfterCommitEmailSender(new EmailConfiguration().emailTransport(properties,
+                emailValidator()), 1, 10));
     }
 
     private AfterCommitEmailSender register(AfterCommitEmailSender sender) {

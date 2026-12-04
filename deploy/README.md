@@ -23,7 +23,8 @@ Provide these via a local `.env` (see `.env.example` for the full annotated list
   `INFLUXDB_CONLUZ_USER_PASSWORD`, `PATH_TO_INFLUXDB_DATA`, `SPRING_INFLUXDB_URL`,
   `SPRING_INFLUXDB_DATABASE`, `SPRING_INFLUXDB_USERNAME`, `SPRING_INFLUXDB_PASSWORD`
 - **Email (SMTP):** `CONLUZ_MAIL_ENABLED`, `CONLUZ_MAIL_HOST`, `CONLUZ_MAIL_PORT`, `CONLUZ_MAIL_USERNAME`,
-  `CONLUZ_MAIL_PASSWORD`, `CONLUZ_MAIL_FROM_ADDRESS`, `CONLUZ_MAIL_FROM_NAME`, `CONLUZ_MAIL_STARTTLS`
+  `CONLUZ_MAIL_PASSWORD`, `CONLUZ_MAIL_FROM_ADDRESS`, `CONLUZ_MAIL_FROM_NAME`, `CONLUZ_MAIL_STARTTLS`,
+  `CONLUZ_MAIL_REPLY_TO`
 - **Public web client:** `CONLUZ_PUBLIC_WEB_URL`
 
 ### `CONLUZ_TRUSTED_PROXIES`
@@ -47,6 +48,10 @@ the log by its kind. Switched on, the app needs at least `CONLUZ_MAIL_HOST` and 
 if one is missing it still starts, logs one warning, and every email fails. `CONLUZ_MAIL_STARTTLS` defaults to
 `true` and then refuses a server that does not offer STARTTLS. Leave `CONLUZ_MAIL_USERNAME` empty for a server
 that needs no authentication. A failed email is logged and never retried.
+
+`CONLUZ_MAIL_REPLY_TO` is optional: set, every email carries it as `Reply-To`, so replies reach that address
+instead of the sender. If sending is on and it is not a valid address, the app still starts, logs one warning naming the variable, and
+sends emails without `Reply-To`.
 
 ### `CONLUZ_PUBLIC_WEB_URL`
 

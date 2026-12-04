@@ -43,6 +43,30 @@ public final class PublicWebUrl {
         return Optional.of(baseUrl + path + "#" + token.value());
     }
 
+    /**
+     * @param path the path of a resource the web client serves, starting with a slash
+     * @return {@code <public web URL><path>}, or empty if the public web URL is not configured
+     */
+    public Optional<String> resolve(String path) {
+        if (baseUrl == null) {
+            return Optional.empty();
+        }
+        return Optional.of(baseUrl + path);
+    }
+
+    /**
+     * Whether the text is one address of the web client and nothing else: the public web URL, alone or followed by a
+     * path or a fragment, with no whitespace. False when the public web URL is not configured.
+     */
+    public boolean isLink(String text) {
+        if (baseUrl == null || text == null || text.chars().anyMatch(Character::isWhitespace)
+                || !text.startsWith(baseUrl)) {
+            return false;
+        }
+        String rest = text.substring(baseUrl.length());
+        return rest.isEmpty() || rest.startsWith("/") || rest.startsWith("#");
+    }
+
     private static String normalise(String publicUrl) {
         if (publicUrl == null || publicUrl.isBlank()) {
             return null;
