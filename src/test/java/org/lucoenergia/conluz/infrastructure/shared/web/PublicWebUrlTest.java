@@ -67,4 +67,42 @@ class PublicWebUrlTest {
         assertThat(link).isEqualTo("https://app.example.org/accept-invitation#Ab_9-xY");
         assertThat(link.substring(0, link.indexOf('#'))).doesNotContain(TOKEN.value());
     }
+
+    @Test
+    void resolvesAPathUnderThePublicWebUrl_orNothingWhenItIsNotConfigured() {
+        assertThat(PublicWebUrl.of("https://app.example.org/").resolve("/email/logo.png"))
+                .contains("https://app.example.org/email/logo.png");
+        assertThat(PublicWebUrl.of("").resolve("/email/logo.png")).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "https://app.example.org",
+            "https://app.example.org/",
+            "https://app.example.org/accept-invitation#Ab_9-xY",
+            "https://app.example.org#Ab_9-xY"
+    })
+    void anAddressOfTheWebClient_isALink(String text) {
+        assertThat(PublicWebUrl.of("https://app.example.org").isLink(text)).isTrue();
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {
+            "https://evil.example.org",
+            "https://app.example.org.evil.example.org/accept-invitation",
+            "https://app.example.orgx/accept-invitation",
+            "https://app.example.org/accept-invitation and more",
+            " https://app.example.org/accept-invitation",
+            "Visita https://app.example.org",
+            "http://app.example.org/accept-invitation"
+    })
+    void anythingElse_isNotALink(String text) {
+        assertThat(PublicWebUrl.of("https://app.example.org").isLink(text)).isFalse();
+    }
+
+    @Test
+    void nothingIsALink_whenThePublicWebUrlIsNotConfigured() {
+        assertThat(PublicWebUrl.of("").isLink("https://app.example.org/accept-invitation")).isFalse();
+    }
 }

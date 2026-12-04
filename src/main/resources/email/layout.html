@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<!--/* The shared layout of every HTML email (ADR-0010, docs/specs/email.md). Email clients ignore or strip
+       stylesheets, so every style is inline; the layout is made of tables, which every client lays out alike.
+       The colours are the web client's theme tokens: background.surface, text.primary, text.body, text.muted,
+       brand.main and divider. */-->
+<html lang="es" th:lang="${lang}">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title th:text="${title}">Title</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f8fafc;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f8fafc" style="width:100%;background-color:#f8fafc;">
+<tr>
+<td align="center" style="padding:24px 8px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border-radius:8px;">
+<tr>
+<td style="padding:24px 24px 0 24px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0">
+<tr>
+<td th:if="${logoUrl}" style="padding:0 12px 0 0;vertical-align:middle;"><img th:src="${logoUrl}" src="" alt="Conluz" width="48" height="48" style="display:block;width:48px;height:48px;border:0;"></td>
+<td style="vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;line-height:1.5;font-weight:bold;color:#1e293b;">Conluz</td>
+</tr>
+</table>
+</td>
+</tr>
+<tr>
+<td style="padding:24px 24px 0 24px;">
+<h1 style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:bold;color:#1e293b;" th:text="${title}">Title</h1>
+</td>
+</tr>
+<tr>
+<td style="padding:16px 24px 8px 24px;">
+<p th:each="paragraph : ${before}" style="margin:0 0 16px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#374151;"><th:block th:each="line, status : ${paragraph}"><a th:if="${line.href() != null}" th:href="${line.href()}" th:text="${line.text()}" href="" style="color:#5267cd;text-decoration:underline;word-break:break-all;">link</a><th:block th:if="${line.href() == null}" th:text="${line.text()}">text</th:block><br th:if="${!status.last}"></th:block></p>
+<th:block th:if="${cta != null}">
+<p style="margin:0 0 16px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#374151;" th:text="${cta.lead()}">Lead</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px 0;">
+<tr>
+<td bgcolor="#5267cd" style="background-color:#5267cd;border-radius:8px;"><a th:href="${cta.url()}" href="" th:text="${cta.label()}" style="display:inline-block;padding:12px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:20px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:8px;">Label</a></td>
+</tr>
+</table>
+<p style="margin:0 0 16px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#374151;"><th:block th:text="#{email.layout.fallback-link}">Fallback</th:block><br><a th:href="${cta.url()}" href="" th:text="${cta.url()}" style="color:#5267cd;text-decoration:underline;word-break:break-all;">URL</a></p>
+</th:block>
+<p th:each="paragraph : ${after}" style="margin:0 0 16px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#374151;"><th:block th:each="line, status : ${paragraph}"><a th:if="${line.href() != null}" th:href="${line.href()}" th:text="${line.text()}" href="" style="color:#5267cd;text-decoration:underline;word-break:break-all;">link</a><th:block th:if="${line.href() == null}" th:text="${line.text()}">text</th:block><br th:if="${!status.last}"></th:block></p>
+<p th:if="${notice != null}" style="margin:0 0 16px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#374151;"><strong th:text="${notice}">Notice</strong></p>
+</td>
+</tr>
+<tr>
+<td style="padding:16px 24px 24px 24px;border-top:1px solid #e5e7eb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#717782;">
+<p th:if="${reason != null}" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#717782;" th:text="${reason}">Reason</p>
+<p style="margin:0;font-size:13px;line-height:1.5;color:#717782;" th:text="#{email.layout.automatic}">Automatic</p>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+</table>
+</body>
+</html>

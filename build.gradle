@@ -39,6 +39,9 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-mail'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    // Renders the emails (#672). Not the starter: emails are the only templates, and no web view is ever resolved
+    // (see ConLuzApplication).
+    implementation 'org.thymeleaf:thymeleaf-spring6'
 
     implementation 'org.liquibase:liquibase-core:4.28.0'
     implementation 'org.influxdb:influxdb-java:2.25'

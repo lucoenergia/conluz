@@ -9,6 +9,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.shared.UserPersonalId;
+import org.lucoenergia.conluz.infrastructure.shared.email.ReceivedEmail;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
@@ -32,6 +33,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RequestPasswordResetControllerTest extends BasePasswordResetTest {
 
     @Test
+    @DisplayName("EML-001 the password reset email is multipart/alternative, plain text then HTML, both UTF-8, both "
+            + "carrying the reset link")
+    void thePasswordResetEmailIsTextAndHtml_bothWithTheLink() throws Exception {
+        User user = newUser();
+
+        requestRecovery(user.getPersonalId()).andExpect(status().isAccepted());
+
+        MimeMessage email = awaitEmails(1)[0];
+        String token = tokenFrom(email);
+        String link = PUBLIC_WEB_URL + "/reset-password#" + token;
+        assertThat(email.getContentType()).startsWith("multipart/alternative");
+        // Each part is checked to be of its type, in its position, in UTF-8
+        assertThat(ReceivedEmail.textOf(email)).contains(link);
+        assertThat(ReceivedEmail.htmlOf(email)).contains("href=\"" + link + "\"").contains(">" + link + "</a>");
+    }
+
+    @Test
     void anEligibleUser_isEmailedALinkWithTheTokenInTheFragment_whateverTheTypingOfThePersonalId() throws Exception {
         User user = newUser();
         // Lower case, with a dot, a hyphen and spaces around
@@ -46,7 +64,7 @@ class RequestPasswordResetControllerTest extends BasePasswordResetTest {
                 .extracting(address -> ((InternetAddress) address).getAddress())
                 .containsExactly(user.getEmail());
         assertThat(email.getSubject()).isEqualTo("Recupera tu contraseña");
-        assertThat(email.getContentType()).startsWith("text/plain");
+        assertThat(email.getContentType()).startsWith("multipart/alternative");
         String body = bodyOf(email);
         String token = tokenFrom(email);
         assertThat(body).isEqualTo("""
@@ -57,7 +75,10 @@ class RequestPasswordResetControllerTest extends BasePasswordResetTest {
 
                 El enlace es válido durante 1 día y solo puede usarse una vez.
 
-                Si no lo has solicitado, ignora este mensaje: tu contraseña no cambiará.""".formatted(PUBLIC_WEB_URL, token));
+                Si no lo has solicitado, ignora este mensaje: tu contraseña no cambiará.
+
+                Recibes este correo porque se ha pedido restablecer la contraseña de tu cuenta de Conluz.
+                Correo automático de Conluz""".formatted(PUBLIC_WEB_URL, token));
         // The token only travels in the fragment: nothing before the # carries it
         String link = PUBLIC_WEB_URL + "/reset-password#" + token;
         assertThat(link.substring(0, link.indexOf('#'))).doesNotContain(token);

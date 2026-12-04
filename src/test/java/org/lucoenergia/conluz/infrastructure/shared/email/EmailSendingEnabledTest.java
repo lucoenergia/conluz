@@ -7,6 +7,7 @@ import jakarta.mail.Message;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.shared.email.EmailSender;
 import org.lucoenergia.conluz.infrastructure.admin.user.auth.throttle.LogCapture;
@@ -57,7 +58,9 @@ class EmailSendingEnabledTest extends BaseIntegrationTest {
     }
 
     @Test
-    void sendsAPlainTextUtf8EmailFromTheConfiguredSender() throws Exception {
+    @DisplayName("EML-001 the email is sent from the configured sender as multipart/alternative, plain text first and "
+            + "HTML second, both in UTF-8")
+    void sendsATextAndHtmlUtf8EmailFromTheConfiguredSender() throws Exception {
         try (LogCapture logs = LogCapture.ofRoot()) {
             new TransactionTemplate(transactionManager)
                     .executeWithoutResult(status -> emailSender.send(email("ENABLED")));
@@ -77,9 +80,9 @@ class EmailSendingEnabledTest extends BaseIntegrationTest {
             // Encoded on the wire, not sent as raw 8-bit headers
             assertThat(message.getHeader("Subject")[0]).startsWithIgnoringCase("=?UTF-8?");
             assertThat(message.getHeader("From")[0]).containsIgnoringCase("=?UTF-8?");
-            assertThat(message.getContentType()).startsWith("text/plain").containsIgnoringCase("charset=UTF-8");
-            // SMTP carries line breaks as CRLF
-            assertThat(((String) message.getContent()).replace("\r\n", "\n")).isEqualTo(BODY);
+            assertThat(message.getContentType()).startsWith("multipart/alternative");
+            assertThat(ReceivedEmail.textOf(message)).isEqualTo(BODY);
+            assertThat(ReceivedEmail.htmlOf(message)).isEqualTo(HTML_BODY);
 
             assertThat(logs.warningsAndAbove()).isEmpty();
             assertNoSensitiveData(logs.all());

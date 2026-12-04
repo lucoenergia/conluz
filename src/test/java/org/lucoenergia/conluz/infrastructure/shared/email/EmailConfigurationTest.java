@@ -2,7 +2,13 @@ package org.lucoenergia.conluz.infrastructure.shared.email;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import jakarta.mail.internet.InternetAddress;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.lucoenergia.conluz.domain.shared.contact.ContactEmailValidator;
 import org.lucoenergia.conluz.domain.shared.email.EmailSender;
 import org.lucoenergia.conluz.infrastructure.admin.user.auth.throttle.LogCapture;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -21,7 +27,8 @@ import static org.lucoenergia.conluz.infrastructure.shared.email.EmailTestData.*
 class EmailConfigurationTest {
 
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
-            .withUserConfiguration(EmailConfiguration.class, AfterCommitEmailSender.class);
+            .withUserConfiguration(EmailConfiguration.class, AfterCommitEmailSender.class)
+            .withBean(ContactEmailValidator.class, EmailTestData::emailValidator);
 
     @Test
     void sendingIsDisabledWhenNotSwitchedOn() {
@@ -106,7 +113,7 @@ class EmailConfigurationTest {
     @Test
     void boundsEveryWaitAndHardensTheConnection() {
         JavaMailSenderImpl mailSender = EmailConfiguration.mailSender(new EmailProperties(true, "smtp.example.org",
-                "587", USERNAME, PASSWORD, FROM_ADDRESS, FROM_NAME, true));
+                "587", USERNAME, PASSWORD, FROM_ADDRESS, FROM_NAME, true, null));
 
         Properties properties = mailSender.getJavaMailProperties();
         assertThat(properties.getProperty("mail.smtp.connectiontimeout")).isEqualTo("5000");
@@ -126,7 +133,7 @@ class EmailConfigurationTest {
     @Test
     void doesNotAuthenticateWithoutAUsername() {
         JavaMailSenderImpl mailSender = EmailConfiguration.mailSender(new EmailProperties(true, "smtp.example.org",
-                "25", null, null, FROM_ADDRESS, null, false));
+                "25", null, null, FROM_ADDRESS, null, false, null));
 
         Properties properties = mailSender.getJavaMailProperties();
         assertThat(properties.getProperty("mail.smtp.auth")).isEqualTo("false");
@@ -137,9 +144,89 @@ class EmailConfigurationTest {
     @Test
     void neverPrintsThePasswordOfItsSettings() {
         EmailProperties properties = new EmailProperties(true, "smtp.example.org", "587", USERNAME, PASSWORD,
-                FROM_ADDRESS, FROM_NAME, true);
+                FROM_ADDRESS, FROM_NAME, true, null);
 
         assertThat(properties.toString()).doesNotContain(PASSWORD).doesNotContain(USERNAME);
+    }
+
+    @Test
+    @DisplayName("EML-006 a valid reply-to address is used, without warning")
+    void aValidReplyToIsUsedWithoutWarning() {
+        try (LogCapture logs = LogCapture.ofRoot()) {
+            contextRunner.withPropertyValues(completeSettings())
+                    .withPropertyValues("conluz.mail.reply-to= " + REPLY_TO + " ")
+                    .run(context -> {
+                        assertThat(context).hasNotFailed();
+                        assertThat(context.getBean(EmailTransport.class)).isInstanceOf(SmtpEmailTransport.class);
+                    });
+
+            assertThat(logs.warningsAndAbove()).isEmpty();
+            assertThat(EmailConfiguration.replyTo(" " + REPLY_TO + " ", emailValidator()))
+                    .extracting(InternetAddress::getAddress)
+                    .isEqualTo(REPLY_TO);
+        }
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", " ", "\t"})
+    @DisplayName("EML-006 an unset or blank reply-to address means no Reply-To, without warning")
+    void anUnsetOrBlankReplyToMeansNone(String replyTo) {
+        try (LogCapture logs = LogCapture.ofRoot()) {
+            ApplicationContextRunner runner = contextRunner.withPropertyValues(completeSettings());
+            if (replyTo != null) {
+                runner = runner.withPropertyValues("conluz.mail.reply-to=" + replyTo);
+            }
+            runner.run(context -> assertThat(context).hasNotFailed());
+
+            assertThat(logs.warningsAndAbove()).isEmpty();
+            assertThat(EmailConfiguration.replyTo(replyTo, emailValidator())).isNull();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "respuestas.secretas",
+            "respuestas.secretas@",
+            "@respuestas.secretas.example.org",
+            "respuestas secretas@example.org",
+            "Respuestas <respuestas.secretas@example.org>",
+            "respuestas.secretas@example.org, otra@example.org"
+    })
+    @DisplayName("EML-006 an invalid reply-to address does not stop startup: one warning names the setting, never its "
+            + "value, and no Reply-To is sent")
+    void anInvalidReplyToStartsWithOneWarningAndNoReplyTo(String replyTo) {
+        try (LogCapture logs = LogCapture.ofRoot()) {
+            contextRunner.withPropertyValues(completeSettings())
+                    .withPropertyValues("conluz.mail.reply-to=" + replyTo)
+                    .run(context -> {
+                        assertThat(context).hasNotFailed();
+                        assertThat(context.getBean(EmailTransport.class)).isInstanceOf(SmtpEmailTransport.class);
+                    });
+
+            assertThat(logs.warningsAndAbove())
+                    .singleElement()
+                    .satisfies(event -> {
+                        assertThat(event.getLevel()).isEqualTo(Level.WARN);
+                        assertThat(event.getFormattedMessage()).isEqualTo("CONLUZ_MAIL_REPLY_TO is not a valid email "
+                                + "address; emails will be sent without Reply-To");
+                        assertThat(event.getThrowableProxy()).isNull();
+                    });
+            assertNoSensitiveData(logs.all(), replyTo, "respuestas");
+            logs.clear();
+            assertThat(EmailConfiguration.replyTo(replyTo, emailValidator())).isNull();
+        }
+    }
+
+    @Test
+    void withSendingDisabled_theReplyToIsNotChecked() {
+        try (LogCapture logs = LogCapture.ofRoot()) {
+            contextRunner.withPropertyValues("conluz.mail.reply-to=not-an-address")
+                    .run(context -> assertThat(context.getBean(EmailTransport.class))
+                            .isInstanceOf(DisabledEmailTransport.class));
+
+            assertThat(logs.warningsAndAbove()).isEmpty();
+        }
     }
 
     private static String[] completeSettings() {
