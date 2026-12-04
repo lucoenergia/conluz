@@ -15,6 +15,7 @@ import org.lucoenergia.conluz.domain.production.sharingagreement.SharingAgreemen
 import org.lucoenergia.conluz.domain.production.sharingagreement.create.CreateSharingAgreementRepository;
 import org.lucoenergia.conluz.infrastructure.admin.community.energy.CommunityEnergyTestFixture;
 import org.lucoenergia.conluz.infrastructure.admin.community.energy.CommunityEnergyTestFixture.EnergyCommunity;
+import org.lucoenergia.conluz.infrastructure.admin.supply.status.SupplyOutPeriodTestFixture;
 import org.lucoenergia.conluz.infrastructure.production.plant.inverter.InverterProductionTestFixture;
 import org.lucoenergia.conluz.infrastructure.shared.BaseControllerTest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -55,6 +57,7 @@ class GetSupplyEnergyTodayControllerTest extends BaseControllerTest {
     private static final double TOLERANCE = 1e-9;
     private static final Instant NOW = local("08:30");
     private static final Instant LONG_AGO = Instant.parse("2020-01-01T00:00:00Z");
+    private static final LocalDate TODAY = LocalDate.of(2026, 9, 15);
 
     @Autowired
     private CommunityEnergyTestFixture communityFixture;
@@ -64,6 +67,8 @@ class GetSupplyEnergyTodayControllerTest extends BaseControllerTest {
     private CreateSharingAgreementRepository createSharingAgreementRepository;
     @Autowired
     private SaveSupplyPartitionCoefficientRepository saveSupplyPartitionCoefficientRepository;
+    @Autowired
+    private SupplyOutPeriodTestFixture outPeriods;
 
     @BeforeEach
     void givenAFixedClock() {
@@ -194,6 +199,41 @@ class GetSupplyEnergyTodayControllerTest extends BaseControllerTest {
     }
 
     @Test
+    @DisplayName("PIP-012 SUP-003 a supply disabled from today is out of its community today for its community admin, "
+            + "a coefficient of 0 % and today's snapshots notwithstanding")
+    void aSupplyDisabledFromTodayIsOutOfItsCommunityToday() throws Exception {
+        EnergyCommunity community = communityFixture.createCommunity();
+        Supply supply = supplyOfB(community);
+        // A coefficient of 0 % does not block disabling the supply (SUP-019), and is in force today.
+        holdCoefficient(community, supply, community.north(), LONG_AGO, null, "0");
+        fixture.configure(community.north(), true);
+        fixture.writeSnapshots(community.north(), Map.of(local("08:20"), 1.0, local("08:25"), 1.2));
+        String admin = loginAsCommunityAdmin(community.id());
+        today(supply.getId(), admin).andExpect(jsonPath("$.production.status").value("AVAILABLE"));
+
+        outPeriods.disable(supply, TODAY);
+
+        assertOnlyTheStatus(today(supply.getId(), admin), "OUT_OF_COMMUNITY_TODAY");
+    }
+
+    @Test
+    @DisplayName("PIP-012 a supply out until yesterday and enabled again from today is in its community today")
+    void aSupplyEnabledAgainFromTodayIsInItsCommunityToday() throws Exception {
+        EnergyCommunity community = communityFixture.createCommunity();
+        Supply supply = supplyOfB(community);
+        holdCoefficient(community, supply, community.north(), LONG_AGO, null, "0.1");
+        fixture.configure(community.north(), true);
+        fixture.writeSnapshots(community.north(), Map.of(local("08:20"), 1.0, local("08:25"), 1.2));
+        outPeriods.disable(supply, TODAY.minusDays(10));
+        outPeriods.enable(supply, TODAY);
+
+        today(supply.getId(), loginAsCommunityAdmin(community.id()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.production.status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.production.assignedEnergyKWh").value(closeTo(1.2 * 0.1, TOLERANCE)));
+    }
+
+    @Test
     @DisplayName("PIP-011 AC13 AC14 AC15 the owner and a community admin read it, everyone else gets 404")
     void theOwnerAndACommunityAdminReadIt() throws Exception {
         EnergyCommunity community = communityFixture.createCommunity();
@@ -214,7 +254,7 @@ class GetSupplyEnergyTodayControllerTest extends BaseControllerTest {
     }
 
     @Test
-    @DisplayName("PIP-006 AC1 every status answers every field of the contract, and no plant is identified")
+    @DisplayName("PIP-006 AC1 PIP-012 every status answers every field of the contract, and no plant is identified")
     void everyStatusAnswersEveryFieldOfTheContract() throws Exception {
         EnergyCommunity community = communityFixture.createCommunity();
         Supply supply = supplyOfB(community);
@@ -229,8 +269,10 @@ class GetSupplyEnergyTodayControllerTest extends BaseControllerTest {
         String noData = today(supply.getId(), owner).andReturn().getResponse().getContentAsString();
         fixture.writeSnapshots(community.north(), Map.of(local("08:20"), 1.0, local("08:25"), 1.2));
         String available = today(supply.getId(), owner).andReturn().getResponse().getContentAsString();
+        outPeriods.disable(supply, TODAY);
+        String outOfCommunity = today(supply.getId(), owner).andReturn().getResponse().getContentAsString();
 
-        for (String body : List.of(noCoefficient, notAvailable, noData, available)) {
+        for (String body : List.of(noCoefficient, notAvailable, noData, available, outOfCommunity)) {
             JsonNode response = objectMapper.readTree(body);
             assertEquals(List.of("production"), fieldNames(response), body);
             assertEquals(required, fieldNames(response.path("production")), body);
@@ -244,6 +286,8 @@ class GetSupplyEnergyTodayControllerTest extends BaseControllerTest {
             }
         }
         assertEquals("AVAILABLE", objectMapper.readTree(available).path("production").path("status").asText());
+        assertEquals("OUT_OF_COMMUNITY_TODAY",
+                objectMapper.readTree(outOfCommunity).path("production").path("status").asText());
     }
 
     private void holdCoefficient(EnergyCommunity community, Supply supply, Plant plant, Instant validFrom,
