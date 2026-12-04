@@ -48,8 +48,8 @@ See also [`authorization-policy.md`](authorization-policy.md) for the rules them
 
 Nested value objects (contract, distributor, Shelly, files) carry no capabilities either, and
 neither do the responses of `permitAll` or plain `isAuthenticated()` endpoints — including
-`PUT /users/current/password` and `POST /users/current/invitations/accept`, which any authenticated
-caller may use on themselves. The exception is `PUT /users/profile`: it answers with the caller's
+`PUT /users/current/password`, `POST /users/current/deregister` and `POST /users/current/invitations/accept`,
+which any authenticated caller may use on themselves. The exception is `PUT /users/profile`: it answers with the caller's
 `UserResponse`, which carries the user capabilities like every other `UserResponse`, assembled for
 the caller on their own record. No capability reports the endpoint itself, since any authenticated
 caller may use it. A partition coefficient
