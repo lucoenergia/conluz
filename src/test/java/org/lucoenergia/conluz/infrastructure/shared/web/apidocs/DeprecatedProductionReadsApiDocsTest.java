@@ -35,8 +35,6 @@ class DeprecatedProductionReadsApiDocsTest extends BaseControllerTest {
     private static final String DATADIS_SERIES =
             "Deprecated: use `getCommunityEnergyMetrics` and `getCommunity*EnergySeries` for the community; "
                     + "`getPlantEnergyMetrics` and `getPlant*EnergySeries` for a plant.";
-    private static final String SUPPLY_SERIES =
-            "Deprecated: use `getSupplyEnergyMetrics` and the supply consumption series (`assignedProductionKWh`).";
 
     private static final Map<String, String> REPLACEMENT_LINES = Map.ofEntries(
             Map.entry("getInstantProduction", INSTANT),
@@ -47,10 +45,7 @@ class DeprecatedProductionReadsApiDocsTest extends BaseControllerTest {
             Map.entry("getDatadisHourlyProduction", DATADIS_SERIES),
             Map.entry("getDatadisDailyProduction", DATADIS_SERIES),
             Map.entry("getDatadisMonthlyProduction", DATADIS_SERIES),
-            Map.entry("getDatadisYearlyProduction", DATADIS_SERIES),
-            Map.entry("getSupplyHourlyProduction", SUPPLY_SERIES),
-            Map.entry("getSupplyDailyProduction", SUPPLY_SERIES),
-            Map.entry("getSupplyMonthlyProduction", SUPPLY_SERIES));
+            Map.entry("getDatadisYearlyProduction", DATADIS_SERIES));
 
     /** Still in use, so never deprecated with the reads (#570). */
     private static final List<String> SYNC_AND_HUAWEI_CONFIGURATION = List.of(
@@ -58,9 +53,8 @@ class DeprecatedProductionReadsApiDocsTest extends BaseControllerTest {
             "syncMonthlyHuaweiProduction", "syncYearlyHuaweiProduction",
             "getHuaweiConfig", "configureHuawei", "enableHuaweiConfig", "disableHuaweiConfig");
 
-    /** A backticked name in a replacement line, unless it is a pattern or a field. */
+    /** A backticked name in a replacement line, unless it is a pattern. */
     private static final Pattern NAMED_OPERATION = Pattern.compile("`([A-Za-z]+)`");
-    private static final Set<String> NAMED_FIELDS = Set.of("assignedProductionKWh");
 
     @Test
     @DisplayName("API-002 each old production read is deprecated and its description opens with its replacement")
@@ -103,11 +97,9 @@ class DeprecatedProductionReadsApiDocsTest extends BaseControllerTest {
             Matcher matcher = NAMED_OPERATION.matcher(line);
             while (matcher.find()) {
                 String name = matcher.group(1);
-                if (!NAMED_FIELDS.contains(name)) {
-                    assertTrue(operations.containsKey(name), () -> "No operation " + name + " named in: " + line);
-                    assertFalse(operations.get(name).path("deprecated").asBoolean(false),
-                            () -> "The replacement " + name + " is itself deprecated");
-                }
+                assertTrue(operations.containsKey(name), () -> "No operation " + name + " named in: " + line);
+                assertFalse(operations.get(name).path("deprecated").asBoolean(false),
+                        () -> "The replacement " + name + " is itself deprecated");
             }
         }
     }

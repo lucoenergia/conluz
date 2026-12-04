@@ -1,8 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.production.get;
 
 import org.lucoenergia.conluz.domain.admin.supply.Supply;
-import org.lucoenergia.conluz.domain.admin.supply.SupplyNotFoundException;
-import org.lucoenergia.conluz.domain.admin.supply.get.GetSupplyRepository;
 import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.CoefficientResolver;
 import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.CoefficientSegment;
 import org.lucoenergia.conluz.domain.production.InstantProduction;
@@ -40,7 +38,6 @@ import java.util.function.BiConsumer;
 public class GetProductionServiceImpl implements GetProductionService {
 
     private final GetProductionRepository getProductionRepository;
-    private final GetSupplyRepository getSupplyRepository;
     private final GetPlantRepository getPlantRepository;
     private final CoefficientResolver coefficientResolver;
     private final CommunityPlantSupplyResolver communityPlantSupplyResolver;
@@ -48,42 +45,17 @@ public class GetProductionServiceImpl implements GetProductionService {
     private final Clock clock;
 
     public GetProductionServiceImpl(GetProductionRepository getProductionRepository,
-                                GetSupplyRepository getSupplyRepository,
                                 GetPlantRepository getPlantRepository,
                                 CoefficientResolver coefficientResolver,
                                 CommunityPlantSupplyResolver communityPlantSupplyResolver,
                                 TimeConfiguration timeConfiguration,
                                 Clock clock) {
         this.getProductionRepository = getProductionRepository;
-        this.getSupplyRepository = getSupplyRepository;
         this.getPlantRepository = getPlantRepository;
         this.coefficientResolver = coefficientResolver;
         this.communityPlantSupplyResolver = communityPlantSupplyResolver;
         this.timeConfiguration = timeConfiguration;
         this.clock = clock;
-    }
-
-    // --- Supply-scoped variants ---
-
-    @Override
-    public List<ProductionByTime> getHourlyProductionByRangeOfDatesAndSupply(OffsetDateTime startDate,
-                                                                         OffsetDateTime endDate, SupplyId id) {
-        requireSupplyExists(id);
-        return hourlyProductionForSupply(startDate, endDate, id.getId());
-    }
-
-    @Override
-    public List<ProductionByTime> getDailyProductionByRangeOfDatesAndSupply(OffsetDateTime startDate,
-                                                                         OffsetDateTime endDate, SupplyId id) {
-        requireSupplyExists(id);
-        return dailyProductionForSupply(startDate, endDate, id.getId());
-    }
-
-    @Override
-    public List<ProductionByTime> getMonthlyProductionByRangeOfDatesAndSupply(OffsetDateTime startDate,
-                                                                        OffsetDateTime endDate, SupplyId id) {
-        requireSupplyExists(id);
-        return monthlyProductionForSupply(startDate, endDate, id.getId());
     }
 
     // --- Community-scoped variants ---
@@ -336,15 +308,5 @@ public class GetProductionServiceImpl implements GetProductionService {
 
     private static OffsetDateTime toOffsetDateTime(Instant instant) {
         return instant.atOffset(ZoneOffset.UTC);
-    }
-
-    /**
-     * Loads the supply and verifies it exists. A missing supply yields a {@link SupplyNotFoundException}
-     * (404).
-     */
-    private void requireSupplyExists(SupplyId id) {
-        if (getSupplyRepository.findById(id).isEmpty()) {
-            throw new SupplyNotFoundException(id);
-        }
     }
 }

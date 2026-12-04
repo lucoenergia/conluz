@@ -181,9 +181,6 @@ class PlatformAdminRefusedEndpointsControllerTest extends BaseControllerTest {
                 call(404, HttpMethod.POST, supplies + "/consumption/hourly/import")
                         .file(csv("CUPS;Fecha;Hora;AE_kWh;AS_KWh;AE_AUTOCONS_kWh;REAL/ESTIMADO\n"))
                         .param("format", "EDISTRIBUCION"),
-                call(404, HttpMethod.GET, supplies + "/production/daily").dates(),
-                call(404, HttpMethod.GET, supplies + "/production/hourly").dates(),
-                call(404, HttpMethod.GET, supplies + "/production/monthly").dates(),
                 call(404, HttpMethod.GET, supplies + "/energy-metrics"),
                 call(404, HttpMethod.GET, supplies + "/partition-coefficients"),
                 call(404, HttpMethod.GET, supplies + "/partition-coefficients/active"),

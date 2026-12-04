@@ -17,37 +17,6 @@ import java.util.UUID;
  */
 public interface GetProductionService {
 
-    /**
-     * Get hourly production by range of dates and supply.
-     *
-     * @param startDate the start date
-     * @param endDate the end date
-     * @param id the supply id
-     * @return a list of hourly production for the supply
-     */
-    List<ProductionByTime> getHourlyProductionByRangeOfDatesAndSupply(OffsetDateTime startDate, OffsetDateTime endDate, SupplyId id);
-
-    /**
-     * Get daily production by range of dates and supply.
-     *
-     * @param startDate the start date
-     * @param endDate the end date
-     * @param id the supply id
-     * @return a list of daily production for the supply
-     */
-    List<ProductionByTime> getDailyProductionByRangeOfDatesAndSupply(OffsetDateTime startDate, OffsetDateTime endDate, SupplyId id);
-
-    /**
-     * Get monthly production by range of dates and supply.
-     *
-     * @param startDate the start date
-     * @param endDate the end date
-     * @param id the supply id
-     * @return a list of monthly production for the supply
-     */
-    List<ProductionByTime> getMonthlyProductionByRangeOfDatesAndSupply(OffsetDateTime startDate, OffsetDateTime endDate, SupplyId id);
-
-
     // --- Community-scoped variants ---
 
     InstantProduction getInstantProductionByCommunity(UUID communityId);
