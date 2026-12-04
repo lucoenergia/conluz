@@ -137,6 +137,15 @@ public class CommunityMembership {
     }
 
     /**
+     * Whether the membership is access-closed: accepted, and its account has no password, so its holder cannot log
+     * in. The person closed their own access to the platform (ACC-025) and still belongs to the community. A pending
+     * membership is never access-closed, whatever its account (MEM-044).
+     */
+    public boolean isAccessClosed() {
+        return acceptedAt != null && user != null && !user.hasPassword();
+    }
+
+    /**
      * Whether the membership is awaiting acceptance: pending and enabled, so the community still wants the member to
      * accept it. A disabled membership grants nothing even once accepted.
      *

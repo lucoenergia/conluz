@@ -16,7 +16,7 @@ import java.util.UUID;
  */
 @Schema(requiredProperties = {"id", "user", "communityId", "role", "personalId", "fullName", "memberNumber",
         "contactEmail", "address", "phoneNumber", "enabled", "acceptedAt", "invitedAt", "invitationExpiresAt",
-        "lastActiveAdmin", "ownsSupplies", "capabilities"})
+        "lastActiveAdmin", "ownsSupplies", "accessClosed", "capabilities"})
 public class MembershipResponse {
 
     private final UUID id;
@@ -55,14 +55,18 @@ public class MembershipResponse {
     private final Instant invitationExpiresAt;
     @Schema(description = "Whether demoting this membership to member, or deleting it, would be refused right now "
             + "with MEMBERSHIP_LAST_ACTIVE_ADMIN: true only for the community's last active admin. A pending or "
-            + "suspended admin, or one whose account is disabled, is never the last one. Independent of "
-            + "capabilities.canUpdateRole and capabilities.canDelete, which say whether the caller may ask for it.")
+            + "suspended admin, or one whose account is disabled or has no password, is never the last one. "
+            + "Independent of capabilities.canUpdateRole and capabilities.canDelete, which say whether the caller may "
+            + "ask for it.")
     private final boolean lastActiveAdmin;
     @Schema(description = "Whether deleting this membership would be refused right now with "
             + "MEMBERSHIP_OWNS_SUPPLIES: true when the member owns a supply in this community, enabled or not. "
             + "Supplies in other communities do not count. Independent of capabilities.canDelete, which says whether "
             + "the caller may ask for it.")
     private final boolean ownsSupplies;
+    @Schema(description = "Whether the member has closed their own access to the platform: the membership is accepted "
+            + "and its account has no password, so the member cannot log in. Always false for a pending membership.")
+    private final boolean accessClosed;
 
     @Schema(description = "What the caller may do with this membership.")
     private final MembershipCapabilitiesResponse capabilities;
@@ -85,6 +89,7 @@ public class MembershipResponse {
         this.invitationExpiresAt = member.invitationExpiresAt();
         this.lastActiveAdmin = member.lastActiveAdmin();
         this.ownsSupplies = member.ownsSupplies();
+        this.accessClosed = membership.isAccessClosed();
         this.capabilities = capabilities;
     }
 
@@ -150,6 +155,10 @@ public class MembershipResponse {
 
     public boolean isOwnsSupplies() {
         return ownsSupplies;
+    }
+
+    public boolean isAccessClosed() {
+        return accessClosed;
     }
 
     public MembershipCapabilitiesResponse getCapabilities() {

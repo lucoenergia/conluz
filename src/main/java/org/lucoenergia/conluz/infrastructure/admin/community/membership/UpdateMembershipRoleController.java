@@ -60,8 +60,9 @@ public class UpdateMembershipRoleController {
 
                     Demoting the community's last active admin to `COMMUNITY_MEMBER`, even when it is the caller \
                     themselves, responds 409 with the `MEMBERSHIP_LAST_ACTIVE_ADMIN` code, and the role is left as it \
-                    was. An active admin is one whose membership is accepted and enabled and whose account is enabled; \
-                    a pending or suspended admin does not count. Promote another active member to admin first. \
+                    was. An active admin is one whose membership is accepted and enabled and whose account is enabled and has \
+                    a password; a pending or suspended admin does not count. Promote another active member to admin \
+                    first. \
                     `lastActiveAdmin` on the membership says in advance whether this applies.
                     """,
             tags = ApiTag.MEMBERSHIPS,

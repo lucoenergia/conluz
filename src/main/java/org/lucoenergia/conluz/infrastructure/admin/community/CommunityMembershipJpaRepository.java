@@ -145,11 +145,11 @@ public interface CommunityMembershipJpaRepository extends JpaRepository<Communit
     /**
      * Counts the community's admins who can act for it, as
      * {@link org.lucoenergia.conluz.domain.admin.community.membership.LastActiveCommunityAdminRule#countsAsActiveAdmin}
-     * decides: an active admin membership held by an enabled account.
+     * decides: an active admin membership held by an enabled account that has a password.
      */
     @Query("SELECT COUNT(m) FROM community_memberships m WHERE m.community.id = :communityId "
             + "AND m.role = 'COMMUNITY_ADMIN' AND " + ActiveMembershipJpql.ACTIVE_MEMBERSHIP
-            + " AND m.user.enabled = true")
+            + " AND m.user.enabled = true AND m.user.password IS NOT NULL")
     long countActiveAdmins(@Param("communityId") UUID communityId);
 
     /**
