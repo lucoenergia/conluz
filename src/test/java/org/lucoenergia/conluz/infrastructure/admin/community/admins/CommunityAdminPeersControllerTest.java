@@ -17,10 +17,12 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.lucoenergia.conluz.infrastructure.shared.web.apidocs.ResponseContractAssertions.assertMatchesContract;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -85,6 +87,119 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
 
         assertThat(role(community, first)).isEqualTo("COMMUNITY_MEMBER");
         assertThat(role(community, second)).isEqualTo("COMMUNITY_ADMIN");
+    }
+
+    @Test
+    @DisplayName("MEM-034 an active admin removing their own membership, their last one, is refused with 403, and "
+            + "the membership, the account and the community's other memberships are unchanged")
+    void anActiveAdmin_cannotRemoveThemselves_evenWithAnotherActiveAdmin() throws Exception {
+        Community community = newCommunity();
+        User first = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        User second = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        User member = memberOf(community, CommunityRole.COMMUNITY_MEMBER);
+        String bearer = loginUser(first);
+        Map<String, Object> membershipBefore = membershipRow(first.getPersonalId(), community.getId());
+        Map<String, Object> accountBefore = accountRow(first);
+        List<Map<String, Object>> rosterBefore = rosterRows(community);
+        assertThat(membershipsOf(first)).isOne();
+
+        remove(bearer, community, first).andExpect(status().isForbidden());
+
+        assertThat(membershipRow(first.getPersonalId(), community.getId())).isEqualTo(membershipBefore);
+        assertThat(accountRow(first)).isEqualTo(accountBefore);
+        assertThat(rosterRows(community)).isEqualTo(rosterBefore);
+        assertThat(role(community, second)).isEqualTo("COMMUNITY_ADMIN");
+        assertThat(membershipExists(community, member)).isTrue();
+    }
+
+    @Test
+    @DisplayName("MEM-034 an active admin removes a member's membership as before")
+    void anActiveAdmin_removesAMember() throws Exception {
+        Community community = newCommunity();
+        User admin = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        User member = memberOf(community, CommunityRole.COMMUNITY_MEMBER);
+
+        remove(loginUser(admin), community, member).andExpect(status().isOk());
+
+        assertThat(membershipExists(community, member)).isFalse();
+    }
+
+    @Test
+    @DisplayName("MEM-034 a caller who cannot see the community, a suspended admin of it or an admin of another, "
+            + "removing their own id is answered 404, not 403")
+    void aCallerWhoCannotSeeTheCommunity_removingThemselves_isNotFound() throws Exception {
+        Community community = newCommunity();
+        Community other = newCommunity();
+        memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        User suspended = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        disableAdmin(loginAsPlatformAdmin(), community.getId(), suspended.getId()).andExpect(status().isOk());
+        User adminElsewhere = memberOf(other, CommunityRole.COMMUNITY_ADMIN);
+        Map<String, Object> before = membershipRow(suspended.getPersonalId(), community.getId());
+
+        remove(loginUser(suspended), community, suspended).andExpect(status().isNotFound());
+        remove(loginUser(adminElsewhere), community, adminElsewhere).andExpect(status().isNotFound());
+
+        assertThat(membershipRow(suspended.getPersonalId(), community.getId())).isEqualTo(before);
+        assertThat(membershipExists(other, adminElsewhere)).isTrue();
+    }
+
+    @Test
+    @DisplayName("MEM-034 an anonymous request to remove a membership is answered 401, and nothing changes")
+    void anAnonymousRequest_isUnauthorized() throws Exception {
+        Community community = newCommunity();
+        User admin = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        Map<String, Object> before = membershipRow(admin.getPersonalId(), community.getId());
+
+        mockMvc.perform(delete("/api/v1/communities/{communityId}/memberships/{userId}", community.getId(),
+                        admin.getId()))
+                .andExpect(status().isUnauthorized());
+
+        assertThat(membershipRow(admin.getPersonalId(), community.getId())).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("MEM-034 a platform admin without a membership of the community, removing their own id, is answered "
+            + "403 as on any other id, by the roster rule")
+    void aPlatformAdminWithoutAMembership_removingThemselves_isRefusedAsBefore() throws Exception {
+        Community community = newCommunity();
+        User member = memberOf(community, CommunityRole.COMMUNITY_MEMBER);
+        User platformAdmin = newPlatformAdmin();
+        String bearer = loginUser(platformAdmin);
+
+        String own = remove(bearer, community, platformAdmin).andExpect(status().isForbidden())
+                .andReturn().getResponse().getContentAsString();
+        String another = remove(bearer, community, member).andExpect(status().isForbidden())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(withoutTrace(own)).isEqualTo(withoutTrace(another));
+        assertThat(membershipExists(community, member)).isTrue();
+    }
+
+    @Test
+    @DisplayName("MEM-034 on the roster, canDelete is false on the caller's own row only, and canUpdateRole stays true "
+            + "on every row")
+    void theRoster_offersRemovalOnEveryRowButTheCallersOwn() throws Exception {
+        Community community = newCommunity();
+        User caller = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        User otherAdmin = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        User member = memberOf(community, CommunityRole.COMMUNITY_MEMBER);
+
+        JsonNode roster = objectMapper.readTree(mockMvc.perform(get("/api/v1/communities/{communityId}/memberships",
+                        community.getId())
+                        .header(HttpHeaders.AUTHORIZATION, loginUser(caller)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+
+        assertThat(roster).hasSize(3);
+        for (User user : List.of(caller, otherAdmin, member)) {
+            JsonNode entry = entryOf(roster, user.getId());
+            JsonNode capabilities = entry.get("capabilities");
+            assertThat(capabilities.get("canDelete").asBoolean()).as("canDelete of %s", user.getId())
+                    .isEqualTo(user != caller);
+            assertThat(capabilities.get("canUpdateRole").asBoolean()).as("canUpdateRole of %s", user.getId())
+                    .isTrue();
+            assertMatchesContract(mockMvc, objectMapper, "MembershipResponse", entry.toString());
+        }
     }
 
     // --- The last active admin ---
@@ -330,6 +445,20 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
     private String role(Community community, UUID userId) {
         return jdbcTemplate.queryForObject("SELECT role FROM community_memberships WHERE user_id = ? "
                 + "AND community_id = ?", String.class, userId, community.getId());
+    }
+
+    private Map<String, Object> accountRow(User user) {
+        return jdbcTemplate.queryForMap("SELECT * FROM users WHERE id = ?", user.getId());
+    }
+
+    private Integer membershipsOf(User user) {
+        return jdbcTemplate.queryForObject("SELECT count(*) FROM community_memberships WHERE user_id = ?",
+                Integer.class, user.getId());
+    }
+
+    private List<Map<String, Object>> rosterRows(Community community) {
+        return jdbcTemplate.queryForList("SELECT * FROM community_memberships WHERE community_id = ? ORDER BY user_id",
+                community.getId());
     }
 
     private boolean membershipExists(Community community, User user) {

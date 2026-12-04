@@ -85,6 +85,69 @@ class MembershipAccessPolicyTest {
                 policy.canManageMemberships(PolicyFixtures.adminOf(PolicyFixtures.community()), null));
     }
 
+    // --- canDeleteMembership ---
+
+    @Test
+    @DisplayName("MEM-034 an active community admin may delete another member's or another admin's membership")
+    void canDeleteMembership_allows_anActiveCommunityAdmin_onAnotherMembership() {
+        Community community = PolicyFixtures.community();
+        User admin = PolicyFixtures.adminOf(community);
+
+        assertEquals(AccessDecision.ALLOWED, policy.canDeleteMembership(admin, community.getId(),
+                PolicyFixtures.memberOf(community).getId()));
+        assertEquals(AccessDecision.ALLOWED, policy.canDeleteMembership(admin, community.getId(),
+                PolicyFixtures.adminOf(community).getId()));
+    }
+
+    @Test
+    @DisplayName("MEM-034 an active community admin may not delete their own membership, which is forbidden rather "
+            + "than not visible")
+    void canDeleteMembership_forbids_theCallersOwnMembership() {
+        Community community = PolicyFixtures.community();
+        User admin = PolicyFixtures.adminOf(community);
+
+        assertEquals(AccessDecision.FORBIDDEN, policy.canDeleteMembership(admin, community.getId(), admin.getId()));
+    }
+
+    @Test
+    @DisplayName("MEM-034 a plain member is forbidden, on another membership and on their own")
+    void canDeleteMembership_forbids_aPlainMember() {
+        Community community = PolicyFixtures.community();
+        User member = PolicyFixtures.memberOf(community);
+
+        assertEquals(AccessDecision.FORBIDDEN, policy.canDeleteMembership(member, community.getId(),
+                UUID.randomUUID()));
+        assertEquals(AccessDecision.FORBIDDEN, policy.canDeleteMembership(member, community.getId(),
+                member.getId()));
+    }
+
+    @Test
+    @DisplayName("MEM-034 a platform admin who is not an admin of the community is refused on their own id exactly "
+            + "as on any other, by the roster rule and not the self rule")
+    void canDeleteMembership_answersAPlatformAdminWithoutAMembership_asCanManageMemberships() {
+        Community community = PolicyFixtures.community();
+        User platformAdmin = PolicyFixtures.platformAdmin();
+        AccessDecision roster = policy.canManageMemberships(platformAdmin, community.getId());
+
+        assertEquals(AccessDecision.FORBIDDEN, roster);
+        assertEquals(roster, policy.canDeleteMembership(platformAdmin, community.getId(), platformAdmin.getId()));
+        assertEquals(roster, policy.canDeleteMembership(platformAdmin, community.getId(), UUID.randomUUID()));
+    }
+
+    @Test
+    @DisplayName("MEM-034 a stranger, a pending admin, a disabled admin and an admin of another community cannot see "
+            + "the community, on their own id too")
+    void canDeleteMembership_isNotVisible_forACallerWhoCannotSeeTheCommunity() {
+        Community community = PolicyFixtures.community();
+        for (User caller : new User[]{PolicyFixtures.stranger(), PolicyFixtures.pendingAdminOf(community),
+                PolicyFixtures.disabledAdminOf(community), PolicyFixtures.adminOf(PolicyFixtures.community())}) {
+            assertEquals(AccessDecision.NOT_VISIBLE, policy.canDeleteMembership(caller, community.getId(),
+                    caller.getId()));
+            assertEquals(AccessDecision.NOT_VISIBLE, policy.canDeleteMembership(caller, community.getId(),
+                    UUID.randomUUID()));
+        }
+    }
+
     // --- canRegisterMembers ---
     // Only an active community admin of the community: no platform-admin bypass.
 
