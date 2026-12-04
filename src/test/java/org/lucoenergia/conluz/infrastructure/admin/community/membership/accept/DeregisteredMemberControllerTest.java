@@ -80,6 +80,42 @@ class DeregisteredMemberControllerTest extends BaseInvitationAcceptanceTest {
     }
 
     @Test
+    @DisplayName("MEM-035 an admin who deregistered is told to the other admins as invited back when invited, resent "
+            + "the invitation and accepting it, not as a new admin")
+    void anAdminInvitedBack_isToldAsInvitedBack() throws Exception {
+        Community community = newCommunity();
+        User returning = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        User inviting = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        User watching = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        deregister(login(returning), returning.getPassword()).andExpect(status().isNoContent());
+        String invitingSession = bearerOf(login(inviting.getPersonalId(), inviting.getPassword()));
+        awaitNextEmailsHandedOver();
+        nextAdminChangeNotifications();
+
+        invite(invitingSession, community.getId(), returning.getId()).andExpect(status().isOk());
+        List<Email> invited = nextAdminChangeNotifications();
+        assertThat(recipients(invited)).containsExactly(watching.getEmail());
+        assertThat(bodyTo(invited, watching.getEmail())).contains(inviting.getFullName() + " ha enviado a "
+                + returning.getFullName() + " una invitación para que vuelva a entrar en Conluz y administre de nuevo "
+                + community.getName() + ".");
+        awaitEmailTo(returning.getEmail());
+
+        resend(invitingSession, community.getId(), returning.getId()).andExpect(status().isOk());
+        List<Email> resent = nextAdminChangeNotifications();
+        assertThat(bodyTo(resent, watching.getEmail())).contains(inviting.getFullName() + " ha vuelto a enviar a "
+                + returning.getFullName() + " la invitación para que vuelva a entrar en Conluz y administre de nuevo "
+                + community.getName() + ".");
+        String token = tokenFrom(awaitEmailTo(returning.getEmail()));
+
+        accept(token, newPassword(), "192.0.2.42").andExpect(status().isNoContent());
+        List<Email> accepted = nextAdminChangeNotifications();
+        assertThat(recipients(accepted)).containsExactlyInAnyOrder(inviting.getEmail(), watching.getEmail());
+        assertThat(bodyTo(accepted, watching.getEmail())).contains(returning.getFullName()
+                + " ha vuelto a entrar en Conluz y administra de nuevo " + community.getName() + ".");
+        awaitNextEmailsHandedOver();
+    }
+
+    @Test
     @DisplayName("MEM-035 a member's deregistration is told to nobody")
     void aMembersDeregistration_isToldToNobody() throws Exception {
         Community community = newCommunity();
