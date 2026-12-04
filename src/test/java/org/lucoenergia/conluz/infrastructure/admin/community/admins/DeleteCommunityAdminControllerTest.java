@@ -150,7 +150,7 @@ class DeleteCommunityAdminControllerTest extends BaseCommunityAdminTest {
 
     @Test
     @DisplayName("MEM-042 the roster reports which members own supplies in the community, enabled or not, and "
-            + "canDelete does not change with it")
+            + "canDelete does not change with it, being false only on the caller's own row (MEM-034)")
     void theRosterReportsWhoOwnsSupplies() throws Exception {
         Community community = newCommunity();
         Community other = newCommunity();
@@ -182,7 +182,8 @@ class DeleteCommunityAdminControllerTest extends BaseCommunityAdminTest {
             JsonNode entry = entryOf(roster, member.getKey());
             assertThat(entry.get("ownsSupplies").asBoolean()).as("ownsSupplies of %s", member.getKey())
                     .isEqualTo(member.getValue());
-            assertThat(entry.get("capabilities").get("canDelete").asBoolean()).isTrue();
+            assertThat(entry.get("capabilities").get("canDelete").asBoolean()).as("canDelete of %s", member.getKey())
+                    .isEqualTo(!member.getKey().equals(admin.getId()));
             assertMatchesContract(mockMvc, objectMapper, "MembershipResponse", entry.toString());
         }
     }

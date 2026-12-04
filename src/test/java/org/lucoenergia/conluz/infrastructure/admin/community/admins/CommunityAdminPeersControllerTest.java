@@ -30,8 +30,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * A community's admins manage each other, and the community keeps at least one active admin (#449): admins of a
- * community demote and remove each other (MEM-034), but not the last active admin (MEM-033); the platform admin
- * suspends and reactivates admins, and does not demote or remove them.
+ * community demote and remove each other, and may demote but not remove themselves (MEM-034), but not the last
+ * active admin (MEM-033); the platform admin suspends and reactivates admins, and does not demote or remove them.
  */
 class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
 
@@ -104,7 +104,7 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
     }
 
     @Test
-    @DisplayName("MEM-033 the only active admin removing their own membership is refused with 409, and nothing "
+    @DisplayName("MEM-034 the only active admin removing their own membership is refused with 403, and nothing "
             + "changes")
     void theOnlyActiveAdmin_cannotRemoveThemselves() throws Exception {
         Community community = newCommunity();
@@ -112,14 +112,14 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
         String bearer = loginUser(admin);
         Map<String, Object> before = membershipRow(admin.getPersonalId(), community.getId());
 
-        expectLastActiveAdmin(remove(bearer, community, admin), community, admin);
+        remove(bearer, community, admin).andExpect(status().isForbidden());
 
         assertThat(membershipRow(admin.getPersonalId(), community.getId())).isEqualTo(before);
     }
 
     @Test
-    @DisplayName("MEM-033 an admin with a pending invitation does not count: demoting or removing the only active "
-            + "admin is refused")
+    @DisplayName("MEM-033 an admin with a pending invitation does not count: demoting the only active admin is "
+            + "refused")
     void aPendingAdmin_doesNotCount() throws Exception {
         Community community = newCommunity();
         User active = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
@@ -129,7 +129,6 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
         assertThat(lastActiveAdmin(bearer, community, pending.userId())).isFalse();
 
         expectLastActiveAdmin(demote(bearer, community, active), community, active);
-        expectLastActiveAdmin(remove(bearer, community, active), community, active);
 
         assertThat(role(community, active)).isEqualTo("COMMUNITY_ADMIN");
     }
@@ -150,7 +149,7 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
 
     @Test
     @DisplayName("MEM-033 a suspended admin does not count: they can be demoted and removed, and the only active "
-            + "admin cannot")
+            + "admin cannot be demoted")
     void aSuspendedAdmin_doesNotCount() throws Exception {
         Community community = newCommunity();
         User active = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
@@ -164,7 +163,6 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
         assertThat(lastActiveAdmin(bearer, community, suspended)).isFalse();
 
         expectLastActiveAdmin(demote(bearer, community, active), community, active);
-        expectLastActiveAdmin(remove(bearer, community, active), community, active);
         demote(bearer, community, suspended).andExpect(status().isOk());
         remove(bearer, community, suspendedToo).andExpect(status().isOk());
 
@@ -175,7 +173,7 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
 
     @Test
     @DisplayName("MEM-033 an admin whose account is disabled does not count: they can be demoted and removed, and "
-            + "the only active admin cannot")
+            + "the only active admin cannot be demoted")
     void anAdminWithADisabledAccount_doesNotCount() throws Exception {
         Community community = newCommunity();
         User active = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
@@ -188,7 +186,6 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
         assertThat(lastActiveAdmin(bearer, community, disabled)).isFalse();
 
         expectLastActiveAdmin(demote(bearer, community, active), community, active);
-        expectLastActiveAdmin(remove(bearer, community, active), community, active);
         demote(bearer, community, disabled).andExpect(status().isOk());
         remove(bearer, community, disabledToo).andExpect(status().isOk());
 
@@ -198,15 +195,15 @@ class CommunityAdminPeersControllerTest extends BaseCommunityAdminTest {
     }
 
     @Test
-    @DisplayName("MEM-033 MEM-029 removing the only active admin, who owns a supply in the community, is refused as "
-            + "the last active admin, and nothing is deleted")
-    void theLastActiveAdminRefusal_answersBeforeTheSupplyOwnerRefusal() throws Exception {
+    @DisplayName("MEM-034 the only active admin, who owns a supply in the community, removing their own membership "
+            + "is refused with 403 before MEM-033 and MEM-029, and nothing is deleted")
+    void theSelfRemovalRefusal_answersBeforeTheLastActiveAdminAndSupplyOwnerRefusals() throws Exception {
         Community community = newCommunity();
         User admin = memberOf(community, CommunityRole.COMMUNITY_ADMIN);
         createSupplyService.create(SupplyMother.random(admin).build(), UserPersonalId.of(admin.getPersonalId()),
                 community.getId());
 
-        expectLastActiveAdmin(remove(loginUser(admin), community, admin), community, admin);
+        remove(loginUser(admin), community, admin).andExpect(status().isForbidden());
 
         assertThat(membershipExists(community, admin)).isTrue();
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM supplies WHERE user_id = ? AND community_id = ?",

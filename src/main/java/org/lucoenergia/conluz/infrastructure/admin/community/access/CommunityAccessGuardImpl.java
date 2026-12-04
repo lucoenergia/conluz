@@ -143,6 +143,11 @@ public class CommunityAccessGuardImpl implements CommunityAccessGuard {
     }
 
     @Override
+    public boolean canDeleteMembership(UUID communityId, UUID userId) {
+        return membershipAccessGuard.canDeleteMembership(communityId, userId);
+    }
+
+    @Override
     public boolean canRegisterMembers(UUID communityId) {
         return membershipAccessGuard.canRegisterMembers(communityId);
     }

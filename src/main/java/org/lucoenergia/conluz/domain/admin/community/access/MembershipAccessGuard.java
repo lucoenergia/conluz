@@ -19,6 +19,21 @@ public interface MembershipAccessGuard {
     boolean canManageMemberships(UUID communityId);
 
     /**
+     * Whether the current user may delete the membership of {@code userId} in this community. The same callers as
+     * {@link #canManageMemberships(UUID)}, with the same outcomes, except on their own membership (MEM-034). Whether
+     * the membership exists is not decided here: the service performs that lookup and answers 404 on its own.
+     *
+     * <ul>
+     *     <li>anonymous → {@code false} (→ 401),</li>
+     *     <li>a caller who cannot see the community → throws {@code CommunityNotFoundException} (→ 404),</li>
+     *     <li>a caller who can see it but is not one of its active community admins, a platform admin
+     *         included → {@code false} (→ 403),</li>
+     *     <li>one of its admins, on their own membership → {@code false} (→ 403).</li>
+     * </ul>
+     */
+    boolean canDeleteMembership(UUID communityId, UUID userId);
+
+    /**
      * Whether the current user may register a member in this community. Only an active
      * {@code COMMUNITY_ADMIN} of {@code communityId} qualifies, as for {@link #canManageMemberships(UUID)};
      * a platform admin is not let through.

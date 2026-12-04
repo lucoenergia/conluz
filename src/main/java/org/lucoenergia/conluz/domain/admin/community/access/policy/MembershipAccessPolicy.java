@@ -29,6 +29,22 @@ public class MembershipAccessPolicy {
     }
 
     /**
+     * Deleting one membership: {@link #canManageMemberships} for its community, then never the caller's own
+     * membership, which is forbidden whatever its role (MEM-034). Removal cannot be undone and can delete the caller's
+     * account (MEM-040), and a community's admins are removed by their peers. The target is not loaded: whether the
+     * membership exists is the service's lookup.
+     */
+    public AccessDecision canDeleteMembership(User caller, UUID communityId, UUID userId) {
+        AccessDecision community = canManageMemberships(caller, communityId);
+        if (community != AccessDecision.ALLOWED) {
+            return community;
+        }
+        return CallerMemberships.isCurrentUser(caller, userId)
+                ? AccessDecision.FORBIDDEN
+                : AccessDecision.ALLOWED;
+    }
+
+    /**
      * Registering a member in a community: only its active community admins. There is no platform-admin
      * bypass: registering creates a membership, and possibly an account, from personal data that only the
      * community's own administration enters (ADR-0003 §3). A member can see the community, so they are
