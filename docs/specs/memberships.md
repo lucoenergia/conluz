@@ -719,7 +719,8 @@ lazily, as issues touch it.
   admin's membership deleted (`deleteMembership`, `deleteCommunityAdmin`), an admin suspended or reactivated
   (`disableCommunityAdmin`, `enableCommunityAdmin`), and an active admin's deregistration from the platform
   (`deregisterCurrentUser`, ACC-025), told to the other active admins only, saying the admin can no longer log in
-  and can be invited back. The email MUST go to every other active admin of the community
+  and can be invited back. An invitation sent, resent or accepted for an access-closed admin (MEM-044) MUST say that
+  the admin is invited back, or has come back, to the platform, never that they become an admin. The email MUST go to every other active admin of the community
   with a contact email, active as MEM-033 counts them, and to the affected admin when the change makes them lose
   access (a demotion, deletion or suspension of an active admin) or regain it (the reactivation that makes them
   active again). It MUST NOT go to the person who made the change, nor to a new admin about their own invitation or
@@ -739,7 +740,8 @@ lazily, as issues touch it.
   A send or resend by a community admin is told like the platform admin's, since it can reach an address the
   sender chose (ADR-0003, accepted risk). A revocation gives no one access, so it is not told.
 - **Source:** #466, #482, #527, ADR-0003 §10. #663 added `deleteCommunityAdmin` (MEM-041), ADR-0009 §6. #674
-  added an active admin's deregistration, after which the community has one admin fewer who can act, ADR-0009 §4.
+  added an active admin's deregistration, after which the community has one admin fewer who can act, and the
+  wording of an admin invited back, who was already one, ADR-0009 §4.
 
 ### MEM-036 — A notification of a change to a community's admins carries no personal identifiers
 
