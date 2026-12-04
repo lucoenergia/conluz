@@ -1,5 +1,8 @@
 package org.lucoenergia.conluz.architecture;
 
+import org.lucoenergia.conluz.domain.admin.user.deregister.ClearCredentialsRepository;
+import org.lucoenergia.conluz.infrastructure.admin.user.deregister.ClearCredentialsRepositoryDatabase;
+import org.lucoenergia.conluz.infrastructure.admin.user.deregister.CurrentUserDeregistration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.user.create.CreateUserRepository;
@@ -65,17 +68,30 @@ public class AccountCredentialWritersArchTest extends BaseArchTest {
                 .because("only the person whose account it is chooses its password (#447)")
                 .check(IMPORTED_CLASSES);
         noClasses()
-                .that().doNotBelongToAnyOf(UserEntity.class, ChangePasswordRepositoryDatabase.class)
+                .that().doNotBelongToAnyOf(UserEntity.class, ChangePasswordRepositoryDatabase.class,
+                        ClearCredentialsRepositoryDatabase.class)
                 .should().callMethodWhere(target(owner(assignableTo(UserEntity.class)))
                         .and(target(name("setPassword"))))
                 .because("a password is stored only by /init's creation (through UserEntity.createNewUser) and by "
-                        + "the password change, reset and invitation acceptance (#447)")
+                        + "the password change, reset and invitation acceptance (#447), and cleared only by its "
+                        + "owner's deregistration (ACC-025)")
                 .check(IMPORTED_CLASSES);
         noClasses()
                 .that().doNotBelongToAnyOf(UserEntity.class, CreateUserRepositoryDatabase.class)
                 .should().callMethodWhere(target(owner(assignableTo(UserEntity.class)))
                         .and(target(name("createNewUser"))))
                 .because("creating an account with a password is reached only through /init's creation (#447)")
+                .check(IMPORTED_CLASSES);
+    }
+
+    @Test
+    @DisplayName("ACC-025 a password is cleared only by its owner deregistering")
+    void aPasswordIsClearedOnlyByDeregistering() {
+        noClasses()
+                .that().doNotBelongToAnyOf(CurrentUserDeregistration.class, ClearCredentialsRepositoryDatabase.class)
+                .should().dependOnClassesThat().areAssignableTo(ClearCredentialsRepository.class)
+                .because("only the person whose account it is closes its access, after confirming their password "
+                        + "(ACC-025)")
                 .check(IMPORTED_CLASSES);
     }
 

@@ -142,6 +142,9 @@ public interface CommunityMembershipJpaRepository extends JpaRepository<Communit
             + ActiveMembershipJpql.AWAITING_ACCEPTANCE)
     long countFirstInvitationCandidates(@Param("communityId") UUID communityId);
 
+    @Query("SELECT m.community.id FROM community_memberships m WHERE m.user.id = :userId ORDER BY m.community.id")
+    List<UUID> findCommunityIdsByUserId(@Param("userId") UUID userId);
+
     /**
      * Counts the community's admins who can act for it, as
      * {@link org.lucoenergia.conluz.domain.admin.community.membership.LastActiveCommunityAdminRule#countsAsActiveAdmin}

@@ -117,6 +117,8 @@ public class CommunityAdminChangeNotifierImpl implements CommunityAdminChangeNot
             case PROMOTED, DEMOTED -> before.getRole() != after.getRole();
             case SUSPENDED, REACTIVATED -> before.isDisabled() != after.isDisabled();
             case INVITED, INVITATION_RESENT, ACCEPTED, REMOVED -> true;
+            // Only an admin who could act is a loss to the other admins (MEM-035)
+            case DEREGISTERED -> LastActiveCommunityAdminRule.countsAsActiveAdmin(before);
         };
     }
 

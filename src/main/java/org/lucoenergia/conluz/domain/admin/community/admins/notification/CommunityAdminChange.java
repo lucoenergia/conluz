@@ -26,5 +26,10 @@ public enum CommunityAdminChange {
     /** The platform admin suspended an admin's membership. */
     SUSPENDED,
     /** The platform admin reactivated a suspended admin's membership. */
-    REACTIVATED
+    REACTIVATED,
+    /**
+     * An active admin deregistered from the platform (ACC-025): they keep the membership and the role, and can no
+     * longer log in.
+     */
+    DEREGISTERED
 }

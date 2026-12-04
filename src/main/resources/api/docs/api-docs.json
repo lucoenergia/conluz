@@ -1692,6 +1692,18 @@
         ],
         "type" : "object"
       },
+      "DeregisterCurrentUserBody" : {
+        "properties" : {
+          "password" : {
+            "description" : "The caller's current password, exactly as it was set.",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "password"
+        ],
+        "type" : "object"
+      },
       "EstimatedPriceResponse" : {
         "properties" : {
           "eurPerKWh" : {
@@ -27925,6 +27937,201 @@
           }
         ],
         "summary" : "Get current authenticated user",
+        "tags" : [
+          "Users"
+        ]
+      }
+    },
+    "/api/v1/users/current/deregister" : {
+      "post" : {
+        "description" : "This endpoint lets the authenticated user close their own access to Conluz without leaving their\nenergy communities. It always acts on the caller.\n\nThe current password must be supplied and must match. On success the server answers 204: the\naccount's password and email are removed, every session ends (every token issued before, including\nthe one used for this request, is rejected with 401 from then on, and the access cookie is\nremoved), and every pending link sent to the account stops working. The person can no longer log\nin. Their personal ID, their name, every membership in its current state and every member record\nare kept: the person is still a member of their communities, and a community admin can invite them\nback to the platform. An account left with no membership is deleted.\n\nA platform admin may deregister: the platform-admin role is removed, and a pending invitation to it\nis withdrawn. The last enabled platform admin is answered 409 with the `USER_LAST_PLATFORM_ADMIN`\ncode. The last active admin of any of the caller's communities is answered 409 with the\n`MEMBERSHIP_LAST_ACTIVE_ADMIN` code, naming that community: another member must be made admin\nfirst. In both cases nothing changes, and the caller's session stays valid. A user who must change\ntheir password is answered 403 until they have changed it.\n\nA wrong password is answered 400 with the `USER_CURRENT_PASSWORD_INCORRECT` code, never 401, and\nchanges nothing. Wrong passwords count together with failed logins and failed password changes on\nthe same account: after 5 failures on the account, or 20 from the same client address, within 15\nminutes, further requests are answered 429 with a Retry-After header, without checking the\npassword.\n\n**Required: any authenticated user (deregisters themselves).**",
+        "operationId" : "deregisterCurrentUser",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeregisterCurrentUserBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Deregistered. Every previously issued token is now rejected."
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "USER_CURRENT_PASSWORD_INCORRECT" : {
+                    "description" : "The password is incorrect.",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "USER_CURRENT_PASSWORD_INCORRECT",
+                          "message" : "The current password is incorrect.",
+                          "params" : null
+                        }
+                      ],
+                      "message" : "The current password is incorrect.",
+                      "status" : 400,
+                      "timestamp" : "2026-12-04T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestError"
+                }
+              }
+            },
+            "description" : "The body is invalid, or the password is incorrect (`USER_CURRENT_PASSWORD_INCORRECT`)."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "message" : "You are not authorized to make this request.",
+                  "status" : 401,
+                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
+                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                }
+              }
+            },
+            "description" : "You are not authorized to make this request."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "Password change required" : {
+                    "description" : "Password change required",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "USER_PASSWORD_CHANGE_REQUIRED",
+                          "message" : "You must change your password before you can continue.",
+                          "params" : null
+                        }
+                      ],
+                      "message" : "You must change your password before you can continue.",
+                      "status" : 403,
+                      "timestamp" : "2026-10-06T10:10:25.534035352+02:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestError"
+                }
+              }
+            },
+            "description" : "Your password must be changed first (`USER_PASSWORD_CHANGE_REQUIRED`): while `mustChangePassword` is \\\ntrue on `GET /api/v1/users/current`, every request other than reading the current user, changing the \\\npassword and logging out is refused."
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "MEMBERSHIP_LAST_ACTIVE_ADMIN" : {
+                    "description" : "The caller is the last active admin of a community.",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "MEMBERSHIP_LAST_ACTIVE_ADMIN",
+                          "message" : "The user with ID '0b8dc1a4-9e6b-4e4a-9a3e-2ab5a4a0f0a1' is the last active admin of the community with ID '5c2f8f0e-3f4a-4a2b-9a1e-8c7d6e5f4a3b', so they cannot be made a member or removed from it. Promote another active member to admin first.",
+                          "params" : {
+                            "communityId" : "5c2f8f0e-3f4a-4a2b-9a1e-8c7d6e5f4a3b",
+                            "userId" : "0b8dc1a4-9e6b-4e4a-9a3e-2ab5a4a0f0a1"
+                          }
+                        }
+                      ],
+                      "message" : "The user with ID '0b8dc1a4-9e6b-4e4a-9a3e-2ab5a4a0f0a1' is the last active admin of the community with ID '5c2f8f0e-3f4a-4a2b-9a1e-8c7d6e5f4a3b', so they cannot be made a member or removed from it. Promote another active member to admin first.",
+                      "status" : 409,
+                      "timestamp" : "2026-12-04T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  },
+                  "USER_LAST_PLATFORM_ADMIN" : {
+                    "description" : "The caller is the last enabled platform admin.",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "USER_LAST_PLATFORM_ADMIN",
+                          "message" : "Cannot perform this action as it would leave the system with zero platform admins.",
+                          "params" : null
+                        }
+                      ],
+                      "message" : "Cannot perform this action as it would leave the system with zero platform admins.",
+                      "status" : 409,
+                      "timestamp" : "2026-12-04T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestError"
+                }
+              }
+            },
+            "description" : "Nothing changes: the caller is the last enabled platform admin (`USER_LAST_PLATFORM_ADMIN`), or the last active admin of one of their communities (`MEMBERSHIP_LAST_ACTIVE_ADMIN`, naming it). The platform-admin refusal answers first."
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "errors" : [
+                    {
+                      "code" : "AUTH_TOO_MANY_FAILED_ATTEMPTS",
+                      "message" : "Too many failed attempts. Please wait before trying again.",
+                      "params" : {
+                        "retryAfterSeconds" : "843"
+                      }
+                    }
+                  ],
+                  "message" : "Too many failed attempts. Please wait before trying again.",
+                  "status" : 429,
+                  "timestamp" : "2026-10-04T10:10:25.534035352+02:00",
+                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestError"
+                }
+              }
+            },
+            "description" : "Too many failed attempts on this account or from this client address (`AUTH_TOO_MANY_FAILED_ATTEMPTS`). The password was not checked. Retry after the number of seconds in the `Retry-After` header, also given in `params.retryAfterSeconds`.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds, rounded up, until an attempt will be accepted again.",
+                "required" : true,
+                "schema" : {
+                  "format" : "int64",
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "message" : "There was a problem processing your request.",
+                  "status" : 500,
+                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
+                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                }
+              }
+            },
+            "description" : "There was a problem processing your request."
+          }
+        },
+        "security" : [
+          {
+            "bearerToken" : [ ]
+          }
+        ],
+        "summary" : "Deregisters the current user from the platform",
         "tags" : [
           "Users"
         ]
