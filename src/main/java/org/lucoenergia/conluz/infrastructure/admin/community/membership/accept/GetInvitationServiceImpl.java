@@ -57,7 +57,7 @@ public class GetInvitationServiceImpl implements GetInvitationService {
             Community community = getCommunityRepository.findById(invitation.token().communityId())
                     .orElseThrow(() -> invitationTokenResolver.invalid(attempt));
             return new InvitationInspection(community.getId(), community.getName(),
-                    invitation.user().getPassword() != null);
+                    invitation.user().hasPassword());
         }
     }
 
@@ -72,6 +72,6 @@ public class GetInvitationServiceImpl implements GetInvitationService {
         if (invitation.isEmpty() || user.isEmpty()) {
             throw invitationTokenResolver.invalid(attempt);
         }
-        return InvitationInspection.platform(user.get().getPassword() != null);
+        return InvitationInspection.platform(user.get().hasPassword());
     }
 }

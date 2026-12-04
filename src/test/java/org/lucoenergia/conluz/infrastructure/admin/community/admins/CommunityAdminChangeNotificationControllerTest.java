@@ -281,6 +281,25 @@ class CommunityAdminChangeNotificationControllerTest extends BaseCommunityAdminT
         awaitNextEmailsHandedOver();
     }
 
+    @Test
+    @DisplayName("MEM-035 an admin whose account has no password is not told: they cannot act")
+    void anAdminWithoutAPassword_isNotTold() throws Exception {
+        Community community = newCommunity();
+        User actor = admin(community);
+        User active = admin(community);
+        AccessClosedMember closed = accessClosedMemberOf(community, CommunityRole.COMMUNITY_ADMIN);
+        names.add(closed.fullName());
+        User member = person(community, CommunityRole.COMMUNITY_MEMBER);
+        nextAdminChangeNotifications();
+        awaitNextEmailsHandedOver();
+
+        changeRole(loginUser(actor), community, member, CommunityRole.COMMUNITY_ADMIN).andExpect(status().isOk());
+
+        assertThat(recipients(nextAdminChangeNotifications())).containsExactly(active.getEmail())
+                .doesNotContain(closed.contactEmail());
+        awaitNextEmailsHandedOver();
+    }
+
     // --- AC4: no contact email ---
 
     @Test

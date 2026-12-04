@@ -194,6 +194,13 @@ public class User implements UserDetails {
         return password;
     }
 
+    /**
+     * Whether the account has a password. An account without one cannot log in (ACC-001).
+     */
+    public boolean hasPassword() {
+        return password != null;
+    }
+
     @Override
     public String getUsername() {
         return getPersonalId();

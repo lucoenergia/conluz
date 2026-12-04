@@ -56,8 +56,8 @@ public class InspectInvitationController {
                 inspected and accepted too.
 
                 A token that is unknown, malformed, expired, already used, revoked or replaced by a newer one, whose membership
-                has already been accepted, or whose account has been disabled, is answered 400 with the
-                `MEMBERSHIP_INVITATION_TOKEN_INVALID` code, the same in every case.
+                has already been accepted by an account that has a password, or whose account has been disabled, is
+                answered 400 with the `MEMBERSHIP_INVITATION_TOKEN_INVALID` code, the same in every case.
 
                 Every unusable token counts against the client address, together with failed logins, password
                 changes and password resets: after 20 within 15 minutes, further requests are answered 429 with a

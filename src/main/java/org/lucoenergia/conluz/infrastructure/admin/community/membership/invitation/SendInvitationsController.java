@@ -48,7 +48,8 @@ public class SendInvitationsController {
             description = """
                     Invites, as `sendInvitation` does, the members of the community who are pending, enabled, have \
                     a contact email and have never been invited, up to 50 per request, in ascending user id. Every \
-                    other member is skipped, not refused: an accepted or disabled membership, one without a \
+                    other member is skipped, not refused: an accepted membership, access-closed ones included, a \
+                    disabled membership, one without a \
                     contact email, and one already invited, including by a concurrent request. Each member is \
                     invited on their own, so a failure keeps the invitations already sent. Call again while \
                     `remaining` is above zero. Only an active community admin of the community may send; a \
@@ -57,6 +58,7 @@ public class SendInvitationsController {
                     With a body, it acts on exactly the selected members instead, 1 to 50 distinct user ids, in \
                     ascending user id: a member never invited is sent their first invitation, as `sendInvitation` \
                     does, and a member already invited has it resent, as `resendInvitation` does, within its limit. \
+                    A member whose `accessClosed` is true is invited back the same way. \
                     Any other member is refused with the code and parameters those endpoints answer, and a user who \
                     is not a member of the community with `MEMBERSHIP_NOT_FOUND`, whether or not the account \
                     exists. Each member is processed on their own, so a refusal never stops the others. `results` \

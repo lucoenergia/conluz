@@ -1,5 +1,6 @@
 package org.lucoenergia.conluz.architecture;
 
+import org.lucoenergia.conluz.infrastructure.admin.user.deregister.CurrentUserDeregistration;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaCall;
 import org.junit.jupiter.api.DisplayName;
@@ -73,6 +74,8 @@ public class CommunityAdminChangeNotificationArchTest extends BaseArchTest {
             SendInvitationServiceImpl.class,
             FirstInvitationStep.class,
             ResendInvitationServiceImpl.class,
+            // An active admin who deregisters stops counting as one (ACC-025, MEM-035)
+            CurrentUserDeregistration.class,
     };
 
     /** The other callers of the writers below, none of which changes a community's admins. */

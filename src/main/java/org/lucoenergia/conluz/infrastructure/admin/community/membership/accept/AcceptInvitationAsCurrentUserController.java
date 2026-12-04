@@ -56,8 +56,8 @@ public class AcceptInvitationAsCurrentUserController {
 
                 A token of another account's membership is answered like any unusable token.
                 A token that is unknown, malformed, expired, already used, revoked or replaced by a newer one, whose membership
-                has already been accepted, or whose account has been disabled, is answered 400 with the
-                `MEMBERSHIP_INVITATION_TOKEN_INVALID` code, the same in every case.
+                has already been accepted by an account that has a password, or whose account has been disabled, is
+                answered 400 with the `MEMBERSHIP_INVITATION_TOKEN_INVALID` code, the same in every case.
 
                 A caller who must change their password is answered 403 with the `USER_PASSWORD_CHANGE_REQUIRED`
                 code before the token is looked at; the link stays usable once the password has been changed.

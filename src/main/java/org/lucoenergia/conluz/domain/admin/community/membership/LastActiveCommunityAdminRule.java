@@ -18,12 +18,14 @@ public final class LastActiveCommunityAdminRule {
 
     /**
      * Whether the membership counts towards the rail: an admin membership that is active, held by an account that is
-     * enabled. A pending or suspended admin, or one whose account is disabled, cannot act for the community.
+     * enabled and has a password. A pending or suspended admin, or one whose account is disabled or has no password,
+     * cannot act for the community.
      */
     public static boolean countsAsActiveAdmin(CommunityMembership membership) {
         return membership.getRole() == CommunityRole.COMMUNITY_ADMIN
                 && membership.isActive()
-                && membership.getUser().isEnabled();
+                && membership.getUser().isEnabled()
+                && membership.getUser().hasPassword();
     }
 
     /**

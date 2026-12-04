@@ -76,7 +76,7 @@ public class ResetPasswordServiceImpl implements ResetPasswordService {
             User user = found.get();
             // A passwordless account gets its first password only by accepting an invitation (ADR-0003 §7), so its
             // token is refused like any other unusable one, before the new password is even looked at
-            if (user.getPassword() == null) {
+            if (!user.hasPassword()) {
                 throw invalid(attempt);
             }
 

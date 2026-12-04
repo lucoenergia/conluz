@@ -55,9 +55,14 @@ public class SendInvitationController {
                     the community's member record, never the account's email. The link is valid for 7 days. Only \
                     an active community admin of the community may invite; a platform admin may not.
 
+                    A membership whose `accessClosed` is true, accepted by a member who has since closed their own \
+                    access to the platform, is invited back: the email asks the member to create a new password \
+                    instead of inviting them to join, and accepting it gives them access again.
+
                     This sends the first invitation only; every later send goes through `resendInvitation`. A \
-                    membership that has already been invited responds 409 with the `MEMBERSHIP_ALREADY_INVITED` \
-                    code, one that has been accepted responds 409 with the `MEMBERSHIP_ALREADY_EXISTS` code, a \
+                    pending membership that has already been invited, or an access-closed one whose link can still \
+                    be used, responds 409 with the `MEMBERSHIP_ALREADY_INVITED` code, one that has been accepted \
+                    by a member who can log in responds 409 with the `MEMBERSHIP_ALREADY_EXISTS` code, a \
                     disabled one responds 409 with the `MEMBERSHIP_DISABLED` code, and a member record without a \
                     contact email responds 400 with the `MEMBERSHIP_WITHOUT_CONTACT_EMAIL` code.
 

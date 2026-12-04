@@ -62,7 +62,7 @@ public class DisableMembershipServiceImpl implements DisableMembershipService {
         // A disabled membership keeps no usable link (MEM-043): its token rows are taken after the membership lock
         boolean invitationRevoked = getMembershipsRepository.findByUserIdAndCommunityId(userId.getId(), communityId)
                 .orElseThrow(() -> new MembershipNotFoundException(communityId, userId.getId()))
-                .isPending()
+                .acceptsInvitations()
                 && revokeOneTimeTokenService.revokeForMembership(userId, communityId, OneTimeTokenPurpose.INVITATION);
 
         LOGGER.info("Membership disabled: userId={}, communityId={}, invitationRevoked={}", userId.getId(), communityId,

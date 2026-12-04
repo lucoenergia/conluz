@@ -33,7 +33,9 @@ objects the API returns, which report one endpoint's decision each and are liste
   - List the platform admins (`GET /api/v1/platform-admins`), and revoke the role
     (`POST /api/v1/users/{userId}/revoke-platform-admin`).
   - Read and edit their own account, as any user does (`GET /api/v1/users/current`,
-    `PUT /api/v1/users/profile`, `PUT /api/v1/users/current/password`).
+    `PUT /api/v1/users/profile`, `PUT /api/v1/users/current/password`), and deregister from the platform
+    (`POST /api/v1/users/current/deregister`, ACC-025), which revokes the role unless they are the last enabled
+    platform admin.
   - Invite a person to the platform-admin role, and resend or revoke a pending invitation
     (`POST /api/v1/platform-admins/invite`, `…/{userId}/invitation/resend|revoke`). Inviting grants
     nothing: the role is granted only when the person accepts with the link and the confirmation code

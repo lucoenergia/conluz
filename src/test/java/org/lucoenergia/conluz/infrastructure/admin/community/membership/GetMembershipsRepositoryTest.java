@@ -16,7 +16,11 @@ import org.lucoenergia.conluz.domain.admin.community.membership.MemberRecord;
 import org.lucoenergia.conluz.domain.admin.community.membership.UpdateMembershipRoleRepository;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.UserMother;
+import org.lucoenergia.conluz.domain.admin.user.create.CreatePasswordlessUserRepository;
 import org.lucoenergia.conluz.domain.admin.user.create.CreateUserRepository;
+import org.lucoenergia.conluz.domain.admin.community.membership.LastActiveCommunityAdminRule;
+import org.lucoenergia.conluz.infrastructure.admin.community.AccessClosedTestSupport;
+import org.lucoenergia.conluz.infrastructure.admin.community.MembershipStateTestSupport;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.infrastructure.admin.community.CommunityMembershipEntity;
 import org.lucoenergia.conluz.infrastructure.admin.community.CommunityMembershipJpaRepository;
@@ -29,11 +33,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -57,6 +63,8 @@ class GetMembershipsRepositoryTest extends BaseIntegrationTest {
     private CreateCommunityRepository createCommunityRepository;
     @Autowired
     private CreateUserRepository createUserRepository;
+    @Autowired
+    private CreatePasswordlessUserRepository createPasswordlessUserRepository;
     @Autowired
     private CommunityMembershipJpaRepository membershipJpaRepository;
     @Autowired
@@ -170,6 +178,58 @@ class GetMembershipsRepositoryTest extends BaseIntegrationTest {
     void findByCommunityIdAndRole_refusesAnUnknownCommunity() {
         assertThrows(CommunityNotFoundException.class, () -> getMembershipsRepository.findByCommunityIdAndRole(
                 UUID.randomUUID(), CommunityRole.COMMUNITY_ADMIN));
+    }
+
+    @Test
+    @DisplayName("MEM-033 the count of active admins leaves out an admin whose account has no password, as the rule "
+            + "applied to the roster does")
+    void countActiveAdmins_leavesOutAdminsWithoutAPassword_asTheRuleDoes() {
+        Community community = createCommunityRepository.create(CommunityMother.random().build());
+        User active = createUser();
+        User suspended = createUser();
+        User member = createUser();
+        createMembershipRepository.create(community.getId(), active.getId(), CommunityRole.COMMUNITY_ADMIN);
+        createMembershipRepository.create(community.getId(), suspended.getId(), CommunityRole.COMMUNITY_ADMIN);
+        MembershipStateTestSupport.markDisabled(membershipJpaRepository, suspended.getId(), community.getId());
+        createMembershipRepository.create(community.getId(), member.getId(), CommunityRole.COMMUNITY_MEMBER);
+        AccessClosedTestSupport.createAccessClosedMembership(createPasswordlessUserRepository,
+                createMembershipRepository, community.getId(), CommunityRole.COMMUNITY_ADMIN, "Closed admin",
+                "closed@example.org");
+        AccessClosedTestSupport.createAccessClosedMembership(createPasswordlessUserRepository,
+                createMembershipRepository, community.getId(), CommunityRole.COMMUNITY_ADMIN, "Other closed admin",
+                null);
+        entityManager.clear();
+
+        long counted = getMembershipsRepository.countActiveAdmins(community.getId());
+
+        assertEquals(1, counted);
+        assertEquals(LastActiveCommunityAdminRule.activeAdmins(
+                getMembershipsRepository.findByCommunityId(community.getId())), counted);
+    }
+
+    @Test
+    @DisplayName("ACC-025 the communities a user belongs to are listed by id, ascending, whatever the membership's "
+            + "state, and no other user's")
+    void findCommunityIdsByUserId_listsEveryCommunityOfTheUser_inAscendingOrder() {
+        User user = createUser();
+        User other = createUser();
+        Community accepted = createCommunityRepository.create(CommunityMother.random().build());
+        Community suspended = createCommunityRepository.create(CommunityMother.random().build());
+        Community pending = createCommunityRepository.create(CommunityMother.random().build());
+        Community elsewhere = createCommunityRepository.create(CommunityMother.random().build());
+        createMembershipRepository.create(accepted.getId(), user.getId(), CommunityRole.COMMUNITY_MEMBER);
+        createMembershipRepository.create(suspended.getId(), user.getId(), CommunityRole.COMMUNITY_ADMIN);
+        MembershipStateTestSupport.markDisabled(membershipJpaRepository, user.getId(), suspended.getId());
+        createMembershipRepository.createPending(pending.getId(), UserId.of(user.getId()),
+                new MemberRecord("Pending", null, null, null, null), CommunityRole.COMMUNITY_MEMBER,
+                UserId.of(other.getId()));
+        createMembershipRepository.create(elsewhere.getId(), other.getId(), CommunityRole.COMMUNITY_MEMBER);
+
+        List<UUID> communityIds = getMembershipsRepository.findCommunityIdsByUserId(user.getId());
+
+        // PostgreSQL orders uuids byte by byte, as their text sorts; UUID.compareTo compares signed numbers
+        assertEquals(Stream.of(accepted, suspended, pending).map(Community::getId)
+                .sorted(Comparator.comparing(UUID::toString)).toList(), communityIds);
     }
 
     private Map<String, Object> assertEveryReadMatchesTheRow(CommunityMembership created, Community community,

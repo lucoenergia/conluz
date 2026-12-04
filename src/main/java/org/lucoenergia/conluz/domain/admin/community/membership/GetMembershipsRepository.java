@@ -17,6 +17,13 @@ public interface GetMembershipsRepository {
     List<CommunityMembership> findByUserId(UUID userId);
 
     /**
+     * The ids of the communities the user holds a membership in, in any state, in ascending order of the ids as text,
+     * which is how PostgreSQL orders uuids. Reads no membership, so it can come before the locks that a later read of
+     * them must follow.
+     */
+    List<UUID> findCommunityIdsByUserId(UUID userId);
+
+    /**
      * Whether the user has a membership in any community, whatever its role and state.
      */
     boolean existsByUserId(UserId userId);

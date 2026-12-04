@@ -38,14 +38,14 @@ public class SendInvitationServiceImpl implements SendInvitationService {
 
         // Read under the lock, so two invitations of the same membership run one after the other
         CommunityMembership membership = sending.lockAndRead(communityId, userId);
-        if (!membership.isPending()) {
+        if (!membership.acceptsInvitations()) {
             throw new MembershipAlreadyExistsException(communityId, userId.getId());
         }
-        // Pending but disabled: checked under the lock, so a membership disabled meanwhile is not sent a link
+        // Disabled: checked under the lock, so a membership disabled meanwhile is not sent a link
         if (!membership.isAwaitingAcceptance()) {
             throw new MembershipDisabledException(communityId, userId.getId());
         }
-        if (membership.getInvitedAt() != null) {
+        if (alreadyInvited(membership)) {
             throw new MembershipAlreadyInvitedException(communityId, userId.getId());
         }
         if (membership.getContactEmail() == null) {
@@ -57,5 +57,16 @@ public class SendInvitationServiceImpl implements SendInvitationService {
 
         LOGGER.info("Member invited: userId={}, communityId={}", userId.getId(), communityId);
         return sending.withInvitation(invited);
+    }
+
+    /**
+     * A pending membership is invited once, and then resent. An access-closed one was invited before it was accepted,
+     * so only a link it can still use counts: without one, the community invites it back (MEM-009).
+     */
+    private boolean alreadyInvited(CommunityMembership membership) {
+        if (membership.isAccessClosed()) {
+            return sending.withInvitation(membership).invitationExpiresAt() != null;
+        }
+        return membership.getInvitedAt() != null;
     }
 }

@@ -55,6 +55,13 @@ class LastActiveCommunityAdminRuleTest {
     }
 
     @Test
+    @DisplayName("MEM-033 an admin whose account has no password is never the last one, and the count is not read")
+    void anAdminWithoutAPassword_isNotBlocked() {
+        assertThat(LastActiveCommunityAdminRule.blocksRemoval(withoutPassword(membership(CommunityRole.COMMUNITY_ADMIN,
+                true, true, true)), UNREAD)).isFalse();
+    }
+
+    @Test
     @DisplayName("MEM-033 a member is never the last admin, and the count is not read")
     void aMember_isNotBlocked() {
         assertThat(LastActiveCommunityAdminRule.blocksRemoval(membership(CommunityRole.COMMUNITY_MEMBER, true, true,
@@ -73,6 +80,23 @@ class LastActiveCommunityAdminRuleTest {
                 membership(CommunityRole.COMMUNITY_MEMBER, true, true, true));
 
         assertThat(LastActiveCommunityAdminRule.activeAdmins(roster)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("MEM-033 admins whose account has no password are not counted from a roster")
+    void activeAdmins_doesNotCountTheAdminsWithoutAPassword() {
+        List<CommunityMembership> roster = List.of(
+                membership(CommunityRole.COMMUNITY_ADMIN, true, true, true),
+                withoutPassword(membership(CommunityRole.COMMUNITY_ADMIN, true, true, true)),
+                withoutPassword(membership(CommunityRole.COMMUNITY_ADMIN, true, false, true)),
+                withoutPassword(membership(CommunityRole.COMMUNITY_ADMIN, false, true, true)));
+
+        assertThat(LastActiveCommunityAdminRule.activeAdmins(roster)).isEqualTo(1);
+    }
+
+    private static CommunityMembership withoutPassword(CommunityMembership membership) {
+        membership.getUser().setPassword(null);
+        return membership;
     }
 
     private static CommunityMembership membership(CommunityRole role, boolean accepted, boolean enabled,

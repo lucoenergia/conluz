@@ -27,7 +27,7 @@ public class AcceptMembershipRepositoryDatabase implements AcceptMembershipRepos
                 .findByUserIdAndCommunityId(userId.getId(), communityId)
                 .orElseThrow(() -> new MembershipNotFoundException(communityId, userId.getId()));
 
-        entity.setAcceptedAt(acceptedAt);
+        entity.accept(acceptedAt);
         membershipJpaRepository.save(entity);
     }
 }

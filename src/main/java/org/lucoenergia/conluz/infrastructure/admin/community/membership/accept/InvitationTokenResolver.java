@@ -19,7 +19,8 @@ import java.util.Optional;
 
 /**
  * The checks every invitation endpoint applies to a token before doing anything with it (#394). A token is usable
- * when it is a valid invitation token whose membership is still pending and enabled and whose account is enabled. A
+ * when it is a valid invitation token whose membership is awaiting acceptance, pending or access-closed, and
+ * enabled, and whose account is enabled. A
  * disabled membership is never accepted (MEM-015, MEM-043): disabling it revokes its link, and a link issued before
  * that rule is refused here. Every other case is refused the same way, counted against the client address.
  * <p>

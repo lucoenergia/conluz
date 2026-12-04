@@ -1692,6 +1692,18 @@
         ],
         "type" : "object"
       },
+      "DeregisterCurrentUserBody" : {
+        "properties" : {
+          "password" : {
+            "description" : "The caller's current password, exactly as it was set.",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "password"
+        ],
+        "type" : "object"
+      },
       "EstimatedPriceResponse" : {
         "properties" : {
           "eurPerKWh" : {
@@ -3516,6 +3528,10 @@
               "null"
             ]
           },
+          "accessClosed" : {
+            "description" : "Whether the member has closed their own access to the platform: the membership is accepted and its account has no password, so the member cannot log in. Always false for a pending membership.",
+            "type" : "boolean"
+          },
           "address" : {
             "description" : "The member's address, as this community records it. Null if there is none.",
             "type" : [
@@ -3568,7 +3584,7 @@
             ]
           },
           "lastActiveAdmin" : {
-            "description" : "Whether demoting this membership to member, or deleting it, would be refused right now with MEMBERSHIP_LAST_ACTIVE_ADMIN: true only for the community's last active admin. A pending or suspended admin, or one whose account is disabled, is never the last one. Independent of capabilities.canUpdateRole and capabilities.canDelete, which say whether the caller may ask for it.",
+            "description" : "Whether demoting this membership to member, or deleting it, would be refused right now with MEMBERSHIP_LAST_ACTIVE_ADMIN: true only for the community's last active admin. A pending or suspended admin, or one whose account is disabled or has no password, is never the last one. Independent of capabilities.canUpdateRole and capabilities.canDelete, which say whether the caller may ask for it.",
             "type" : "boolean"
           },
           "memberNumber" : {
@@ -3608,6 +3624,7 @@
         },
         "required" : [
           "acceptedAt",
+          "accessClosed",
           "address",
           "capabilities",
           "communityId",
@@ -12254,7 +12271,7 @@
     },
     "/api/v1/communities/{communityId}/memberships/invite" : {
       "post" : {
-        "description" : "Invites, as `sendInvitation` does, the members of the community who are pending, enabled, have a contact email and have never been invited, up to 50 per request, in ascending user id. Every other member is skipped, not refused: an accepted or disabled membership, one without a contact email, and one already invited, including by a concurrent request. Each member is invited on their own, so a failure keeps the invitations already sent. Call again while `remaining` is above zero. Only an active community admin of the community may send; a platform admin may not.\n\nWith a body, it acts on exactly the selected members instead, 1 to 50 distinct user ids, in ascending user id: a member never invited is sent their first invitation, as `sendInvitation` does, and a member already invited has it resent, as `resendInvitation` does, within its limit. Any other member is refused with the code and parameters those endpoints answer, and a user who is not a member of the community with `MEMBERSHIP_NOT_FOUND`, whether or not the account exists. Each member is processed on their own, so a refusal never stops the others. `results` holds one entry per selected user, in the order requested; `sent` counts the first invitations among them, and `remaining` keeps its meaning. An empty selection, more than 50 user ids, or a user id named twice is refused with 400 and `MEMBERSHIP_INVITATION_SELECTION_EMPTY`, `MEMBERSHIP_INVITATION_SELECTION_TOO_LARGE` (with the limit in `params.maxUserIds`) or `MEMBERSHIP_INVITATION_SELECTION_DUPLICATED`, and nobody is invited.\n\nIf the server cannot send emails right now (no public web URL configured, or email sending disabled), it responds 503 with the `MEMBERSHIP_INVITATION_UNAVAILABLE` code before anyone is invited.\n",
+        "description" : "Invites, as `sendInvitation` does, the members of the community who are pending, enabled, have a contact email and have never been invited, up to 50 per request, in ascending user id. Every other member is skipped, not refused: an accepted membership, access-closed ones included, a disabled membership, one without a contact email, and one already invited, including by a concurrent request. Each member is invited on their own, so a failure keeps the invitations already sent. Call again while `remaining` is above zero. Only an active community admin of the community may send; a platform admin may not.\n\nWith a body, it acts on exactly the selected members instead, 1 to 50 distinct user ids, in ascending user id: a member never invited is sent their first invitation, as `sendInvitation` does, and a member already invited has it resent, as `resendInvitation` does, within its limit. A member whose `accessClosed` is true is invited back the same way. Any other member is refused with the code and parameters those endpoints answer, and a user who is not a member of the community with `MEMBERSHIP_NOT_FOUND`, whether or not the account exists. Each member is processed on their own, so a refusal never stops the others. `results` holds one entry per selected user, in the order requested; `sent` counts the first invitations among them, and `remaining` keeps its meaning. An empty selection, more than 50 user ids, or a user id named twice is refused with 400 and `MEMBERSHIP_INVITATION_SELECTION_EMPTY`, `MEMBERSHIP_INVITATION_SELECTION_TOO_LARGE` (with the limit in `params.maxUserIds`) or `MEMBERSHIP_INVITATION_SELECTION_DUPLICATED`, and nobody is invited.\n\nIf the server cannot send emails right now (no public web URL configured, or email sending disabled), it responds 503 with the `MEMBERSHIP_INVITATION_UNAVAILABLE` code before anyone is invited.\n",
         "operationId" : "sendInvitations",
         "parameters" : [
           {
@@ -12614,7 +12631,7 @@
     },
     "/api/v1/communities/{communityId}/memberships/{userId}" : {
       "delete" : {
-        "description" : "Deletes the membership of the specified user in the community, with its member record and its invitation tokens. Requires COMMUNITY_ADMIN of the community. Being a PLATFORM_ADMIN is not enough (#446): a platform admin who is not an admin of the community is answered 403. An admin may not delete their own membership: the request is answered 403, and nothing is deleted; another admin of the community may remove them.\n\nThe membership of the community's last active admin is not deleted: the request is answered 409 with `MEMBERSHIP_LAST_ACTIVE_ADMIN`, and nothing is deleted. An active admin is one whose membership is accepted and enabled and whose account is enabled; a pending or suspended admin does not count. Promote another active member to admin first (`PATCH /api/v1/communities/{communityId}/memberships/{userId}`). `lastActiveAdmin` on the membership says in advance whether this applies.\n\nThe membership of a user who owns supplies in the community is not deleted: the request is answered 409 with `MEMBERSHIP_OWNS_SUPPLIES`, and nothing is deleted. To stop their access, disable the membership instead (`POST /api/v1/communities/{communityId}/memberships/{userId}/disable`); to delete it, delete their supplies in the community first (`DELETE /api/v1/supplies/{supplyId}`). Supplies the user owns in other communities do not prevent it.\n\nWhen both apply, the request is answered `MEMBERSHIP_LAST_ACTIVE_ADMIN`: deleting the supplies would not make the deletion possible.\n",
+        "description" : "Deletes the membership of the specified user in the community, with its member record and its invitation tokens. Requires COMMUNITY_ADMIN of the community. Being a PLATFORM_ADMIN is not enough (#446): a platform admin who is not an admin of the community is answered 403. An admin may not delete their own membership: the request is answered 403, and nothing is deleted; another admin of the community may remove them.\n\nThe membership of the community's last active admin is not deleted: the request is answered 409 with `MEMBERSHIP_LAST_ACTIVE_ADMIN`, and nothing is deleted. An active admin is one whose membership is accepted and enabled and whose account is enabled and has a password; a pending or suspended admin does not count. Promote another active member to admin first (`PATCH /api/v1/communities/{communityId}/memberships/{userId}`). `lastActiveAdmin` on the membership says in advance whether this applies.\n\nThe membership of a user who owns supplies in the community is not deleted: the request is answered 409 with `MEMBERSHIP_OWNS_SUPPLIES`, and nothing is deleted. To stop their access, disable the membership instead (`POST /api/v1/communities/{communityId}/memberships/{userId}/disable`); to delete it, delete their supplies in the community first (`DELETE /api/v1/supplies/{supplyId}`). Supplies the user owns in other communities do not prevent it.\n\nWhen both apply, the request is answered `MEMBERSHIP_LAST_ACTIVE_ADMIN`: deleting the supplies would not make the deletion possible.\n",
         "operationId" : "deleteMembership",
         "parameters" : [
           {
@@ -12791,7 +12808,7 @@
         ]
       },
       "patch" : {
-        "description" : "Changes the role of a user within a community. Requires COMMUNITY_ADMIN of the community. Being a PLATFORM_ADMIN is not enough (#446): a platform admin who is not an admin of the community is answered 403.\n\nGiving a membership the `COMMUNITY_ADMIN` role requires a contact email on its member record: without one it responds 400 with the `MEMBERSHIP_WITHOUT_CONTACT_EMAIL` code, and the role is left as it was.\n\nDemoting the community's last active admin to `COMMUNITY_MEMBER`, even when it is the caller themselves, responds 409 with the `MEMBERSHIP_LAST_ACTIVE_ADMIN` code, and the role is left as it was. An active admin is one whose membership is accepted and enabled and whose account is enabled; a pending or suspended admin does not count. Promote another active member to admin first. `lastActiveAdmin` on the membership says in advance whether this applies.\n",
+        "description" : "Changes the role of a user within a community. Requires COMMUNITY_ADMIN of the community. Being a PLATFORM_ADMIN is not enough (#446): a platform admin who is not an admin of the community is answered 403.\n\nGiving a membership the `COMMUNITY_ADMIN` role requires a contact email on its member record: without one it responds 400 with the `MEMBERSHIP_WITHOUT_CONTACT_EMAIL` code, and the role is left as it was.\n\nDemoting the community's last active admin to `COMMUNITY_MEMBER`, even when it is the caller themselves, responds 409 with the `MEMBERSHIP_LAST_ACTIVE_ADMIN` code, and the role is left as it was. An active admin is one whose membership is accepted and enabled and whose account is enabled and has a password; a pending or suspended admin does not count. Promote another active member to admin first. `lastActiveAdmin` on the membership says in advance whether this applies.\n",
         "operationId" : "updateMembershipRole",
         "parameters" : [
           {
@@ -14268,7 +14285,7 @@
     },
     "/api/v1/communities/{communityId}/memberships/{userId}/invitation/resend" : {
       "post" : {
-        "description" : "Emails the member a new invitation link, at the contact email the community's member record has now, and stops the previous link from working, whether it was still valid, had expired or had been revoked. The new link is valid for 7 days, and `invitedAt` becomes the resend's instant. Only an active community admin of the community may resend; a platform admin may not.\n\nA membership is sent at most 4 invitations in any 24 hours, the first included. Over that, it responds 429 with the `MEMBERSHIP_INVITATION_RESEND_LIMIT_REACHED` code and the number of seconds until a resend is accepted again in the `Retry-After` header and in `params.retryAfterSeconds`.\n\nA membership never invited responds 409 with the `MEMBERSHIP_NOT_INVITED` code (send its first invitation instead), one that has been accepted responds 409 with the `MEMBERSHIP_ALREADY_EXISTS` code, a disabled one responds 409 with the `MEMBERSHIP_DISABLED` code, and a member record without a contact email responds 400 with the `MEMBERSHIP_WITHOUT_CONTACT_EMAIL` code.\n\nIf the server cannot send emails right now (no public web URL configured, or email sending disabled), it responds 503 with the `MEMBERSHIP_INVITATION_UNAVAILABLE` code before anything is recorded: the previous link and `invitedAt` stay as they were.\n",
+        "description" : "Emails the member a new invitation link, at the contact email the community's member record has now, and stops the previous link from working, whether it was still valid, had expired or had been revoked. The new link is valid for 7 days, and `invitedAt` becomes the resend's instant. Only an active community admin of the community may resend; a platform admin may not. A membership whose `accessClosed` is true is invited back, as by `sendInvitation`.\n\nA membership is sent at most 4 invitations in any 24 hours, the first included. Over that, it responds 429 with the `MEMBERSHIP_INVITATION_RESEND_LIMIT_REACHED` code and the number of seconds until a resend is accepted again in the `Retry-After` header and in `params.retryAfterSeconds`.\n\nA membership never invited responds 409 with the `MEMBERSHIP_NOT_INVITED` code (send its first invitation instead), one that has been accepted by a member who can log in responds 409 with the `MEMBERSHIP_ALREADY_EXISTS` code, a disabled one responds 409 with the `MEMBERSHIP_DISABLED` code, and a member record without a contact email responds 400 with the `MEMBERSHIP_WITHOUT_CONTACT_EMAIL` code.\n\nIf the server cannot send emails right now (no public web URL configured, or email sending disabled), it responds 503 with the `MEMBERSHIP_INVITATION_UNAVAILABLE` code before anything is recorded: the previous link and `invitedAt` stay as they were.\n",
         "operationId" : "resendInvitation",
         "parameters" : [
           {
@@ -14491,7 +14508,7 @@
     },
     "/api/v1/communities/{communityId}/memberships/{userId}/invitation/revoke" : {
       "post" : {
-        "description" : "Stops the member's invitation link from working, for example when it was sent to a wrong address. The membership stays pending and keeps its `invitedAt`, and its invitation can be resent. A membership without a link that can still be used is answered the same. Only an active community admin of the community may revoke; a platform admin may not.\n\nA membership that has been accepted responds 409 with the `MEMBERSHIP_ALREADY_EXISTS` code. Revoking sends nothing, so it works whether or not the server can send emails.\n",
+        "description" : "Stops the member's invitation link from working, for example when it was sent to a wrong address. The membership stays as it was, pending or access-closed, and keeps its `invitedAt`, and its invitation can be resent. A membership without a link that can still be used is answered the same. Only an active community admin of the community may revoke; a platform admin may not.\n\nA membership that has been accepted by a member who can log in responds 409 with the `MEMBERSHIP_ALREADY_EXISTS` code. Revoking sends nothing, so it works whether or not the server can send emails.\n",
         "operationId" : "revokeInvitation",
         "parameters" : [
           {
@@ -14653,7 +14670,7 @@
     },
     "/api/v1/communities/{communityId}/memberships/{userId}/invite" : {
       "post" : {
-        "description" : "Emails the member an invitation to accept their pending membership, at the contact email of the community's member record, never the account's email. The link is valid for 7 days. Only an active community admin of the community may invite; a platform admin may not.\n\nThis sends the first invitation only; every later send goes through `resendInvitation`. A membership that has already been invited responds 409 with the `MEMBERSHIP_ALREADY_INVITED` code, one that has been accepted responds 409 with the `MEMBERSHIP_ALREADY_EXISTS` code, a disabled one responds 409 with the `MEMBERSHIP_DISABLED` code, and a member record without a contact email responds 400 with the `MEMBERSHIP_WITHOUT_CONTACT_EMAIL` code.\n\nIf the server cannot send emails right now (no public web URL configured, or email sending disabled), it responds 503 with the `MEMBERSHIP_INVITATION_UNAVAILABLE` code before anything is recorded: `invitedAt` stays null and the same request can be repeated once sending works.\n",
+        "description" : "Emails the member an invitation to accept their pending membership, at the contact email of the community's member record, never the account's email. The link is valid for 7 days. Only an active community admin of the community may invite; a platform admin may not.\n\nA membership whose `accessClosed` is true, accepted by a member who has since closed their own access to the platform, is invited back: the email asks the member to create a new password instead of inviting them to join, and accepting it gives them access again.\n\nThis sends the first invitation only; every later send goes through `resendInvitation`. A pending membership that has already been invited, or an access-closed one whose link can still be used, responds 409 with the `MEMBERSHIP_ALREADY_INVITED` code, one that has been accepted by a member who can log in responds 409 with the `MEMBERSHIP_ALREADY_EXISTS` code, a disabled one responds 409 with the `MEMBERSHIP_DISABLED` code, and a member record without a contact email responds 400 with the `MEMBERSHIP_WITHOUT_CONTACT_EMAIL` code.\n\nIf the server cannot send emails right now (no public web URL configured, or email sending disabled), it responds 503 with the `MEMBERSHIP_INVITATION_UNAVAILABLE` code before anything is recorded: `invitedAt` stays null and the same request can be repeated once sending works.\n",
         "operationId" : "sendInvitation",
         "parameters" : [
           {
@@ -17767,7 +17784,7 @@
     },
     "/api/v1/invitations/accept" : {
       "post" : {
-        "description" : "This endpoint accepts the invitation of an account that has no password yet, with the token from\nthe emailed link `<web client>/accept-invitation#<token>` and the account's first password. It\nrequires no authentication, and any token presented with it is ignored.\n\nThe password must meet the same policy as a password change: between 10 and 64 characters,\ncounting each Unicode code point as one, and no more than 72 bytes once UTF-8 encoded; a\npassword that is common or has appeared in data breaches, compared case-insensitively against a\nlist bundled with the application, is refused.\n\nOn success the server answers 204 with no body: the token is used up, the password is set, the\nmembership is accepted, and, when the account had no email, the member record's contact email\nbecomes its email. The person is not logged in; the client must log in with the new password. A\nmembership that is disabled is accepted too, but grants no access until the community enables it.\n\nAn account that already has a password is answered 409 with the\n`MEMBERSHIP_INVITATION_LOGIN_REQUIRED` code: the person must log in and accept with\n`acceptInvitationAsCurrentUser`. A new password that breaks the policy is answered 400 with the\n`USER_PASSWORD_POLICY_VIOLATION` code and a `rule` parameter. In both cases nothing changes and\nthe token can be used again.\n\nA token that is unknown, malformed, expired, already used, revoked or replaced by a newer one, whose membership\nhas already been accepted, or whose account has been disabled, is answered 400 with the\n`MEMBERSHIP_INVITATION_TOKEN_INVALID` code, the same in every case.\n\nA platform-admin invitation, `PLATFORM` in `inspectInvitation`, also requires `confirmationCode`:\nthe code whoever invited gives the person by another channel. A community invitation ignores it.\nOn success the platform-admin role is granted as well, and, when the account had no email, the\ninvitation's destination email becomes its email. A missing or wrong code is answered 400 with the\n`PLATFORM_ADMIN_INVITATION_CODE_INVALID` code: nothing is granted, the attempt counts against the\nclient address and against the invitation, and the link can be used again. The fifth missing or\nwrong code on one invitation revokes its link and is answered 400 with the\n`PLATFORM_ADMIN_INVITATION_CODE_ATTEMPTS_EXHAUSTED` code: the invitation must be sent again. The\ncode is checked after the checks above, which neither count nor use it; for a platform-admin\ninvitation, an account that already has a password is answered 409 with the\n`PLATFORM_ADMIN_INVITATION_LOGIN_REQUIRED` code instead. A platform-admin\ninvitation whose account is disabled is accepted too: the role is granted, and the account still\ncannot log in.\n\nEvery unusable token counts against the client address, together with failed logins, password\nchanges and password resets: after 20 within 15 minutes, further requests are answered 429 with a\nRetry-After header until the 15 minutes that started with the first failure have passed.",
+        "description" : "This endpoint accepts the invitation of an account that has no password yet, with the token from\nthe emailed link `<web client>/accept-invitation#<token>` and the account's first password. It\nrequires no authentication, and any token presented with it is ignored.\n\nThe password must meet the same policy as a password change: between 10 and 64 characters,\ncounting each Unicode code point as one, and no more than 72 bytes once UTF-8 encoded; a\npassword that is common or has appeared in data breaches, compared case-insensitively against a\nlist bundled with the application, is refused.\n\nOn success the server answers 204 with no body: the token is used up, the password is set, the\nmembership is accepted, and, when the account had no email, the member record's contact email\nbecomes its email. The person is not logged in; the client must log in with the new password. A\nmembership that is disabled is accepted too, but grants no access until the community enables it.\nAn access-closed membership, whose member closed their own access to the platform, is accepted the\nsame way and keeps the instant it was first accepted: the person can log in again.\n\nAn account that already has a password is answered 409 with the\n`MEMBERSHIP_INVITATION_LOGIN_REQUIRED` code: the person must log in and accept with\n`acceptInvitationAsCurrentUser`. A new password that breaks the policy is answered 400 with the\n`USER_PASSWORD_POLICY_VIOLATION` code and a `rule` parameter. In both cases nothing changes and\nthe token can be used again.\n\nA token that is unknown, malformed, expired, already used, revoked or replaced by a newer one, whose membership\nhas already been accepted by an account that has a password, or whose account has been disabled, is answered 400 with the\n`MEMBERSHIP_INVITATION_TOKEN_INVALID` code, the same in every case.\n\nA platform-admin invitation, `PLATFORM` in `inspectInvitation`, also requires `confirmationCode`:\nthe code whoever invited gives the person by another channel. A community invitation ignores it.\nOn success the platform-admin role is granted as well, and, when the account had no email, the\ninvitation's destination email becomes its email. A missing or wrong code is answered 400 with the\n`PLATFORM_ADMIN_INVITATION_CODE_INVALID` code: nothing is granted, the attempt counts against the\nclient address and against the invitation, and the link can be used again. The fifth missing or\nwrong code on one invitation revokes its link and is answered 400 with the\n`PLATFORM_ADMIN_INVITATION_CODE_ATTEMPTS_EXHAUSTED` code: the invitation must be sent again. The\ncode is checked after the checks above, which neither count nor use it; for a platform-admin\ninvitation, an account that already has a password is answered 409 with the\n`PLATFORM_ADMIN_INVITATION_LOGIN_REQUIRED` code instead. A platform-admin\ninvitation whose account is disabled is accepted too: the role is granted, and the account still\ncannot log in.\n\nEvery unusable token counts against the client address, together with failed logins, password\nchanges and password resets: after 20 within 15 minutes, further requests are answered 429 with a\nRetry-After header until the 15 minutes that started with the first failure have passed.",
         "operationId" : "acceptInvitation",
         "requestBody" : {
           "content" : {
@@ -17963,7 +17980,7 @@
     },
     "/api/v1/invitations/inspect" : {
       "post" : {
-        "description" : "This endpoint tells the holder of an invitation link, `<web client>/accept-invitation#<token>`,\nwhich community the invitation is for and how to accept it. It requires no authentication, and\nany token presented with it is ignored. It uses up nothing and changes nothing: the link stays\nusable.\n\nWhen `loginRequired` is false, the account has no password: the client asks for a first password\nand accepts with `acceptInvitation`. When it is true, the account already has a password: the\nclient asks the person to log in and accepts with `acceptInvitationAsCurrentUser`.\n\n`kind` tells what the invitation is for: `COMMUNITY`, a membership of the community in\n`community`; or `PLATFORM`, the platform-admin role, with `community` null. When\n`confirmationCodeRequired` is true, as it is for every `PLATFORM` invitation, the client also asks\nfor the confirmation code that whoever invited gives the person by another channel, and sends it\nas `confirmationCode` when accepting. A platform-admin invitation whose account is disabled can be\ninspected and accepted too.\n\nA token that is unknown, malformed, expired, already used, revoked or replaced by a newer one, whose membership\nhas already been accepted, or whose account has been disabled, is answered 400 with the\n`MEMBERSHIP_INVITATION_TOKEN_INVALID` code, the same in every case.\n\nEvery unusable token counts against the client address, together with failed logins, password\nchanges and password resets: after 20 within 15 minutes, further requests are answered 429 with a\nRetry-After header until the 15 minutes that started with the first failure have passed.",
+        "description" : "This endpoint tells the holder of an invitation link, `<web client>/accept-invitation#<token>`,\nwhich community the invitation is for and how to accept it. It requires no authentication, and\nany token presented with it is ignored. It uses up nothing and changes nothing: the link stays\nusable.\n\nWhen `loginRequired` is false, the account has no password: the client asks for a first password\nand accepts with `acceptInvitation`. When it is true, the account already has a password: the\nclient asks the person to log in and accepts with `acceptInvitationAsCurrentUser`.\n\n`kind` tells what the invitation is for: `COMMUNITY`, a membership of the community in\n`community`; or `PLATFORM`, the platform-admin role, with `community` null. When\n`confirmationCodeRequired` is true, as it is for every `PLATFORM` invitation, the client also asks\nfor the confirmation code that whoever invited gives the person by another channel, and sends it\nas `confirmationCode` when accepting. A platform-admin invitation whose account is disabled can be\ninspected and accepted too.\n\nA token that is unknown, malformed, expired, already used, revoked or replaced by a newer one, whose membership\nhas already been accepted by an account that has a password, or whose account has been disabled, is\nanswered 400 with the `MEMBERSHIP_INVITATION_TOKEN_INVALID` code, the same in every case.\n\nEvery unusable token counts against the client address, together with failed logins, password\nchanges and password resets: after 20 within 15 minutes, further requests are answered 429 with a\nRetry-After header until the 15 minutes that started with the first failure have passed.",
         "operationId" : "inspectInvitation",
         "requestBody" : {
           "content" : {
@@ -27925,9 +27942,204 @@
         ]
       }
     },
+    "/api/v1/users/current/deregister" : {
+      "post" : {
+        "description" : "This endpoint lets the authenticated user close their own access to Conluz without leaving their\nenergy communities. It always acts on the caller.\n\nThe current password must be supplied and must match. On success the server answers 204: the\naccount's password and email are removed, every session ends (every token issued before, including\nthe one used for this request, is rejected with 401 from then on, and the access cookie is\nremoved), and every pending link sent to the account stops working. The person can no longer log\nin. Their personal ID, their name, every membership in its current state and every member record\nare kept: the person is still a member of their communities, and a community admin can invite them\nback to the platform. An account left with no membership is deleted.\n\nA platform admin may deregister: the platform-admin role is removed, and a pending invitation to it\nis withdrawn. The last enabled platform admin is answered 409 with the `USER_LAST_PLATFORM_ADMIN`\ncode. The last active admin of any of the caller's communities is answered 409 with the\n`MEMBERSHIP_LAST_ACTIVE_ADMIN` code, naming that community: another member must be made admin\nfirst. In both cases nothing changes, and the caller's session stays valid. A user who must change\ntheir password is answered 403 until they have changed it.\n\nA wrong password is answered 400 with the `USER_CURRENT_PASSWORD_INCORRECT` code, never 401, and\nchanges nothing. Wrong passwords count together with failed logins and failed password changes on\nthe same account: after 5 failures on the account, or 20 from the same client address, within 15\nminutes, further requests are answered 429 with a Retry-After header, without checking the\npassword.\n\n**Required: any authenticated user (deregisters themselves).**",
+        "operationId" : "deregisterCurrentUser",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeregisterCurrentUserBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Deregistered. Every previously issued token is now rejected."
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "USER_CURRENT_PASSWORD_INCORRECT" : {
+                    "description" : "The password is incorrect.",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "USER_CURRENT_PASSWORD_INCORRECT",
+                          "message" : "The current password is incorrect.",
+                          "params" : null
+                        }
+                      ],
+                      "message" : "The current password is incorrect.",
+                      "status" : 400,
+                      "timestamp" : "2026-12-04T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestError"
+                }
+              }
+            },
+            "description" : "The body is invalid, or the password is incorrect (`USER_CURRENT_PASSWORD_INCORRECT`)."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "message" : "You are not authorized to make this request.",
+                  "status" : 401,
+                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
+                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                }
+              }
+            },
+            "description" : "You are not authorized to make this request."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "Password change required" : {
+                    "description" : "Password change required",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "USER_PASSWORD_CHANGE_REQUIRED",
+                          "message" : "You must change your password before you can continue.",
+                          "params" : null
+                        }
+                      ],
+                      "message" : "You must change your password before you can continue.",
+                      "status" : 403,
+                      "timestamp" : "2026-10-06T10:10:25.534035352+02:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestError"
+                }
+              }
+            },
+            "description" : "Your password must be changed first (`USER_PASSWORD_CHANGE_REQUIRED`): while `mustChangePassword` is \\\ntrue on `GET /api/v1/users/current`, every request other than reading the current user, changing the \\\npassword and logging out is refused."
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "MEMBERSHIP_LAST_ACTIVE_ADMIN" : {
+                    "description" : "The caller is the last active admin of a community.",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "MEMBERSHIP_LAST_ACTIVE_ADMIN",
+                          "message" : "The user with ID '0b8dc1a4-9e6b-4e4a-9a3e-2ab5a4a0f0a1' is the last active admin of the community with ID '5c2f8f0e-3f4a-4a2b-9a1e-8c7d6e5f4a3b', so they cannot be made a member or removed from it. Promote another active member to admin first.",
+                          "params" : {
+                            "communityId" : "5c2f8f0e-3f4a-4a2b-9a1e-8c7d6e5f4a3b",
+                            "userId" : "0b8dc1a4-9e6b-4e4a-9a3e-2ab5a4a0f0a1"
+                          }
+                        }
+                      ],
+                      "message" : "The user with ID '0b8dc1a4-9e6b-4e4a-9a3e-2ab5a4a0f0a1' is the last active admin of the community with ID '5c2f8f0e-3f4a-4a2b-9a1e-8c7d6e5f4a3b', so they cannot be made a member or removed from it. Promote another active member to admin first.",
+                      "status" : 409,
+                      "timestamp" : "2026-12-04T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  },
+                  "USER_LAST_PLATFORM_ADMIN" : {
+                    "description" : "The caller is the last enabled platform admin.",
+                    "value" : {
+                      "errors" : [
+                        {
+                          "code" : "USER_LAST_PLATFORM_ADMIN",
+                          "message" : "Cannot perform this action as it would leave the system with zero platform admins.",
+                          "params" : null
+                        }
+                      ],
+                      "message" : "Cannot perform this action as it would leave the system with zero platform admins.",
+                      "status" : 409,
+                      "timestamp" : "2026-12-04T10:10:25.534035352+01:00",
+                      "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestError"
+                }
+              }
+            },
+            "description" : "Nothing changes: the caller is the last enabled platform admin (`USER_LAST_PLATFORM_ADMIN`), or the last active admin of one of their communities (`MEMBERSHIP_LAST_ACTIVE_ADMIN`, naming it). The platform-admin refusal answers first."
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "errors" : [
+                    {
+                      "code" : "AUTH_TOO_MANY_FAILED_ATTEMPTS",
+                      "message" : "Too many failed attempts. Please wait before trying again.",
+                      "params" : {
+                        "retryAfterSeconds" : "843"
+                      }
+                    }
+                  ],
+                  "message" : "Too many failed attempts. Please wait before trying again.",
+                  "status" : 429,
+                  "timestamp" : "2026-10-04T10:10:25.534035352+02:00",
+                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestError"
+                }
+              }
+            },
+            "description" : "Too many failed attempts on this account or from this client address (`AUTH_TOO_MANY_FAILED_ATTEMPTS`). The password was not checked. Retry after the number of seconds in the `Retry-After` header, also given in `params.retryAfterSeconds`.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds, rounded up, until an attempt will be accepted again.",
+                "required" : true,
+                "schema" : {
+                  "format" : "int64",
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "message" : "There was a problem processing your request.",
+                  "status" : 500,
+                  "timestamp" : "2024-01-03T10:10:25.534035352+01:00",
+                  "traceId" : "6e602860-80f7-4802-b20f-8b53fb011013"
+                }
+              }
+            },
+            "description" : "There was a problem processing your request."
+          }
+        },
+        "security" : [
+          {
+            "bearerToken" : [ ]
+          }
+        ],
+        "summary" : "Deregisters the current user from the platform",
+        "tags" : [
+          "Users"
+        ]
+      }
+    },
     "/api/v1/users/current/invitations/accept" : {
       "post" : {
-        "description" : "This endpoint accepts an invitation of one of the caller's own memberships, with the token from\nthe emailed link `<web client>/accept-invitation#<token>`. It is the way to accept for an account\nthat already has a password; the password is neither read nor changed.\n\nOn success the server answers 204 with no body: the token is used up and the membership is\naccepted. The client should then read the current user again to see the new membership. A\nmembership that is disabled is accepted too, but grants no access until the community enables it.\n\nA token of another account's membership is answered like any unusable token.\nA token that is unknown, malformed, expired, already used, revoked or replaced by a newer one, whose membership\nhas already been accepted, or whose account has been disabled, is answered 400 with the\n`MEMBERSHIP_INVITATION_TOKEN_INVALID` code, the same in every case.\n\nA caller who must change their password is answered 403 with the `USER_PASSWORD_CHANGE_REQUIRED`\ncode before the token is looked at; the link stays usable once the password has been changed.\n\nA platform-admin invitation, `PLATFORM` in `inspectInvitation`, also requires `confirmationCode`:\nthe code whoever invited gives the person by another channel. A community invitation ignores it.\nOn success the platform-admin role is granted, and, when the account had no email, the\ninvitation's destination email becomes its email. A missing or wrong code is answered 400 with the\n`PLATFORM_ADMIN_INVITATION_CODE_INVALID` code: nothing is granted, the attempt counts against the\nclient address and against the invitation, and the link can be used again. The fifth missing or\nwrong code on one invitation revokes its link and is answered 400 with the\n`PLATFORM_ADMIN_INVITATION_CODE_ATTEMPTS_EXHAUSTED` code: the invitation must be sent again.\n\nEvery unusable token counts against the client address, together with failed logins, password\nchanges and password resets: after 20 within 15 minutes, further requests are answered 429 with a\nRetry-After header until the 15 minutes that started with the first failure have passed.\n\n**Required: any authenticated user (accepts their own membership).**",
+        "description" : "This endpoint accepts an invitation of one of the caller's own memberships, with the token from\nthe emailed link `<web client>/accept-invitation#<token>`. It is the way to accept for an account\nthat already has a password; the password is neither read nor changed.\n\nOn success the server answers 204 with no body: the token is used up and the membership is\naccepted. The client should then read the current user again to see the new membership. A\nmembership that is disabled is accepted too, but grants no access until the community enables it.\n\nA token of another account's membership is answered like any unusable token.\nA token that is unknown, malformed, expired, already used, revoked or replaced by a newer one, whose membership\nhas already been accepted by an account that has a password, or whose account has been disabled, is\nanswered 400 with the `MEMBERSHIP_INVITATION_TOKEN_INVALID` code, the same in every case.\n\nA caller who must change their password is answered 403 with the `USER_PASSWORD_CHANGE_REQUIRED`\ncode before the token is looked at; the link stays usable once the password has been changed.\n\nA platform-admin invitation, `PLATFORM` in `inspectInvitation`, also requires `confirmationCode`:\nthe code whoever invited gives the person by another channel. A community invitation ignores it.\nOn success the platform-admin role is granted, and, when the account had no email, the\ninvitation's destination email becomes its email. A missing or wrong code is answered 400 with the\n`PLATFORM_ADMIN_INVITATION_CODE_INVALID` code: nothing is granted, the attempt counts against the\nclient address and against the invitation, and the link can be used again. The fifth missing or\nwrong code on one invitation revokes its link and is answered 400 with the\n`PLATFORM_ADMIN_INVITATION_CODE_ATTEMPTS_EXHAUSTED` code: the invitation must be sent again.\n\nEvery unusable token counts against the client address, together with failed logins, password\nchanges and password resets: after 20 within 15 minutes, further requests are answered 429 with a\nRetry-After header until the 15 minutes that started with the first failure have passed.\n\n**Required: any authenticated user (accepts their own membership).**",
         "operationId" : "acceptInvitationAsCurrentUser",
         "requestBody" : {
           "content" : {

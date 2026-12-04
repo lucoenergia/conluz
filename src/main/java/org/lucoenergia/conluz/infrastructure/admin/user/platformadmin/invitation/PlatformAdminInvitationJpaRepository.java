@@ -1,6 +1,7 @@
 package org.lucoenergia.conluz.infrastructure.admin.user.platformadmin.invitation;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -30,6 +31,15 @@ public interface PlatformAdminInvitationJpaRepository extends JpaRepository<Plat
     Optional<UUID> lockById(@Param("invitationId") UUID invitationId);
 
     Optional<PlatformAdminInvitationEntity> findFirstByUserIdAndAcceptedAtIsNull(UUID userId);
+
+    /**
+     * Deletes the account's pending invitation. Its tokens go with it ({@code ON DELETE CASCADE} on
+     * {@code one_time_token.platform_admin_invitation_id}).
+     */
+    @Modifying
+    @Query(value = "DELETE FROM platform_admin_invitation WHERE user_id = :userId AND accepted_at IS NULL",
+            nativeQuery = true)
+    int deletePendingOfUser(@Param("userId") UUID userId);
 
     /**
      * The pending invitations whose account does not hold the role, with the expiry of their valid token: at most

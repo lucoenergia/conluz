@@ -119,6 +119,11 @@ public class GetMembershipsRepositoryDatabase implements GetMembershipsRepositor
     }
 
     @Override
+    public List<UUID> findCommunityIdsByUserId(UUID userId) {
+        return membershipJpaRepository.findCommunityIdsByUserId(userId);
+    }
+
+    @Override
     public long countActiveAdmins(UUID communityId) {
         return membershipJpaRepository.countActiveAdmins(communityId);
     }

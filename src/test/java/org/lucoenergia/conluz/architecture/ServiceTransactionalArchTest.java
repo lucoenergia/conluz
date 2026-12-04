@@ -1,5 +1,6 @@
 package org.lucoenergia.conluz.architecture;
 
+import org.lucoenergia.conluz.domain.admin.user.deregister.DeregisterCurrentUserService;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
@@ -101,6 +102,9 @@ public class ServiceTransactionalArchTest extends BaseArchTest {
         // PlatformAdminInvitationAcceptance), so that a wrong confirmation code is counted and committed before the
         // refusal is thrown
         addException(AcceptInvitationService.class.getSimpleName());
+        // Checks the password with no transaction open, so that a wrong one takes no lock, and deregisters in a
+        // transaction of its own (CurrentUserDeregistration)
+        addException(DeregisterCurrentUserService.class.getSimpleName());
         // Calls Datadis with no transaction open, and writes each supply in a transaction of its own
         // (DatadisSupplyUpdateStep), so that a supply that fails keeps the supplies written before and after it
         addException(DatadisSuppliesSyncService.class.getSimpleName());

@@ -4,21 +4,22 @@
 | --- | --- |
 | **Prefix** | `ACC` |
 | **Status** | Active |
-| **Contract** | OpenAPI snapshot → tags `Authentication`, `Users`; operations `login`, `requestPasswordReset`, `resetPassword`, `acceptInvitation`, `getCurrentUser`, `updateProfile`, `init`, `registerMember`, `inviteCommunityAdmin`, `importMembers`, `getAllUsers`, `getUserById`, `getSuppliesByUserId`, `changePassword`, `getPlatformAdmins`, `revokePlatformAdmin`, `invitePlatformAdmin`, `resendPlatformAdminInvitation`, `revokePlatformAdminInvitation`, `inspectInvitation`, `acceptInvitationAsCurrentUser` |
+| **Contract** | OpenAPI snapshot → tags `Authentication`, `Users`; operations `login`, `requestPasswordReset`, `resetPassword`, `acceptInvitation`, `getCurrentUser`, `updateProfile`, `init`, `registerMember`, `inviteCommunityAdmin`, `importMembers`, `getAllUsers`, `getUserById`, `getSuppliesByUserId`, `changePassword`, `getPlatformAdmins`, `revokePlatformAdmin`, `invitePlatformAdmin`, `resendPlatformAdminInvitation`, `revokePlatformAdminInvitation`, `inspectInvitation`, `acceptInvitationAsCurrentUser`, `deregisterCurrentUser` |
 | **Related ADRs** | ADR-0003 (`docs/architecture/adr/0003-separate-person-accounts-from-community-member-records.md`), ADR-0004 (`docs/architecture/adr/0004-grant-platform-admin-only-through-an-accepted-invitation-confirmed-out-of-band.md`), ADR-0006 (`docs/architecture/adr/0006-lower-the-minimum-password-length-to-10-code-points-to-ease-access-for-non-technical-members.md`), ADR-0009 (`docs/architecture/adr/0009-suspend-people-per-community-only-and-delete-the-account-with-the-last-membership.md`) |
-| **Last reviewed against code** | #667 |
+| **Last reviewed against code** | #674 |
 
 ## Purpose
 
 An account is a person's identity and credentials: the personal ID they log in with, their password and their
-email address. This spec covers accounts without a password or without an email, how they are created, and how the
-existing paths treat them; the rest of the capability is specified lazily, as issues touch it.
+email address. This spec covers accounts without a password or without an email, how they are created, how a person
+closes their own access to the platform, and how the existing paths treat them; the rest of the capability is
+specified lazily, as issues touch it.
 
 ## Glossary
 
 | Term | Meaning |
 | --- | --- |
-| Passwordless account | An account with no password: registered by a community and never accepted (ADR-0003 §7). |
+| Passwordless account | An account with no password: registered by a community and never accepted (ADR-0003 §7), or whose holder deregistered (ACC-025). |
 | No email | An account without an email address, recorded as NULL. |
 | Blank | Made only of space, tab, line feed, carriage return, form feed and vertical tab. |
 | Existing creation path | Creating the default admin (`init`), the one creation path that takes a password. Creating a user (`createUser`) and importing users (`createUsersWithFile`) took one too, until #447 removed them. |
@@ -271,8 +272,9 @@ existing paths treat them; the rest of the capability is specified lazily, as is
   #480 serialised revoking, disabling and deleting on the platform-admin set; until then two of them at the same
   time could remove the last two enabled platform admins. #663 removed deleting an account (`deleteUser`); an
   account deleted with its last membership (MEM-040) is never a platform admin, so that deletion does not take the
-  lock (ADR-0009 §7). #667 removed disabling an account (`disableUser`), so revoking is the only flow left that takes
-  the lock (ADR-0009 §2).
+  lock (ADR-0009 §7). #667 removed disabling an account (`disableUser`), so revoking was the only flow left that took
+  the lock (ADR-0009 §2). #674 added deregistration (ACC-025), which revokes the caller's role under the same lock
+  and the same rule (ADR-0009 §4).
 ### ACC-014 — The platform-admin role is granted only by accepting an invitation with its confirmation code
 
 - **Status:** Active
@@ -454,6 +456,34 @@ existing paths treat them; the rest of the capability is specified lazily, as is
   account is a security measure across communities that no community can see or lift, so it stays outside the
   application.
 - **Source:** ADR-0009 §2, #667
+
+### ACC-025 — A person deregisters from the platform without leaving their communities
+
+- **Status:** Active
+- **Rule:** A logged-in user MAY deregister (`deregisterCurrentUser`) by sending their current password. A wrong one
+  MUST be refused as `changePassword` refuses it, with 400 `USER_CURRENT_PASSWORD_INCORRECT`, counted by the same
+  throttling of failed attempts on the account and the client address, before any lock is taken, changing nothing. A
+  user who must change their password MUST be refused, as on every endpoint but the ones that change it, until they
+  have. Otherwise, in one transaction, it MUST lock the platform-admin set (ACC-013), then the row of every community
+  the user holds a membership in, whatever its role and state, in ascending order of the ids as text, then the user
+  row, and MUST be refused, changing nothing: first with 409 `USER_LAST_PLATFORM_ADMIN` exactly when ACC-013 would
+  refuse revoking the user's platform-admin role, then with 409 `MEMBERSHIP_LAST_ACTIVE_ADMIN`, naming the community,
+  while the user is the last active admin of any community (MEM-033). Otherwise it MUST revoke the platform-admin role
+  if held, delete a pending platform-admin invitation of the user with its link, clear the password and the account
+  email, set `password_changed_at` so that every session stops working, end the session of the request, delete every
+  token of the account, and answer 204. It MUST NOT change the personal ID, the name, any membership's role, state or
+  acceptance instant, or any member record. When the user has no membership, the account MUST be deleted as MEM-040
+  says. It MUST log one line with the user id and the number of memberships kept, and no personal data. An active
+  admin's deregistration is told to the community's other active admins (MEM-035).
+- **Rationale:** Being a member of an energy community is a real-world relationship that outlives the use of the
+  application, and the member record is the community's (ADR-0003 §1). Closing access removes only what exists for
+  the application: credentials and the account email. The community restores access by inviting the person again
+  (MEM-009). The role and a pending invitation to it need someone who can log in, so they go; the last enabled
+  platform admin or a community's last active admin leaving would leave something unadministered. The password is
+  checked before any lock, so a wrong guess holds nothing. Every community of the person is locked, not only those
+  they administer, so a promotion committed between reading their communities and locking the user cannot leave a
+  community they administer unlocked; a membership created meanwhile is pending, and never an active admin.
+- **Source:** ADR-0009 §4, #674
 
 ## Impossible states
 

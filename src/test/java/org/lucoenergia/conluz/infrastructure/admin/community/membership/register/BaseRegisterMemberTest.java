@@ -17,6 +17,8 @@ import org.lucoenergia.conluz.domain.admin.community.create.CreateCommunityRepos
 import org.lucoenergia.conluz.domain.admin.community.membership.CreateMembershipRepository;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.UserMother;
+import org.lucoenergia.conluz.domain.admin.user.create.CreatePasswordlessUserRepository;
+import org.lucoenergia.conluz.infrastructure.admin.community.AccessClosedTestSupport;
 import org.lucoenergia.conluz.domain.admin.user.create.CreateUserRepository;
 import org.lucoenergia.conluz.domain.admin.user.get.GetUserRepository;
 import org.lucoenergia.conluz.domain.admin.user.lock.LockUserRepository;
@@ -98,6 +100,8 @@ public abstract class BaseRegisterMemberTest extends BaseControllerTest {
     @Autowired
     protected CreateMembershipRepository createMembershipRepository;
     @Autowired
+    protected CreatePasswordlessUserRepository createPasswordlessUserRepository;
+    @Autowired
     protected ManagePlatformAdminRepository managePlatformAdminRepository;
     @Autowired
     protected CommunityMembershipJpaRepository membershipJpaRepository;
@@ -173,6 +177,24 @@ public abstract class BaseRegisterMemberTest extends BaseControllerTest {
         User user = newUser();
         createMembershipRepository.create(community.getId(), user.getId(), role);
         return user;
+    }
+
+    /**
+     * An access-closed membership (MEM-044): accepted, held by an account without a password, whose member record has
+     * a contact email.
+     */
+    protected AccessClosedMember accessClosedMemberOf(Community community, CommunityRole role) {
+        String personalId = UserMother.randomPersonalId();
+        personalIds.add(personalId);
+        remember(personalId);
+        String fullName = "Closed " + UUID.randomUUID();
+        String contactEmail = newEmail();
+        UserId userId = AccessClosedTestSupport.createAccessClosedMembership(createPasswordlessUserRepository,
+                createMembershipRepository, community.getId(), role, personalId, fullName, contactEmail);
+        return new AccessClosedMember(userId.getId(), personalId, fullName, contactEmail);
+    }
+
+    protected record AccessClosedMember(UUID userId, String personalId, String fullName, String contactEmail) {
     }
 
     protected String loginAsAdminOf(Community community) throws Exception {

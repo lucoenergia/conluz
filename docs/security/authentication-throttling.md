@@ -1,14 +1,15 @@
 # Authentication throttling
 
-Conluz slows down password guessing on the two endpoints that check a password:
+Conluz slows down password guessing on the endpoints that check a password:
 
 | Endpoint | Password checked |
 |---|---|
 | `POST /api/v1/login` | the submitted password |
 | `PUT /api/v1/users/current/password` | the caller's current password |
+| `POST /api/v1/users/current/deregister` | the caller's current password |
 
 Failed attempts are counted per **account** and per **client address**. Once either count reaches its limit,
-both endpoints answer **429** with a `Retry-After` header, **without checking the password**, until the counting
+these endpoints answer **429** with a `Retry-After` header, **without checking the password**, until the counting
 window ends. The mechanism was introduced by #332.
 
 Password recovery (#362) feeds the **client address** counter only, see [Password recovery](#password-recovery):
@@ -128,9 +129,16 @@ The password change follows the same shape inside `ChangePasswordServiceImpl#cha
 `startPasswordChange` admits or refuses the change, and only then is the current password compared. A 429 is
 raised before anything is written or revoked, so the caller's token stays valid.
 
+A deregistration (ACC-025) follows the same shape inside `DeregisterCurrentUserServiceImpl#deregister`, with the same
+`startPasswordChange` attempt, so its wrong passwords count together with failed logins and password changes. The
+password is compared outside any transaction, so a wrong one takes no lock; the deregistration itself then runs in a
+transaction of its own (`CurrentUserDeregistration`). A deregistration refused with 409 leaves the attempt
+unsettled: the password was right, so it neither counts as a failure nor resets the counter.
+
 ### Accounts without a password
 
-An account registered by a community but never accepted has no password (#389, ADR-0003 §7). Its login is
+An account registered by a community but never accepted has no password (#389, ADR-0003 §7), and so has one whose
+holder deregistered (ACC-025). Its login is
 refused exactly like a wrong password: `PasswordlessAccountAuthenticationProvider` compares the submitted password
 with a BCrypt hash of a random secret, computed once at startup, so the attempt costs one BCrypt comparison, never
 succeeds, throws the same `BadCredentialsException`, and counts as `BAD_CREDENTIALS`. Without it, BCrypt would
@@ -350,7 +358,7 @@ The state is kept in memory, which suits the single instance Conluz runs as; it 
 | `LoginAttemptImpl`, `PasswordChangeAttemptImpl`, `PasswordResetAttemptImpl`, `InvitationAttemptImpl` | `infrastructure/admin/user/auth/throttle` | The handles; failure log lines |
 | `FailedAttemptCounter` | `infrastructure/admin/user/auth/throttle` | Windows, reservations, bounds; one instance per scope |
 | `ClockConfiguration` | `infrastructure/shared/time` | The application `Clock` the windows are measured with |
-| `AuthServiceImpl#login`, `ChangePasswordServiceImpl#changePassword`, `ResetPasswordServiceImpl#reset` | `infrastructure/admin/user/...` | Open the attempt and settle it with the outcome |
+| `AuthServiceImpl#login`, `ChangePasswordServiceImpl#changePassword`, `DeregisterCurrentUserServiceImpl#deregister`, `ResetPasswordServiceImpl#reset` | `infrastructure/admin/user/...` | Open the attempt and settle it with the outcome |
 | `RequestPasswordResetServiceImpl#request` | `infrastructure/admin/user/password/reset` | Counts the recovery request against the address |
 | `GetInvitationServiceImpl#inspect`, `AcceptInvitationServiceImpl` | `infrastructure/admin/community/membership/accept` | Open the invitation attempt; the acceptance, outside any transaction, hands it to `CommunityInvitationAcceptance` or `PlatformAdminInvitationAcceptance`, which settle it with the outcome |
 | `PasswordlessAccountAuthenticationProvider` | `infrastructure/shared/security/auth` | Refuses an account without a password after one BCrypt comparison against a dummy hash |

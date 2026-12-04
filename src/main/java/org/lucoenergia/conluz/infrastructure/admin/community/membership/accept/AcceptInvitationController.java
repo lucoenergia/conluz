@@ -53,6 +53,8 @@ public class AcceptInvitationController {
                 membership is accepted, and, when the account had no email, the member record's contact email
                 becomes its email. The person is not logged in; the client must log in with the new password. A
                 membership that is disabled is accepted too, but grants no access until the community enables it.
+                An access-closed membership, whose member closed their own access to the platform, is accepted the
+                same way and keeps the instant it was first accepted: the person can log in again.
 
                 An account that already has a password is answered 409 with the
                 `MEMBERSHIP_INVITATION_LOGIN_REQUIRED` code: the person must log in and accept with
@@ -61,7 +63,7 @@ public class AcceptInvitationController {
                 the token can be used again.
 
                 A token that is unknown, malformed, expired, already used, revoked or replaced by a newer one, whose membership
-                has already been accepted, or whose account has been disabled, is answered 400 with the
+                has already been accepted by an account that has a password, or whose account has been disabled, is answered 400 with the
                 `MEMBERSHIP_INVITATION_TOKEN_INVALID` code, the same in every case.
 
                 A platform-admin invitation, `PLATFORM` in `inspectInvitation`, also requires `confirmationCode`:

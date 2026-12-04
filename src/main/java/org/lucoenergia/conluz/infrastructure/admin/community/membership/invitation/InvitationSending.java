@@ -122,7 +122,7 @@ public class InvitationSending {
     /**
      * Issues a new {@code INVITATION} token for a membership locked by {@link #lockAndRead}, which revokes its
      * previous one, records now as its invitation instant, and emails the link to its contact email once the
-     * transaction commits.
+     * transaction commits. An access-closed membership, as read under the lock, is invited back rather than to join.
      *
      * @return the membership as invited
      */
@@ -135,8 +135,10 @@ public class InvitationSending {
                 clock.instant());
         // Sent once the transaction commits; the recipient is the member record's contact email as it is now, never
         // the account's email
-        emailSender.send(emailFactory.build(invited.getContactEmail(), invited.getCommunity().getName(),
-                link.forToken(token).orElseThrow()));
+        String invitationLink = link.forToken(token).orElseThrow();
+        emailSender.send(membership.isAccessClosed()
+                ? emailFactory.buildBack(invited.getContactEmail(), invited.getCommunity().getName(), invitationLink)
+                : emailFactory.build(invited.getContactEmail(), invited.getCommunity().getName(), invitationLink));
         return invited;
     }
 

@@ -1,5 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.admin.community.membership;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.community.Community;
@@ -10,7 +11,10 @@ import org.lucoenergia.conluz.domain.admin.community.membership.CreateMembership
 import org.lucoenergia.conluz.domain.admin.community.membership.MemberRecord;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.UserMother;
+import org.lucoenergia.conluz.domain.admin.user.create.CreatePasswordlessUserRepository;
 import org.lucoenergia.conluz.domain.admin.user.create.CreateUserRepository;
+import org.lucoenergia.conluz.domain.shared.UserPersonalId;
+import org.lucoenergia.conluz.infrastructure.admin.community.AccessClosedTestSupport;
 import org.lucoenergia.conluz.domain.shared.UserId;
 import org.lucoenergia.conluz.infrastructure.admin.community.CommunityMembershipJpaRepository;
 import org.lucoenergia.conluz.infrastructure.admin.community.MembershipStateTestSupport;
@@ -19,7 +23,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.lucoenergia.conluz.infrastructure.shared.web.apidocs.ResponseContractAssertions.assertMatchesContract;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -36,6 +44,8 @@ class GetMembershipsControllerTest extends BaseControllerTest {
     private CreateMembershipRepository createMembershipRepository;
     @Autowired
     private CreateUserRepository createUserRepository;
+    @Autowired
+    private CreatePasswordlessUserRepository createPasswordlessUserRepository;
     @Autowired
     private CommunityMembershipJpaRepository communityMembershipJpaRepository;
 
@@ -153,6 +163,81 @@ class GetMembershipsControllerTest extends BaseControllerTest {
                 .andExpect(jsonPath("$.length()").value(3))
                 .andExpect(jsonPath(pendingEntry + ".acceptedAt", contains(nullValue())))
                 .andExpect(jsonPath(pendingEntry + ".capabilities.canManageInvestment", contains(true)));
+    }
+
+    @Test
+    @DisplayName("MEM-044 the roster marks access-closed exactly the accepted memberships whose account has no "
+            + "password, and never a pending one, whatever its account")
+    void theRosterMarksOnlyTheAcceptedMembershipsWithoutAPasswordAsAccessClosed() throws Exception {
+        Community community = createCommunityRepository.create(CommunityMother.random().build());
+        User admin = createUser("Alice Admin", "alice@test.com");
+        User accepted = createUser("Bob Member", "bob@test.com");
+        User pendingWithPassword = createUser("Carol Pending", "carol@test.com");
+        createMembership(admin, community, CommunityRole.COMMUNITY_ADMIN);
+        createMembership(accepted, community, CommunityRole.COMMUNITY_MEMBER);
+        createMembershipRepository.createPending(community.getId(), UserId.of(pendingWithPassword.getId()),
+                new MemberRecord("Carol Pending", null, "carol@test.com", null, null),
+                CommunityRole.COMMUNITY_MEMBER, UserId.of(admin.getId()));
+        UserId pendingWithoutPassword = createPasswordlessUserRepository.createIfAbsent(
+                UserPersonalId.of(UserMother.randomPersonalId()), "Dan Pending", null);
+        createMembershipRepository.createPending(community.getId(), pendingWithoutPassword,
+                new MemberRecord("Dan Pending", null, "dan@test.com", null, null),
+                CommunityRole.COMMUNITY_MEMBER, UserId.of(admin.getId()));
+        UserId closed = AccessClosedTestSupport.createAccessClosedMembership(createPasswordlessUserRepository,
+                createMembershipRepository, community.getId(), CommunityRole.COMMUNITY_MEMBER, "Eve Closed",
+                "eve@test.com");
+        UserId suspendedClosed = AccessClosedTestSupport.createAccessClosedMembership(
+                createPasswordlessUserRepository, createMembershipRepository, community.getId(),
+                CommunityRole.COMMUNITY_MEMBER, "Frank Closed", "frank@test.com");
+        MembershipStateTestSupport.markDisabled(communityMembershipJpaRepository, suspendedClosed.getId(),
+                community.getId());
+
+        JsonNode roster = objectMapper.readTree(mockMvc.perform(get("/api/v1/communities/{communityId}/memberships",
+                        community.getId())
+                        .header("Authorization", loginUser(admin)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+
+        assertThat(roster).hasSize(6);
+        assertThat(entryOf(roster, admin.getId()).get("accessClosed").asBoolean()).isFalse();
+        assertThat(entryOf(roster, accepted.getId()).get("accessClosed").asBoolean()).isFalse();
+        assertThat(entryOf(roster, pendingWithPassword.getId()).get("accessClosed").asBoolean()).isFalse();
+        assertThat(entryOf(roster, pendingWithoutPassword.getId()).get("accessClosed").asBoolean()).isFalse();
+        assertThat(entryOf(roster, closed.getId()).get("accessClosed").asBoolean()).isTrue();
+        assertThat(entryOf(roster, suspendedClosed.getId()).get("accessClosed").asBoolean()).isTrue();
+        for (JsonNode entry : roster) {
+            assertMatchesContract(mockMvc, objectMapper, "MembershipResponse", entry.toString());
+        }
+    }
+
+    @Test
+    @DisplayName("MEM-033 the roster does not count an admin whose account has no password as active, so the "
+            + "remaining active admin is the last one")
+    void theRosterReportsTheLastActiveAdmin_leavingOutAdminsWithoutAPassword() throws Exception {
+        Community community = createCommunityRepository.create(CommunityMother.random().build());
+        User admin = createUser("Alice Admin", "alice@test.com");
+        createMembership(admin, community, CommunityRole.COMMUNITY_ADMIN);
+        UserId closedAdmin = AccessClosedTestSupport.createAccessClosedMembership(createPasswordlessUserRepository,
+                createMembershipRepository, community.getId(), CommunityRole.COMMUNITY_ADMIN, "Bob Closed",
+                "bob@test.com");
+
+        JsonNode roster = objectMapper.readTree(mockMvc.perform(get("/api/v1/communities/{communityId}/memberships",
+                        community.getId())
+                        .header("Authorization", loginUser(admin)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+
+        assertThat(entryOf(roster, admin.getId()).get("lastActiveAdmin").asBoolean()).isTrue();
+        assertThat(entryOf(roster, closedAdmin.getId()).get("lastActiveAdmin").asBoolean()).isFalse();
+    }
+
+    private static JsonNode entryOf(JsonNode roster, UUID userId) {
+        for (JsonNode entry : roster) {
+            if (entry.get("user").get("id").asText().equals(userId.toString())) {
+                return entry;
+            }
+        }
+        throw new AssertionError("No roster entry for " + userId);
     }
 
     private User createUser(String fullName, String email) {

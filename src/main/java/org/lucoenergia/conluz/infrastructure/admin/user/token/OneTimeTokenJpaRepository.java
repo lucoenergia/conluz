@@ -163,4 +163,8 @@ public interface OneTimeTokenJpaRepository extends JpaRepository<OneTimeTokenEnt
     @Query(value = "DELETE FROM one_time_token WHERE LEAST(expires_at, used_at, revoked_at) < :cutoff",
             nativeQuery = true)
     int deleteFinishedBefore(@Param("cutoff") Instant cutoff);
+
+    @Modifying
+    @Query(value = "DELETE FROM one_time_token WHERE user_id = :userId", nativeQuery = true)
+    int deleteAllOfUser(@Param("userId") UUID userId);
 }

@@ -38,7 +38,9 @@ class CommunityAdminChangeEmailFactoryTest {
             "DEMOTED           | Bea Actora ha quitado a Ana Afectada los permisos de administración en Calle Solar.",
             "REMOVED           | Bea Actora ha eliminado a Ana Afectada de Calle Solar.",
             "SUSPENDED         | Bea Actora ha suspendido el acceso de Ana Afectada a la administración de Calle Solar.",
-            "REACTIVATED       | Bea Actora ha reactivado el acceso de Ana Afectada a la administración de Calle Solar."
+            "REACTIVATED       | Bea Actora ha reactivado el acceso de Ana Afectada a la administración de Calle Solar.",
+            "DEREGISTERED      | Ana Afectada se ha dado de baja de Conluz y ya no puede entrar, aunque sigue siendo "
+                    + "administrador de Calle Solar. Puedes enviarle una invitación para que vuelva a entrar."
     })
     void theEmailToTheOtherAdmins_saysWhatChanged(CommunityAdminChange change, String sentence) {
         Email email = factory("Europe/Madrid").build(RECIPIENT, message(change, ACTOR, false), false);
@@ -48,6 +50,32 @@ class CommunityAdminChangeEmailFactoryTest {
                 + "\n\nSi no esperabas este cambio, habla con las demás personas que administran Calle Solar o "
                 + "contacta con el operador de la plataforma."
                 + "\n\nRecibes este mensaje porque administras Calle Solar en Conluz.");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("MEM-035 an admin who closed their own access is told to the other admins as invited back, not as a "
+            + "new admin")
+    @CsvSource(delimiter = '|', value = {
+            "INVITED           | Bea Actora ha enviado a Ana Afectada una invitación para que vuelva a entrar en Conluz y "
+                    + "administre de nuevo Calle Solar.",
+            "INVITATION_RESENT | Bea Actora ha vuelto a enviar a Ana Afectada la invitación para que vuelva a entrar en "
+                    + "Conluz y administre de nuevo Calle Solar.",
+            "ACCEPTED          | Ana Afectada ha vuelto a entrar en Conluz y administra de nuevo Calle Solar."
+    })
+    void anAdminInvitedBack_isToldAsInvitedBack(CommunityAdminChange change, String sentence) {
+        Email email = factory("Europe/Madrid").build(RECIPIENT, new CommunityAdminChangeEmailFactory.Message(change,
+                COMMUNITY, AFFECTED, ACTOR, false, true, WINTER), false);
+
+        assertThat(email.body()).startsWith("Hola:\n\n" + sentence + "\n\nFecha:");
+    }
+
+    @Test
+    @DisplayName("MEM-035 only an invitation and its acceptance have a sentence for an admin invited back")
+    void otherChanges_keepTheirSentence_forAnAdminInvitedBack() {
+        Email email = factory("Europe/Madrid").build(RECIPIENT, new CommunityAdminChangeEmailFactory.Message(
+                CommunityAdminChange.PROMOTED, COMMUNITY, AFFECTED, ACTOR, false, true, WINTER), false);
+
+        assertThat(email.body()).contains("Bea Actora ha dado a Ana Afectada permisos de administración en Calle Solar.");
     }
 
     @ParameterizedTest(name = "{0}")

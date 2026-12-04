@@ -62,10 +62,10 @@ public class InvitationResending {
         if (!inScope.test(membership)) {
             throw new MembershipNotFoundException(communityId, userId.getId());
         }
-        if (!membership.isPending()) {
+        if (!membership.acceptsInvitations()) {
             throw new MembershipAlreadyExistsException(communityId, userId.getId());
         }
-        // Pending but disabled: checked under the lock, so a membership disabled meanwhile is not sent a link
+        // Disabled: checked under the lock, so a membership disabled meanwhile is not sent a link
         if (!membership.isAwaitingAcceptance()) {
             throw new MembershipDisabledException(communityId, userId.getId());
         }
