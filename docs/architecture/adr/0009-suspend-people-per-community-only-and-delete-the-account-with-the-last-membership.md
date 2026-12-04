@@ -4,8 +4,8 @@
 - **Date:** 2026-12-03
 - **Deciders:** Víctor Cañizares
 - **Applies to:** `conluz` — accounts (`users`), memberships (`community_memberships`), every audit attribution;
-  `conluz-web` — members, community admins, profile and "no community" pages; `conluz-infra` — operator runbook and
-  upgrade actions
+  `conluz-web` — members, community admins, profile and "no community" pages; `conluz-infra` — the upgrade action and
+  the host command forms of the operator procedures
 
 ## Context
 
@@ -81,12 +81,15 @@ keeps every membership. No suspension of the account or of the platform-admin ro
 
 `enableUser`, `disableUser` and the user capabilities `canEnable` and `canDisable` are removed. `users.enabled` stays,
 with its current effects (no login, sessions cut, no recovery email, not counted as an active admin or platform
-admin), and is changed only by the operator, with the statements documented in a `conluz-infra` runbook, for a
-security incident that must lock a person out of every community at once.
+admin), and is changed only by the operator, with the statements documented in the runbook
+`docs/ops/lock-account.md`, for a security incident that must lock a person out of every community at once.
 
 Accounts disabled before this decision are converted, as a recorded upgrade action: every membership of a disabled
 account that is not a platform admin is suspended, and the account is enabled, so that each community sees and owns
-the suspension. Disabled platform-admin accounts are left as they are and listed in the action's output.
+the suspension. Disabled platform-admin accounts are left as they are and listed in the action's output. The active
+invitation link of each pending membership it suspends is revoked, as suspending through the API does (§1), and the
+account's `disabled_at` is kept, so that the sessions issued before the lock stay refused. The procedure is
+`docs/ops/convert-disabled-accounts.md`, run once as a pre, required upgrade action registered in `conluz-infra`.
 
 ### 3. A member who leaves the community is suspended, and their supplies leave or change holder
 
@@ -308,10 +311,15 @@ acceptance instant and drops a current member from member counts.
 
 **Operational**
 
-- The conversion of disabled accounts (§2) is a manual upgrade action registered in `conluz-infra`, run once after
-  deploying the release that removes `disableUser`. It lists the disabled platform-admin accounts it leaves untouched.
-- The operator lock (§2) is documented in a `conluz-infra` runbook; it is the only supported way to change
-  `users.enabled`.
+- The conversion of disabled accounts (§2) is a pre, required upgrade action registered in `conluz-infra`, run once
+  before the release that removes `disableUser` starts, with `docs/ops/convert-disabled-accounts.md` at that
+  release's tag. It lists the disabled platform-admin accounts it leaves untouched.
+- Procedures on the application's data live in `docs/ops/`, versioned with the schema they act on. `conluz-infra`
+  links them at the release tag and holds only the host command form (how to open a database session on the host),
+  never a copy of their statements.
+- The operator lock (§2), `docs/ops/lock-account.md`, is the only supported way to change `users.enabled`; the
+  identity correction (§8), `docs/ops/correct-account-identity.md`, is the only supported way to change an account's
+  full name or personal ID.
 - Accounts left without memberships before this decision are not cleaned up (accepted exception in the accounts
   spec).
 - The migration that adds the audit copies fills them from the referenced accounts before changing the foreign keys to

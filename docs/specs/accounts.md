@@ -449,7 +449,7 @@ existing paths treat them; the rest of the capability is specified lazily, as is
 - **Rule:** No operation of the API MUST enable or disable an account. A disabled account (`users.enabled` false)
   MUST keep being refused at login, have its sessions refused, receive no recovery email (ACC-002) and not count as an
   enabled platform admin (ACC-013) or an active community admin (MEM-033). The flag MUST be changed only by the
-  operator, with the statements documented in the `conluz-infra` runbook.
+  operator, with the statements documented in the runbook `docs/ops/lock-account.md`.
 - **Rationale:** A person is suspended by each community that decides it (MEM-043, ADR-0003 §2); a lock on the shared
   account is a security measure across communities that no community can see or lift, so it stays outside the
   application.
