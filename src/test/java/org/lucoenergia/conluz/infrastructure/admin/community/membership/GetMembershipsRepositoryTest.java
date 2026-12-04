@@ -33,11 +33,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -203,6 +205,31 @@ class GetMembershipsRepositoryTest extends BaseIntegrationTest {
         assertEquals(1, counted);
         assertEquals(LastActiveCommunityAdminRule.activeAdmins(
                 getMembershipsRepository.findByCommunityId(community.getId())), counted);
+    }
+
+    @Test
+    @DisplayName("ACC-025 the communities a user belongs to are listed by id, ascending, whatever the membership's "
+            + "state, and no other user's")
+    void findCommunityIdsByUserId_listsEveryCommunityOfTheUser_inAscendingOrder() {
+        User user = createUser();
+        User other = createUser();
+        Community accepted = createCommunityRepository.create(CommunityMother.random().build());
+        Community suspended = createCommunityRepository.create(CommunityMother.random().build());
+        Community pending = createCommunityRepository.create(CommunityMother.random().build());
+        Community elsewhere = createCommunityRepository.create(CommunityMother.random().build());
+        createMembershipRepository.create(accepted.getId(), user.getId(), CommunityRole.COMMUNITY_MEMBER);
+        createMembershipRepository.create(suspended.getId(), user.getId(), CommunityRole.COMMUNITY_ADMIN);
+        MembershipStateTestSupport.markDisabled(membershipJpaRepository, user.getId(), suspended.getId());
+        createMembershipRepository.createPending(pending.getId(), UserId.of(user.getId()),
+                new MemberRecord("Pending", null, null, null, null), CommunityRole.COMMUNITY_MEMBER,
+                UserId.of(other.getId()));
+        createMembershipRepository.create(elsewhere.getId(), other.getId(), CommunityRole.COMMUNITY_MEMBER);
+
+        List<UUID> communityIds = getMembershipsRepository.findCommunityIdsByUserId(user.getId());
+
+        // PostgreSQL orders uuids byte by byte, as their text sorts; UUID.compareTo compares signed numbers
+        assertEquals(Stream.of(accepted, suspended, pending).map(Community::getId)
+                .sorted(Comparator.comparing(UUID::toString)).toList(), communityIds);
     }
 
     private Map<String, Object> assertEveryReadMatchesTheRow(CommunityMembership created, Community community,
