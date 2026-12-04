@@ -43,7 +43,9 @@ public class FirstInvitationStep {
     }
 
     private static boolean isEligible(CommunityMembership membership) {
+        // An access-closed membership is invited back one by one, never in bulk (MEM-012)
         return membership.isAwaitingAcceptance()
+                && membership.isPending()
                 && membership.getContactEmail() != null
                 && membership.getInvitedAt() == null;
     }

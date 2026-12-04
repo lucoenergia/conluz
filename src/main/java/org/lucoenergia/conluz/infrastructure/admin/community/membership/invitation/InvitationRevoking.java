@@ -46,7 +46,7 @@ public class InvitationRevoking {
         if (!inScope.test(membership)) {
             throw new MembershipNotFoundException(communityId, userId.getId());
         }
-        if (!membership.isPending()) {
+        if (!membership.acceptsInvitations()) {
             throw new MembershipAlreadyExistsException(communityId, userId.getId());
         }
         // The invitation instant is kept: it records the last send, which counts toward the resend limit

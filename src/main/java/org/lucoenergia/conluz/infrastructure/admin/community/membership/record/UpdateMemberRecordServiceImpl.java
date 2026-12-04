@@ -77,9 +77,9 @@ public class UpdateMemberRecordServiceImpl implements UpdateMemberRecordService 
         if (!updateMemberRecordRepository.update(communityId, userId, record)) {
             throw new MembershipNotFoundException(communityId, userId.getId());
         }
-        // A link sent to the old address of a pending membership stops working: the new address is reached by a send
-        // or a resend (#482)
-        boolean invitationRevoked = current.isPending()
+        // A link sent to the old address of a pending or access-closed membership stops working: the new address is
+        // reached by a send or a resend (#482, MEM-028)
+        boolean invitationRevoked = current.acceptsInvitations()
                 && !sameMailbox(current.getContactEmail(), record.contactEmail())
                 && revokeOneTimeTokenService.revokeForMembership(userId, communityId, OneTimeTokenPurpose.INVITATION);
         CommunityMembership updated = getMembershipsRepository

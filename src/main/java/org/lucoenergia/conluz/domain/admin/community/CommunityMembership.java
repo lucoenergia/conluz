@@ -146,14 +146,22 @@ public class CommunityMembership {
     }
 
     /**
-     * Whether the membership is awaiting acceptance: pending and enabled, so the community still wants the member to
-     * accept it. A disabled membership grants nothing even once accepted.
+     * Whether an invitation can concern the membership: it is pending, or access-closed. Any other membership is
+     * accepted by an account that can log in, so it has nothing left to accept, and is refused as an existing one.
+     */
+    public boolean acceptsInvitations() {
+        return acceptedAt == null || isAccessClosed();
+    }
+
+    /**
+     * Whether the membership is awaiting acceptance: enabled, and either pending or access-closed, so the community
+     * still wants the member to accept it (MEM-015). A disabled membership grants nothing even once accepted.
      *
-     * <p>This is the single definition of "awaiting acceptance". Queries that filter on it in the database use
-     * {@code ActiveMembershipJpql.AWAITING_ACCEPTANCE}, which spells the same condition.</p>
+     * <p>This is the single definition of "awaiting acceptance". Bulk first-sending selects only its pending half in
+     * the database, with {@code ActiveMembershipJpql.AWAITING_ACCEPTANCE} (MEM-012).</p>
      */
     public boolean isAwaitingAcceptance() {
-        return acceptedAt == null && Boolean.TRUE.equals(enabled);
+        return acceptsInvitations() && Boolean.TRUE.equals(enabled);
     }
 
     /**

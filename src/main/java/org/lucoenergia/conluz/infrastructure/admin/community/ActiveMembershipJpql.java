@@ -17,8 +17,9 @@ public final class ActiveMembershipJpql {
     public static final String ACTIVE_MEMBERSHIP = "m.acceptedAt IS NOT NULL AND m.enabled = true";
 
     /**
-     * A membership awaiting acceptance: pending and enabled, as
-     * {@link org.lucoenergia.conluz.domain.admin.community.CommunityMembership#isAwaitingAcceptance()}.
+     * A pending membership awaiting acceptance: pending and enabled. The pending half of
+     * {@link org.lucoenergia.conluz.domain.admin.community.CommunityMembership#isAwaitingAcceptance()}, the only one
+     * bulk first-sending selects: it never picks an access-closed membership (MEM-012).
      */
     public static final String AWAITING_ACCEPTANCE = "m.acceptedAt IS NULL AND m.enabled = true";
 

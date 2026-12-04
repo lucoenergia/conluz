@@ -55,7 +55,8 @@ public class ResendInvitationController {
                     Emails the member a new invitation link, at the contact email the community's member record \
                     has now, and stops the previous link from working, whether it was still valid, had expired or \
                     had been revoked. The new link is valid for 7 days, and `invitedAt` becomes the resend's \
-                    instant. Only an active community admin of the community may resend; a platform admin may not.
+                    instant. Only an active community admin of the community may resend; a platform admin may not. \
+                    A membership whose `accessClosed` is true is invited back, as by `sendInvitation`.
 
                     A membership is sent at most 4 invitations in any 24 hours, the first included. Over that, \
                     it responds 429 with the `MEMBERSHIP_INVITATION_RESEND_LIMIT_REACHED` code and the number of \
@@ -63,7 +64,7 @@ public class ResendInvitationController {
                     `params.retryAfterSeconds`.
 
                     A membership never invited responds 409 with the `MEMBERSHIP_NOT_INVITED` code (send its first \
-                    invitation instead), one that has been accepted responds 409 with the \
+                    invitation instead), one that has been accepted by a member who can log in responds 409 with the \
                     `MEMBERSHIP_ALREADY_EXISTS` code, a disabled one responds 409 with the `MEMBERSHIP_DISABLED` \
                     code, and a member record without a contact email responds 400 with the \
                     `MEMBERSHIP_WITHOUT_CONTACT_EMAIL` code.

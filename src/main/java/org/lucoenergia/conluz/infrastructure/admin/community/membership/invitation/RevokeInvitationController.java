@@ -52,11 +52,12 @@ public class RevokeInvitationController {
             summary = "Withdraws a member's invitation link.",
             description = """
                     Stops the member's invitation link from working, for example when it was sent to a wrong \
-                    address. The membership stays pending and keeps its `invitedAt`, and its invitation can be \
-                    resent. A membership without a link that can still be used is answered the same. Only an \
+                    address. The membership stays as it was, pending or access-closed, and keeps its `invitedAt`, \
+                    and its invitation can be resent. A membership without a link that can still be used is answered the same. Only an \
                     active community admin of the community may revoke; a platform admin may not.
 
-                    A membership that has been accepted responds 409 with the `MEMBERSHIP_ALREADY_EXISTS` code. \
+                    A membership that has been accepted by a member who can log in responds 409 with the \
+                    `MEMBERSHIP_ALREADY_EXISTS` code. \
                     Revoking sends nothing, so it works whether or not the server can send emails.
                     """,
             tags = ApiTag.MEMBERSHIPS,

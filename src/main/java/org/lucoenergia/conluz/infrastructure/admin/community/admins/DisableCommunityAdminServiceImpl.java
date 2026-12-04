@@ -70,7 +70,7 @@ public class DisableCommunityAdminServiceImpl implements DisableCommunityAdminSe
             throw new MembershipNotFoundException(communityId, userId.getId());
         }
         // A disabled membership keeps no usable link (MEM-043): its token rows are taken after the membership lock
-        boolean invitationRevoked = before.isPending()
+        boolean invitationRevoked = before.acceptsInvitations()
                 && revokeOneTimeTokenService.revokeForMembership(userId, communityId, OneTimeTokenPurpose.INVITATION);
         CommunityMembership after = getMembershipsRepository.findByUserIdAndCommunityId(userId.getId(), communityId)
                 .orElseThrow(() -> new MembershipNotFoundException(communityId, userId.getId()));

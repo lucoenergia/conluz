@@ -174,6 +174,16 @@ public class CommunityMembershipEntity {
         this.acceptedAt = acceptedAt;
     }
 
+    /**
+     * Records the acceptance, unless the membership was accepted before: an access-closed membership accepted again
+     * keeps the instant it was first accepted (MEM-016).
+     */
+    public void accept(Instant acceptedAt) {
+        if (this.acceptedAt == null) {
+            this.acceptedAt = acceptedAt;
+        }
+    }
+
     public UUID getInvitedBy() {
         return invitedBy;
     }
