@@ -11,10 +11,12 @@ import org.lucoenergia.conluz.domain.admin.community.CommunityRole;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.UserMother;
 import org.lucoenergia.conluz.domain.admin.user.platformadmin.invitation.ConfirmationCode;
+import org.lucoenergia.conluz.infrastructure.shared.email.ReceivedEmail;
 
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -62,6 +64,29 @@ class InvitePlatformAdminControllerTest extends BasePlatformAdminInvitationTest 
                         token));
         // Only the hash of the code is stored
         assertThat(invitationRow(userId).values()).doesNotContain(code);
+    }
+
+    @Test
+    @DisplayName("EML-001 the invitation is multipart/alternative, plain text then HTML, both UTF-8, both carrying "
+            + "the link, which the HTML shows as a button")
+    void theInvitationIsTextAndHtml_bothWithTheLink() throws Exception {
+        String bearer = loginAsPlatformAdmin();
+        Map<String, Object> body = newInvitationBody();
+
+        codeOf(json(invitePlatformAdmin(bearer, body).andExpect(status().isOk())));
+
+        MimeMessage email = nextEmail();
+        tokenFrom(email);
+        assertThat(email.getContentType()).startsWith("multipart/alternative");
+        // Each part is checked to be of its type, in its position, in UTF-8
+        String text = ReceivedEmail.textOf(email);
+        String lead = "Para aceptar la invitación, abre este enlace:\n";
+        assertThat(text).contains(lead);
+        String link = text.substring(text.indexOf(lead) + lead.length()).lines().findFirst().orElseThrow();
+        assertThat(link).startsWith("http");
+        assertThat(ReceivedEmail.htmlOf(email))
+                .containsPattern("<a href=\"" + Pattern.quote(link) + "\"[^>]*>Aceptar invitación</a>")
+                .contains(">" + link + "</a>");
     }
 
     @Test

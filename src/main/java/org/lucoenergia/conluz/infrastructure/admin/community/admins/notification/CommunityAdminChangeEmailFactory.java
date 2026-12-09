@@ -3,7 +3,9 @@ package org.lucoenergia.conluz.infrastructure.admin.community.admins.notificatio
 import org.lucoenergia.conluz.domain.admin.community.admins.notification.CommunityAdminChange;
 import org.lucoenergia.conluz.domain.shared.email.Email;
 import org.lucoenergia.conluz.domain.shared.email.EmailCategory;
+import org.lucoenergia.conluz.infrastructure.shared.email.layout.EmailContent;
 import org.lucoenergia.conluz.infrastructure.shared.email.layout.EmailLayout;
+import org.lucoenergia.conluz.infrastructure.shared.email.layout.RenderedEmail;
 import org.lucoenergia.conluz.infrastructure.shared.time.TimeConfiguration;
 import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Component;
@@ -13,13 +15,14 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
 /**
- * The email telling a community's admins about a change to its admins (#466): in Spanish. It names the
- * affected person and the actor by the full names of their member records, and never carries a DNI, a contact email
- * or a phone (MEM-036).
+ * The email telling a community's admins about a change to its admins (#466), written from the shared layout: in
+ * Spanish. It names the affected person and the actor by the full names of their member records, and never carries a
+ * DNI, a contact email or a phone (MEM-036).
  */
 @Component
 public class CommunityAdminChangeEmailFactory {
@@ -80,9 +83,18 @@ public class CommunityAdminChangeEmailFactory {
         ZoneId zone = timeConfiguration.getZoneId();
         ZonedDateTime at = message.at().atZone(zone);
         String subject = text("subject", message.communityName());
-        String body = text(toAffected ? "body.affected" : "body.others", sentence, DATE.format(at), TIME.format(at),
-                zone.getDisplayName(TextStyle.FULL, LOCALE), message.communityName());
-        return new Email(recipient, subject, body, layout.renderPlainBody(subject, body, LOCALE), CATEGORY);
+        String variant = toAffected ? "affected" : "others";
+        EmailContent content = new EmailContent(subject,
+                List.of(text("greeting"),
+                        sentence,
+                        text("date", DATE.format(at), TIME.format(at), zone.getDisplayName(TextStyle.FULL, LOCALE)),
+                        text("unexpected." + variant, message.communityName())),
+                null,
+                List.of(),
+                null,
+                text("reason." + variant, message.communityName()));
+        RenderedEmail rendered = layout.render(content, LOCALE);
+        return new Email(recipient, subject, rendered.text(), rendered.html(), CATEGORY);
     }
 
     private String text(String key, Object... arguments) {

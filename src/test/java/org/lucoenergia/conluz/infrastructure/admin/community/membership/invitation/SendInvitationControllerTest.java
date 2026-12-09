@@ -10,6 +10,7 @@ import org.lucoenergia.conluz.domain.admin.community.CommunityRole;
 import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.infrastructure.admin.community.MembershipStateTestSupport;
 import org.lucoenergia.conluz.infrastructure.admin.community.membership.register.BaseSendingMemberTest;
+import org.lucoenergia.conluz.infrastructure.shared.email.ReceivedEmail;
 
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -81,6 +82,28 @@ class SendInvitationControllerTest extends BaseSendingMemberTest {
                 .isEqualTo(clock.instant().plus(Duration.ofDays(7)));
         // The response carries neither the token nor its hash
         assertNoSecretIn(response.replace((String) body.get("contactEmail"), ""));
+    }
+
+    @Test
+    @DisplayName("EML-001 the invitation is multipart/alternative, plain text then HTML, both UTF-8, both carrying "
+            + "the link, which the HTML shows as a button")
+    void theInvitationIsTextAndHtml_bothWithTheLink() throws Exception {
+        Community community = newCommunity();
+        String bearer = loginAsAdminOf(community);
+        Map<String, Object> body = newRecord();
+        UUID userId = registered(bearer, community.getId(), body);
+
+        invite(bearer, community.getId(), userId).andExpect(status().isOk());
+
+        MimeMessage email = awaitEmails(1)[0];
+        assertThat(email.getContentType()).startsWith("multipart/alternative");
+        // Each part is checked to be of its type, in its position, in UTF-8
+        String text = ReceivedEmail.textOf(email);
+        String link = PUBLIC_WEB_URL + "/accept-invitation#" + tokenFrom(text);
+        assertThat(text).contains("Para aceptar la invitación, abre este enlace:\n" + link + "\n");
+        assertThat(ReceivedEmail.htmlOf(email))
+                .containsPattern("<a href=\"" + Pattern.quote(link) + "\"[^>]*>Aceptar invitación</a>")
+                .contains(">" + link + "</a>");
     }
 
     @Test

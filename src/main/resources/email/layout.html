@@ -31,9 +31,8 @@
 </tr>
 <tr>
 <td style="padding:16px 24px 8px 24px;">
-<p th:each="paragraph : ${before}" style="margin:0 0 16px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#374151;"><th:block th:each="line, status : ${paragraph}"><a th:if="${line.href() != null}" th:href="${line.href()}" th:text="${line.text()}" href="" style="color:#5267cd;text-decoration:underline;word-break:break-all;">link</a><th:block th:if="${line.href() == null}" th:text="${line.text()}">text</th:block><br th:if="${!status.last}"></th:block></p>
+<p th:each="paragraph : ${before}" style="margin:0 0 16px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#374151;" th:text="${paragraph}">Paragraph</p>
 <th:block th:if="${cta != null}">
-<p style="margin:0 0 16px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#374151;" th:text="${cta.lead()}">Lead</p>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px 0;">
 <tr>
 <td bgcolor="#5267cd" style="background-color:#5267cd;border-radius:8px;"><a th:href="${cta.url()}" href="" th:text="${cta.label()}" style="display:inline-block;padding:12px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:20px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:8px;">Label</a></td>
@@ -41,8 +40,8 @@
 </table>
 <p style="margin:0 0 16px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#374151;"><th:block th:text="#{email.layout.fallback-link}">Fallback</th:block><br><a th:href="${cta.url()}" href="" th:text="${cta.url()}" style="color:#5267cd;text-decoration:underline;word-break:break-all;">URL</a></p>
 </th:block>
-<p th:each="paragraph : ${after}" style="margin:0 0 16px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#374151;"><th:block th:each="line, status : ${paragraph}"><a th:if="${line.href() != null}" th:href="${line.href()}" th:text="${line.text()}" href="" style="color:#5267cd;text-decoration:underline;word-break:break-all;">link</a><th:block th:if="${line.href() == null}" th:text="${line.text()}">text</th:block><br th:if="${!status.last}"></th:block></p>
 <p th:if="${notice != null}" style="margin:0 0 16px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#374151;"><strong th:text="${notice}">Notice</strong></p>
+<p th:each="paragraph : ${after}" style="margin:0 0 16px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#374151;" th:text="${paragraph}">Paragraph</p>
 </td>
 </tr>
 <tr>

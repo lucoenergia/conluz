@@ -3,9 +3,9 @@
 [/][# th:if="${cta != null}"][(${cta.lead()})]
 [(${cta.url()})]
 
-[/][# th:each="paragraph : ${after}"][(${paragraph})]
-
 [/][# th:if="${notice != null}"][(${notice})]
+
+[/][# th:each="paragraph : ${after}"][(${paragraph})]
 
 [/][# th:if="${reason != null}"][(${reason})]
 [/][(#{email.layout.automatic})]

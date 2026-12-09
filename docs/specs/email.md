@@ -6,7 +6,7 @@
 | **Status** | Active |
 | **Contract** | None: emails are not part of the HTTP API |
 | **Related ADRs** | ADR-0002 (`docs/architecture/adr/0002-recover-passwords-with-single-use-hashed-tokens-emailed-after-commit.md`), ADR-0010 (`docs/architecture/adr/0010-render-emails-as-multipart-text-and-html-from-a-shared-thymeleaf-layout.md`) |
-| **Last reviewed against code** | #672 |
+| **Last reviewed against code** | #673 |
 
 ## Purpose
 
@@ -39,11 +39,14 @@ what it says belong to the spec of the capability that sends it (for example `on
 
 - **Status:** Active
 - **Rule:** Every HTML email MUST use the shared layout. A link MUST appear both as a CTA button and as visible
-  text. The header MUST read "Conluz" without relying on images. The logo is loaded from
-  `{public-url}/email/logo.png` with `alt="Conluz"`, and is omitted when the public URL is not configured.
+  text; in the HTML part the button MUST NOT be preceded by the plain text's lead sentence, the button label
+  carrying the action. A notice, when present, MUST follow the CTA. The header MUST read "Conluz" without images;
+  the logo is loaded from `{public-url}/email/logo.png` with `alt="Conluz"` and is omitted when the public URL is
+  not configured.
 - **Rationale:** A consistent identity makes the email recognisable. The link must still work when images are
-  blocked or the button does not render.
-- **Source:** #672, ADR-0010 §3 and §4
+  blocked or the button does not render. A sentence saying "open this link" above a button points at something the
+  reader cannot see, and a warning about the link belongs next to it.
+- **Source:** #672, #673, ADR-0010 §3 and §4
 
 ### EML-003 — Values are escaped in HTML and verbatim in text
 
@@ -87,6 +90,4 @@ what it says belong to the spec of the capability that sends it (for example `on
 
 ## Accepted exceptions
 
-| Exception | Reason | Expires when | Source |
-| --- | --- | --- | --- |
-| `INVITATION`, `PLATFORM_ADMIN_INVITATION` and `COMMUNITY_ADMIN_CHANGE` show their link as visible text only, with no CTA button and no reason line (EML-002). Their HTML body is their plain-text body laid out as paragraphs, so the footer line "Correo automático de Conluz" appears only in the HTML part (EML-001). | Their copy is written as one block; giving it the structure of the layout is a change of its own | #673 is merged | #672 |
+None.

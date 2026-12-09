@@ -4,7 +4,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.lucoenergia.conluz.infrastructure.admin.community.membership.invitation.InvitationEmailFactory;
 import org.lucoenergia.conluz.infrastructure.shared.web.PublicWebUrl;
 import org.springframework.context.MessageSource;
 import org.springframework.context.support.ResourceBundleMessageSource;
@@ -56,9 +55,46 @@ class EmailLayoutTest {
                 List.of(LINK, "Elegir contraseña nueva"),
                 List.of(LINK, LINK));
         assertThat(html).contains("Si el botón no funciona, copia este enlace:");
-        assertThat(html).contains("<strong>Un aviso importante.</strong>");
         assertThat(html).contains(">Recibes este correo porque sí.</p>");
         assertThat(html).contains(">Correo automático de Conluz</p>");
+    }
+
+    @Test
+    @DisplayName("EML-002 the CTA button is not preceded by the plain text's lead sentence, and the notice follows the "
+            + "CTA, before the paragraphs after it")
+    void theButtonHasNoLead_andTheNoticeFollowsTheCta() {
+        String html = layout(PUBLIC_URL).render(CONTENT, SPANISH).html();
+
+        assertThat(html).doesNotContain("Abre este enlace:");
+        assertThat(html).containsSubsequence("Primer párrafo.", ">Elegir contraseña nueva</a>",
+                "Si el botón no funciona, copia este enlace:", ">" + LINK + "</a>",
+                "<strong>Un aviso importante.</strong>", "Segundo párrafo.", "Tercer párrafo.",
+                "Recibes este correo porque sí.");
+    }
+
+    @Test
+    @DisplayName("EML-002 without a CTA, the notice follows the paragraphs before it and precedes those after it")
+    void withoutCta_theNoticeIsBetweenTheParagraphsBeforeAndAfter() {
+        EmailContent content = new EmailContent("Título", List.of("Antes uno.", "Antes dos."), null,
+                List.of("Después uno.", "Después dos."), "Un aviso.", "Motivo.");
+
+        RenderedEmail rendered = layout(PUBLIC_URL).render(content, SPANISH);
+
+        assertThat(rendered.html()).containsSubsequence("Antes uno.", "Antes dos.", "<strong>Un aviso.</strong>",
+                "Después uno.", "Después dos.", "Motivo.");
+        assertThat(rendered.text()).isEqualTo("""
+                Antes uno.
+
+                Antes dos.
+
+                Un aviso.
+
+                Después uno.
+
+                Después dos.
+
+                Motivo.
+                Correo automático de Conluz""");
     }
 
     @ParameterizedTest
@@ -81,23 +117,6 @@ class EmailLayoutTest {
     }
 
     @Test
-    @DisplayName("EML-002 (accepted exception until #673) in an email written as one block, a line that is only a "
-            + "link to the web client is a link, and a name that looks like an address is not")
-    void inAPlainBody_onlyALineThatIsALinkToTheWebClientIsALink() {
-        String invitationLink = PUBLIC_URL + "/accept-invitation#Ab_9-xY";
-        EmailLayout layout = layout(PUBLIC_URL);
-        InvitationEmailFactory factory = new InvitationEmailFactory(messages(), layout);
-
-        String html = factory.build("someone@example.org", "https://evil.example.org", invitationLink).htmlBody();
-        String standalone = layout.renderPlainBody("Asunto", "https://evil.example.org\n\n" + invitationLink
-                + "\n\n" + PUBLIC_URL + ".evil.example.org/x", SPANISH);
-
-        assertThat(anchors(html)).containsExactly(List.of(invitationLink, invitationLink));
-        assertThat(html).contains("miembro de https://evil.example.org en Conluz");
-        assertThat(anchors(standalone)).containsExactly(List.of(invitationLink, invitationLink));
-    }
-
-    @Test
     @DisplayName("EML-003 a value in the title, a paragraph, the CTA, the notice or the reason is escaped in HTML and "
             + "verbatim in plain text")
     void everyValueIsEscapedInHtmlAndVerbatimInText() {
@@ -109,8 +128,8 @@ class EmailLayoutTest {
 
         assertThat(rendered.html())
                 .doesNotContain("<b>x</b>")
-                .contains("Título " + HOSTILE_ESCAPED, "Párrafo " + HOSTILE_ESCAPED, "Guía " + HOSTILE_ESCAPED,
-                        "Botón " + HOSTILE_ESCAPED, "Aviso " + HOSTILE_ESCAPED, "Motivo " + HOSTILE_ESCAPED)
+                .contains("Título " + HOSTILE_ESCAPED, "Párrafo " + HOSTILE_ESCAPED, "Botón " + HOSTILE_ESCAPED,
+                        "Aviso " + HOSTILE_ESCAPED, "Motivo " + HOSTILE_ESCAPED)
                 .contains("href=\"" + LINK + "?a=1&amp;b=&quot;x&quot;\"");
         assertThat(rendered.text())
                 .contains("Párrafo " + HOSTILE, "Guía " + HOSTILE, "Aviso " + HOSTILE, "Motivo " + HOSTILE)
@@ -118,29 +137,18 @@ class EmailLayoutTest {
                 .doesNotContain("&lt;", "&amp;", "&quot;", "&#39;");
     }
 
-    @Test
-    @DisplayName("EML-003 a value in an email written as one block is escaped in HTML")
-    void aPlainBodyIsEscaped() {
-        String html = layout(PUBLIC_URL).renderPlainBody("Asunto " + HOSTILE, "Hola " + HOSTILE, SPANISH);
-
-        assertThat(html).doesNotContain("<b>x</b>").contains("Asunto " + HOSTILE_ESCAPED, "Hola " + HOSTILE_ESCAPED);
-    }
-
     @ParameterizedTest
     @ValueSource(strings = {PUBLIC_URL, ""})
     @DisplayName("EML-004 the HTML body has no script, stylesheet or web font, and no image but the logo")
     void theHtmlBodyLoadsNothingButTheLogo(String publicUrl) {
-        EmailLayout layout = layout(publicUrl);
+        String html = layout(publicUrl).render(CONTENT, SPANISH).html();
 
-        for (String html : List.of(layout.render(CONTENT, SPANISH).html(),
-                layout.renderPlainBody("Asunto", "Hola:\n\n" + LINK, SPANISH))) {
-            assertThat(html.toLowerCase(Locale.ROOT))
-                    .doesNotContain("<script", "<style", "<link", "@font-face", "@import", "url(", "<iframe",
-                            "<object", "<embed", "<video", "<audio", "background=");
-            List<String> images = images(html);
-            assertThat(images).hasSizeLessThanOrEqualTo(1);
-            images.forEach(image -> assertThat(attributes(image)).containsEntry("src", LOGO));
-        }
+        assertThat(html.toLowerCase(Locale.ROOT))
+                .doesNotContain("<script", "<style", "<link", "@font-face", "@import", "url(", "<iframe",
+                        "<object", "<embed", "<video", "<audio", "background=");
+        List<String> images = images(html);
+        assertThat(images).hasSizeLessThanOrEqualTo(1);
+        images.forEach(image -> assertThat(attributes(image)).containsEntry("src", LOGO));
     }
 
     @Test
@@ -157,7 +165,8 @@ class EmailLayoutTest {
     }
 
     @Test
-    @DisplayName("EML-001 the plain-text body carries the paragraphs, the link, the notice and the footer in order")
+    @DisplayName("EML-001 the plain-text body carries the paragraphs, the lead right before the link, the notice "
+            + "right after it, and the footer, in order")
     void thePlainTextBodyCarriesTheSameInformation() {
         String text = layout(PUBLIC_URL).render(CONTENT, SPANISH).text();
 
@@ -167,11 +176,11 @@ class EmailLayoutTest {
                 Abre este enlace:
                 %s
 
+                Un aviso importante.
+
                 Segundo párrafo.
 
                 Tercer párrafo.
-
-                Un aviso importante.
 
                 Recibes este correo porque sí.
                 Correo automático de Conluz""".formatted(LINK));

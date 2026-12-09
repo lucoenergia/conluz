@@ -2,6 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-04
+- **Amended:** 2026-12-09 by #673: §3 (the button is not preceded by the plain text's lead sentence, and the notice
+  follows the call to action)
 - **Deciders:** Víctor Cañizares (product owner, tech lead)
 - **Applies to:** `conluz`: transactional email (`domain/shared/email`, `infrastructure/shared/email`,
   `infrastructure/shared/email/layout`, `src/main/resources/email/`) and the four email factories;
@@ -68,8 +70,11 @@ The HTML layout is made of tables and has these parts:
 - a title;
 - paragraphs at 16 px in `text.body`;
 - a call to action. It is a link styled as a button, with its colour on the table cell so that Outlook shows it. The
-  same link follows as visible text under "Si el botón no funciona, copia este enlace:";
-- an optional notice in bold;
+  same link follows as visible text under "Si el botón no funciona, copia este enlace:". The button's label says
+  what the link does, so the sentence that introduces the link in the plain text ("…abre este enlace:") is not shown
+  above it: it would point at a link the reader cannot see (#673);
+- an optional notice in bold, right after the call to action and before the paragraphs that follow it, so that a
+  warning about the link stays next to it; in the plain text it follows the link (#673);
 - a footer with the reason line and "Correo automático de Conluz".
 
 Every style is inline and the font is the system font stack. The layout has no `<style>`, `<link>`, script, web

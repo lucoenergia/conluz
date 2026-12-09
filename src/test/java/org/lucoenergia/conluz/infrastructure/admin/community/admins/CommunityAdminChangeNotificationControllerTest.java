@@ -18,10 +18,12 @@ import org.lucoenergia.conluz.domain.shared.email.Email;
 import org.lucoenergia.conluz.infrastructure.admin.community.admins.notification.CommunityAdminChangeEmailFactory;
 import org.lucoenergia.conluz.infrastructure.admin.user.AccountStateTestSupport;
 import org.lucoenergia.conluz.infrastructure.admin.user.UserRepository;
+import org.lucoenergia.conluz.infrastructure.shared.email.ReceivedEmail;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.web.util.HtmlUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -89,7 +91,7 @@ class CommunityAdminChangeNotificationControllerTest extends BaseCommunityAdminT
                         + community.getName() + ".")
                 .contains("Si no esperabas este cambio, habla con las demás personas que administran "
                         + community.getName() + " o contacta con el operador de la plataforma.")
-                .contains("Recibes este mensaje porque administras " + community.getName() + " en Conluz.");
+                .contains("Recibes este correo porque administras " + community.getName() + " en Conluz.");
         assertThat(invitation.get(0).subject()).isEqualTo("Cambio en la administración de " + community.getName());
 
         resendAdmin(platformAdmin, community.getId(), invited.userId()).andExpect(status().isOk());
@@ -142,6 +144,29 @@ class CommunityAdminChangeNotificationControllerTest extends BaseCommunityAdminT
         awaitNextEmailsHandedOver();
     }
 
+    @Test
+    @DisplayName("EML-001 the notification is multipart/alternative, plain text then HTML, both UTF-8, both saying "
+            + "what changed, and neither carrying a link")
+    void theNotificationIsTextAndHtml_bothSayingWhatChanged() throws Exception {
+        Community community = newCommunity();
+        User actor = admin(community);
+        User other = admin(community);
+        User member = person(community, CommunityRole.COMMUNITY_MEMBER);
+
+        changeRole(loginUser(actor), community, member, CommunityRole.COMMUNITY_ADMIN).andExpect(status().isOk());
+
+        MimeMessage email = emailTo(awaitNextEmailsHandedOver(), other.getEmail());
+        assertThat(email.getContentType()).startsWith("multipart/alternative");
+        String sentence = actor.getFullName() + " ha dado a " + member.getFullName()
+                + " permisos de administración en " + community.getName() + ".";
+        String reason = "Recibes este correo porque administras " + community.getName() + " en Conluz.";
+        // Each part is checked to be of its type, in its position, in UTF-8
+        assertThat(ReceivedEmail.textOf(email)).contains(sentence, reason).doesNotContain("http");
+        assertThat(ReceivedEmail.htmlOf(email))
+                .contains(HtmlUtils.htmlEscape(sentence, "UTF-8"), HtmlUtils.htmlEscape(reason, "UTF-8"))
+                .doesNotContain("<a ");
+    }
+
     // --- AC3: losing and regaining access ---
 
     @Test
@@ -164,7 +189,7 @@ class CommunityAdminChangeNotificationControllerTest extends BaseCommunityAdminT
                         + community.getName() + ".")
                 .contains("Si no esperabas este cambio, habla con las personas que administran "
                         + community.getName() + " o contacta con el operador de la plataforma.")
-                .doesNotContain("Recibes este mensaje porque administras");
+                .doesNotContain("Recibes este correo porque administras");
         assertThat(eventLines()).containsExactly("Admin change notified: communityId=" + community.getId()
                 + ", userId=" + affected.getId() + ", change=DEMOTED, actorId=" + actor.getId() + ", emails=2");
         awaitNextEmailsHandedOver();
