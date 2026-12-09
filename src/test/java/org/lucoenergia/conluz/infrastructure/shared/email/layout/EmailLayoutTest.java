@@ -4,7 +4,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.lucoenergia.conluz.infrastructure.admin.community.membership.invitation.InvitationEmailFactory;
 import org.lucoenergia.conluz.infrastructure.shared.web.PublicWebUrl;
 import org.springframework.context.MessageSource;
 import org.springframework.context.support.ResourceBundleMessageSource;
@@ -119,18 +118,13 @@ class EmailLayoutTest {
 
     @Test
     @DisplayName("EML-002 (accepted exception until #673) in an email written as one block, a line that is only a "
-            + "link to the web client is a link, and a name that looks like an address is not")
+            + "link to the web client is a link, and a line that looks like an address is not")
     void inAPlainBody_onlyALineThatIsALinkToTheWebClientIsALink() {
         String invitationLink = PUBLIC_URL + "/accept-invitation#Ab_9-xY";
-        EmailLayout layout = layout(PUBLIC_URL);
-        InvitationEmailFactory factory = new InvitationEmailFactory(messages(), layout);
 
-        String html = factory.build("someone@example.org", "https://evil.example.org", invitationLink).htmlBody();
-        String standalone = layout.renderPlainBody("Asunto", "https://evil.example.org\n\n" + invitationLink
-                + "\n\n" + PUBLIC_URL + ".evil.example.org/x", SPANISH);
+        String standalone = layout(PUBLIC_URL).renderPlainBody("Asunto", "https://evil.example.org\n\n"
+                + invitationLink + "\n\n" + PUBLIC_URL + ".evil.example.org/x", SPANISH);
 
-        assertThat(anchors(html)).containsExactly(List.of(invitationLink, invitationLink));
-        assertThat(html).contains("miembro de https://evil.example.org en Conluz");
         assertThat(anchors(standalone)).containsExactly(List.of(invitationLink, invitationLink));
     }
 

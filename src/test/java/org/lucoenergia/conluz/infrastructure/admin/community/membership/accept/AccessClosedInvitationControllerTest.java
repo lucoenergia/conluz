@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.community.Community;
 import org.lucoenergia.conluz.domain.admin.community.CommunityRole;
 import org.lucoenergia.conluz.domain.admin.user.User;
+import org.lucoenergia.conluz.infrastructure.shared.email.ReceivedEmail;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
@@ -19,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -62,6 +64,26 @@ class AccessClosedInvitationControllerTest extends BaseInvitationAcceptanceTest 
         assertThat(tokens.get(0).get("token_hash")).isEqualTo(sha256(token));
         assertThat(((Timestamp) membershipRow(closed.personalId(), community.getId()).get("invited_at"))
                 .toInstant()).isEqualTo(clock.instant());
+    }
+
+    @Test
+    @DisplayName("EML-001 the invitation back is multipart/alternative, plain text then HTML, both UTF-8, both "
+            + "carrying the link, which the HTML shows as a button")
+    void theInvitationBackIsTextAndHtml_bothWithTheLink() throws Exception {
+        Community community = newCommunity();
+        String bearer = loginAsAdminOf(community);
+        AccessClosedMember closed = accessClosedMemberOf(community, CommunityRole.COMMUNITY_MEMBER);
+
+        invite(bearer, community.getId(), closed.userId()).andExpect(status().isOk());
+
+        MimeMessage email = awaitEmailTo(closed.contactEmail());
+        assertThat(email.getContentType()).startsWith("multipart/alternative");
+        // Each part is checked to be of its type, in its position, in UTF-8
+        String link = PUBLIC_WEB_URL + "/accept-invitation#" + tokenFrom(email);
+        assertThat(ReceivedEmail.textOf(email)).contains("Crea una contraseña nueva con este enlace:\n" + link + "\n");
+        assertThat(ReceivedEmail.htmlOf(email))
+                .containsPattern("<a href=\"" + Pattern.quote(link) + "\"[^>]*>Crear contraseña nueva</a>")
+                .contains(">" + link + "</a>");
     }
 
     @Test
