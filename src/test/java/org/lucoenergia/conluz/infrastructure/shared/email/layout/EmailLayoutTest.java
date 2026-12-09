@@ -56,9 +56,46 @@ class EmailLayoutTest {
                 List.of(LINK, "Elegir contraseña nueva"),
                 List.of(LINK, LINK));
         assertThat(html).contains("Si el botón no funciona, copia este enlace:");
-        assertThat(html).contains("<strong>Un aviso importante.</strong>");
         assertThat(html).contains(">Recibes este correo porque sí.</p>");
         assertThat(html).contains(">Correo automático de Conluz</p>");
+    }
+
+    @Test
+    @DisplayName("EML-002 the CTA button is not preceded by the plain text's lead sentence, and the notice follows the "
+            + "CTA, before the paragraphs after it")
+    void theButtonHasNoLead_andTheNoticeFollowsTheCta() {
+        String html = layout(PUBLIC_URL).render(CONTENT, SPANISH).html();
+
+        assertThat(html).doesNotContain("Abre este enlace:");
+        assertThat(html).containsSubsequence("Primer párrafo.", ">Elegir contraseña nueva</a>",
+                "Si el botón no funciona, copia este enlace:", ">" + LINK + "</a>",
+                "<strong>Un aviso importante.</strong>", "Segundo párrafo.", "Tercer párrafo.",
+                "Recibes este correo porque sí.");
+    }
+
+    @Test
+    @DisplayName("EML-002 without a CTA, the notice follows the paragraphs before it and precedes those after it")
+    void withoutCta_theNoticeIsBetweenTheParagraphsBeforeAndAfter() {
+        EmailContent content = new EmailContent("Título", List.of("Antes uno.", "Antes dos."), null,
+                List.of("Después uno.", "Después dos."), "Un aviso.", "Motivo.");
+
+        RenderedEmail rendered = layout(PUBLIC_URL).render(content, SPANISH);
+
+        assertThat(rendered.html()).containsSubsequence("Antes uno.", "Antes dos.", "<strong>Un aviso.</strong>",
+                "Después uno.", "Después dos.", "Motivo.");
+        assertThat(rendered.text()).isEqualTo("""
+                Antes uno.
+
+                Antes dos.
+
+                Un aviso.
+
+                Después uno.
+
+                Después dos.
+
+                Motivo.
+                Correo automático de Conluz""");
     }
 
     @ParameterizedTest
@@ -109,8 +146,8 @@ class EmailLayoutTest {
 
         assertThat(rendered.html())
                 .doesNotContain("<b>x</b>")
-                .contains("Título " + HOSTILE_ESCAPED, "Párrafo " + HOSTILE_ESCAPED, "Guía " + HOSTILE_ESCAPED,
-                        "Botón " + HOSTILE_ESCAPED, "Aviso " + HOSTILE_ESCAPED, "Motivo " + HOSTILE_ESCAPED)
+                .contains("Título " + HOSTILE_ESCAPED, "Párrafo " + HOSTILE_ESCAPED, "Botón " + HOSTILE_ESCAPED,
+                        "Aviso " + HOSTILE_ESCAPED, "Motivo " + HOSTILE_ESCAPED)
                 .contains("href=\"" + LINK + "?a=1&amp;b=&quot;x&quot;\"");
         assertThat(rendered.text())
                 .contains("Párrafo " + HOSTILE, "Guía " + HOSTILE, "Aviso " + HOSTILE, "Motivo " + HOSTILE)
@@ -157,7 +194,8 @@ class EmailLayoutTest {
     }
 
     @Test
-    @DisplayName("EML-001 the plain-text body carries the paragraphs, the link, the notice and the footer in order")
+    @DisplayName("EML-001 the plain-text body carries the paragraphs, the lead right before the link, the notice "
+            + "right after it, and the footer, in order")
     void thePlainTextBodyCarriesTheSameInformation() {
         String text = layout(PUBLIC_URL).render(CONTENT, SPANISH).text();
 
@@ -167,11 +205,11 @@ class EmailLayoutTest {
                 Abre este enlace:
                 %s
 
+                Un aviso importante.
+
                 Segundo párrafo.
 
                 Tercer párrafo.
-
-                Un aviso importante.
 
                 Recibes este correo porque sí.
                 Correo automático de Conluz""".formatted(LINK));

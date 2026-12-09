@@ -35,11 +35,13 @@ class PasswordResetEmailFactoryTest {
     }
 
     @Test
-    @DisplayName("EML-002 the password reset link is a button labelled with the action, and visible text below it")
+    @DisplayName("EML-002 the password reset link is a button labelled with the action, not preceded by the plain "
+            + "text's lead, and visible text below it")
     void theHtmlHasTheButtonTheVisibleLinkAndTheReason() {
         String html = factory().build("someone@example.org", LINK).htmlBody();
 
         assertThat(html)
+                .doesNotContain("Para elegir una contraseña nueva, abre este enlace:")
                 .contains(">Recupera tu contraseña</h1>")
                 .containsPattern("<a href=\"" + java.util.regex.Pattern.quote(LINK)
                         + "\"[^>]*>Elegir contraseña nueva</a>")
