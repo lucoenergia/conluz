@@ -8,8 +8,6 @@ import org.thymeleaf.templatemode.TemplateMode;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -30,11 +28,9 @@ public class EmailLayout {
     private static final String TEXT_TEMPLATE = "layout.txt";
 
     private final SpringTemplateEngine engine;
-    private final PublicWebUrl publicWebUrl;
     private final String logoUrl;
 
     public EmailLayout(MessageSource messageSource, PublicWebUrl publicWebUrl) {
-        this.publicWebUrl = publicWebUrl;
         this.logoUrl = publicWebUrl.resolve(LOGO_PATH).orElse(null);
         this.engine = new SpringTemplateEngine();
         engine.setTemplateEngineMessageSource(messageSource);
@@ -46,55 +42,23 @@ public class EmailLayout {
      * @param locale the locale the email's own copy was resolved in, so that the layout's copy is in the same language
      */
     public RenderedEmail render(EmailContent content, Locale locale) {
-        Context html = htmlContext(content.title(), lines(content.paragraphsBeforeCta()), content.cta(),
-                lines(content.paragraphsAfterCta()), content.notice(), content.reason(), locale);
+        Context html = context(content, locale);
+        html.setVariable("lang", locale.getLanguage());
+        html.setVariable("logoUrl", logoUrl);
+        html.setVariable("title", content.title());
 
-        Context text = new Context(locale);
-        text.setVariable("before", content.paragraphsBeforeCta());
-        text.setVariable("cta", content.cta());
-        text.setVariable("after", content.paragraphsAfterCta());
-        text.setVariable("notice", content.notice());
-        text.setVariable("reason", content.reason());
-
-        return new RenderedEmail(engine.process(TEXT_TEMPLATE, text), engine.process(HTML_TEMPLATE, html));
+        return new RenderedEmail(engine.process(TEXT_TEMPLATE, context(content, locale)),
+                engine.process(HTML_TEMPLATE, html));
     }
 
-    /**
-     * The HTML body of an email whose plain-text body is written as one block, until it is given the structure of
-     * {@link EmailContent} (#673): the layout with the body's paragraphs, separated by blank lines, and no call to
-     * action. A line that is only an address of the web client is a link; no other text is.
-     *
-     * @param locale the locale the body was resolved in
-     */
-    public String renderPlainBody(String title, String body, Locale locale) {
-        List<List<Line>> paragraphs = Arrays.stream(body.split("\n\n"))
-                .filter(paragraph -> !paragraph.isBlank())
-                .map(paragraph -> Arrays.stream(paragraph.split("\n")).map(this::line).toList())
-                .toList();
-        return engine.process(HTML_TEMPLATE, htmlContext(title, paragraphs, null, List.of(), null, null, locale));
-    }
-
-    private Context htmlContext(String title, List<List<Line>> before, EmailContent.Cta cta, List<List<Line>> after,
-                                String notice, String reason, Locale locale) {
+    private static Context context(EmailContent content, Locale locale) {
         Context context = new Context(locale);
-        context.setVariable("lang", locale.getLanguage());
-        context.setVariable("logoUrl", logoUrl);
-        context.setVariable("title", title);
-        context.setVariable("before", before);
-        context.setVariable("cta", cta);
-        context.setVariable("after", after);
-        context.setVariable("notice", notice);
-        context.setVariable("reason", reason);
+        context.setVariable("before", content.paragraphsBeforeCta());
+        context.setVariable("cta", content.cta());
+        context.setVariable("after", content.paragraphsAfterCta());
+        context.setVariable("notice", content.notice());
+        context.setVariable("reason", content.reason());
         return context;
-    }
-
-    private Line line(String text) {
-        String trimmed = text.trim();
-        return publicWebUrl.isLink(trimmed) ? new Line(trimmed, trimmed) : new Line(text, null);
-    }
-
-    private static List<List<Line>> lines(List<String> paragraphs) {
-        return paragraphs.stream().map(paragraph -> List.of(new Line(paragraph, null))).toList();
     }
 
     private static ClassLoaderTemplateResolver resolver(String pattern, TemplateMode mode, int order) {
@@ -107,14 +71,5 @@ public class EmailLayout {
         resolver.setCheckExistence(true);
         resolver.setOrder(order);
         return resolver;
-    }
-
-    /**
-     * One line of a paragraph of the HTML body.
-     *
-     * @param text the text shown
-     * @param href where the line links to, or null when it is not a link
-     */
-    public record Line(String text, String href) {
     }
 }

@@ -117,18 +117,6 @@ class EmailLayoutTest {
     }
 
     @Test
-    @DisplayName("EML-002 (accepted exception until #673) in an email written as one block, a line that is only a "
-            + "link to the web client is a link, and a line that looks like an address is not")
-    void inAPlainBody_onlyALineThatIsALinkToTheWebClientIsALink() {
-        String invitationLink = PUBLIC_URL + "/accept-invitation#Ab_9-xY";
-
-        String standalone = layout(PUBLIC_URL).renderPlainBody("Asunto", "https://evil.example.org\n\n"
-                + invitationLink + "\n\n" + PUBLIC_URL + ".evil.example.org/x", SPANISH);
-
-        assertThat(anchors(standalone)).containsExactly(List.of(invitationLink, invitationLink));
-    }
-
-    @Test
     @DisplayName("EML-003 a value in the title, a paragraph, the CTA, the notice or the reason is escaped in HTML and "
             + "verbatim in plain text")
     void everyValueIsEscapedInHtmlAndVerbatimInText() {
@@ -149,29 +137,18 @@ class EmailLayoutTest {
                 .doesNotContain("&lt;", "&amp;", "&quot;", "&#39;");
     }
 
-    @Test
-    @DisplayName("EML-003 a value in an email written as one block is escaped in HTML")
-    void aPlainBodyIsEscaped() {
-        String html = layout(PUBLIC_URL).renderPlainBody("Asunto " + HOSTILE, "Hola " + HOSTILE, SPANISH);
-
-        assertThat(html).doesNotContain("<b>x</b>").contains("Asunto " + HOSTILE_ESCAPED, "Hola " + HOSTILE_ESCAPED);
-    }
-
     @ParameterizedTest
     @ValueSource(strings = {PUBLIC_URL, ""})
     @DisplayName("EML-004 the HTML body has no script, stylesheet or web font, and no image but the logo")
     void theHtmlBodyLoadsNothingButTheLogo(String publicUrl) {
-        EmailLayout layout = layout(publicUrl);
+        String html = layout(publicUrl).render(CONTENT, SPANISH).html();
 
-        for (String html : List.of(layout.render(CONTENT, SPANISH).html(),
-                layout.renderPlainBody("Asunto", "Hola:\n\n" + LINK, SPANISH))) {
-            assertThat(html.toLowerCase(Locale.ROOT))
-                    .doesNotContain("<script", "<style", "<link", "@font-face", "@import", "url(", "<iframe",
-                            "<object", "<embed", "<video", "<audio", "background=");
-            List<String> images = images(html);
-            assertThat(images).hasSizeLessThanOrEqualTo(1);
-            images.forEach(image -> assertThat(attributes(image)).containsEntry("src", LOGO));
-        }
+        assertThat(html.toLowerCase(Locale.ROOT))
+                .doesNotContain("<script", "<style", "<link", "@font-face", "@import", "url(", "<iframe",
+                        "<object", "<embed", "<video", "<audio", "background=");
+        List<String> images = images(html);
+        assertThat(images).hasSizeLessThanOrEqualTo(1);
+        images.forEach(image -> assertThat(attributes(image)).containsEntry("src", LOGO));
     }
 
     @Test
