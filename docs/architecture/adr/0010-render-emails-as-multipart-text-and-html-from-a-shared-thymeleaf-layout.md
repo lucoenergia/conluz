@@ -3,7 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-12-04
 - **Amended:** 2026-12-09 by #673: §3 (the button is not preceded by the plain text's lead sentence, and the notice
-  follows the call to action)
+  follows the call to action); 2026-12-10 by #679: §2, Context and Consequences (on Spring Boot 4 the Thymeleaf
+  auto-configuration is kept out by leaving its module out, not by an exclusion)
 - **Deciders:** Víctor Cañizares (product owner, tech lead)
 - **Applies to:** `conluz`: transactional email (`domain/shared/email`, `infrastructure/shared/email`,
   `infrastructure/shared/email/layout`, `src/main/resources/email/`) and the four email factories;
@@ -31,7 +32,8 @@ Two facts about the environment shaped the decision:
 
 - Spring Boot's `ThymeleafAutoConfiguration` is enabled by the presence of Thymeleaf's classes, not by the starter.
   With `thymeleaf-spring6` on the classpath and nothing else, the servlet application gets a `ThymeleafViewResolver`
-  and a template resolver for `classpath:/templates/`.
+  and a template resolver for `classpath:/templates/`. Since Spring Boot 4 (#679), that auto-configuration lives in
+  its own module, `spring-boot-thymeleaf`, and only applies when that module is on the classpath.
 - Email clients differ widely. Many strip `<style>` and `<link>` elements, Outlook on Windows renders with Word's
   engine, and remote images are often blocked until the reader allows them.
 
@@ -54,12 +56,15 @@ works as before, and only the category is ever logged (ADR-0002 §1).
 mode and `*.txt` in TEXT mode. One model (`EmailContent`: title, paragraphs, an optional call to action, an optional
 notice, an optional reason) is rendered by both templates, so the two bodies carry the same information.
 
-- The engine is not a bean, and `ConLuzApplication` excludes `ThymeleafAutoConfiguration`. Without the exclusion the
-  REST application would resolve views from templates. `EmailLayoutContextTest` fails if a Thymeleaf view resolver,
-  template engine or template resolver becomes a bean.
+- The engine is not a bean, and Spring Boot's Thymeleaf module (`spring-boot-thymeleaf`) is not a dependency, so its
+  auto-configuration never runs. With it, the REST application would resolve views from templates. On Spring Boot 3,
+  `ConLuzApplication` excluded `ThymeleafAutoConfiguration` instead; the class is not on the classpath since Spring
+  Boot 4 (#679). `EmailLayoutContextTest` fails if a Thymeleaf view resolver, template engine or template resolver
+  becomes a bean.
 - In HTML mode every value is escaped (`th:text`, `th:href`); in TEXT mode it is inserted verbatim (`[(...)]`).
   Names entered by admins and members therefore cannot inject markup.
-- The dependency is `org.thymeleaf:thymeleaf-spring6`, versioned by the Spring Boot BOM. The starter is not used.
+- The dependency is `org.thymeleaf:thymeleaf-spring6`, versioned by the Spring Boot BOM. Neither the starter nor
+  Spring Boot's Thymeleaf module is used.
 
 ### 3. One shared layout, built for email clients
 
@@ -111,7 +116,7 @@ It must also parse as a strict RFC 822 address, since the header is built from i
 **JMustache.** It is a small library with no Spring integration to exclude. It was rejected for three reasons. It
 does not resolve `MessageSource` keys, so a second lookup would have to be written. It does not escape attributes by
 context. And because Mustache is logic-less, the line-by-line rendering of the emails not yet migrated would have
-moved into Java. Thymeleaf's cost is the auto-configuration exclusion, which is one annotation guarded by a test.
+moved into Java. Thymeleaf's cost is keeping its auto-configuration out, guarded by a test.
 
 **Java text blocks and `String.format`.** This needs no dependency. It was rejected because every value would need
 manual escaping in the HTML body, and one forgotten call would be an HTML injection through a community or person
@@ -146,7 +151,8 @@ and the gaps (no button, no reason line) are recorded as an accepted exception i
 - No template may use `th:utext` or `[(...)]` in `layout.html`. Only the text template inserts verbatim (EML-003).
 - The HTML layout MUST stay free of `<style>`, `<link>`, scripts, web fonts and images other than the logo (EML-004).
   A visual change must be checked in the email clients listed in #672, not in a browser alone.
-- `ThymeleafAutoConfiguration` must stay excluded. Removing the exclusion makes the REST application resolve views.
+- Spring Boot's Thymeleaf module (`spring-boot-thymeleaf`, or `spring-boot-starter-thymeleaf`, which brings it) must
+  not become a dependency. Adding it makes the REST application resolve views (#679).
 - Until conluz-web serves `/email/logo.png`, recipients see a broken image beside "Conluz".
 
 **Operational**
@@ -174,4 +180,5 @@ and the gaps (no button, no reason line) are recorded as an accepted exception i
 - `src/main/resources/email/layout.html`, `src/main/resources/email/layout.txt`
 - `src/main/java/org/lucoenergia/conluz/infrastructure/shared/email/SmtpEmailTransport.java`,
   `EmailConfiguration.java`
-- `src/main/java/org/lucoenergia/conluz/ConLuzApplication.java` (the auto-configuration exclusion)
+- `build.gradle` (`thymeleaf-spring6` without Spring Boot's Thymeleaf module) and
+  `src/main/java/org/lucoenergia/conluz/ConLuzApplication.java`
