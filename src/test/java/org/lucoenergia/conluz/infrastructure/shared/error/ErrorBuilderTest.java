@@ -53,7 +53,7 @@ class ErrorBuilderTest {
                 Arguments.of(HttpStatus.BAD_REQUEST, Level.INFO),
                 Arguments.of(HttpStatus.NOT_FOUND, Level.INFO),
                 Arguments.of(HttpStatus.CONFLICT, Level.INFO),
-                Arguments.of(HttpStatus.PAYLOAD_TOO_LARGE, Level.INFO),
+                Arguments.of(HttpStatus.CONTENT_TOO_LARGE, Level.INFO),
                 Arguments.of(HttpStatus.UNAUTHORIZED, Level.WARN),
                 Arguments.of(HttpStatus.FORBIDDEN, Level.WARN),
                 Arguments.of(HttpStatus.TOO_MANY_REQUESTS, Level.WARN)

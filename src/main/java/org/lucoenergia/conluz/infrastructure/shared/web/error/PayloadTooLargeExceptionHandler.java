@@ -40,6 +40,6 @@ public class PayloadTooLargeExceptionHandler {
         );
         return errorBuilder.build(message, RestErrorCode.REQUEST_PAYLOAD_TOO_LARGE,
                 Map.of("maxFileSizeBytes", String.valueOf(multipartProperties.getMaxFileSize().toBytes())),
-                HttpStatus.PAYLOAD_TOO_LARGE);
+                HttpStatus.CONTENT_TOO_LARGE);
     }
 }
