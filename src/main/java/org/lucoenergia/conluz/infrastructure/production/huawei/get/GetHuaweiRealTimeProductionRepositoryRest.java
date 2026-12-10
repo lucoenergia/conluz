@@ -1,8 +1,8 @@
 package org.lucoenergia.conluz.infrastructure.production.huawei.get;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
@@ -87,7 +87,7 @@ public class GetHuaweiRealTimeProductionRepositoryRest {
                     objectMapper.writeValueAsString(map),
                     okhttp3.MediaType.parse(String.join(";", List.of(MediaType.APPLICATION_JSON_VALUE, "charset=UTF-8")))
             );
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new HuaweiException("Error generating body to get real-time production", e);
         }
 
@@ -111,7 +111,8 @@ public class GetHuaweiRealTimeProductionRepositoryRest {
                         stations, response.code(),
                         response.body() != null ? response.body().string() : response.message());
             }
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
+            // A malformed answer: Jackson 3 throws an unchecked exception where Jackson 2 threw an IOException
             LOGGER.error("Unable to get real-time production from stations {}", stations, e);
         }
 
@@ -121,7 +122,7 @@ public class GetHuaweiRealTimeProductionRepositoryRest {
         return result;
     }
 
-    private List<RealTimeProduction> processBody(String body) throws JsonProcessingException {
+    private List<RealTimeProduction> processBody(String body) throws JacksonException {
         JsonNode root = objectMapper.readTree(body);
         JsonNode dataNode = root.get("data");
         long currentTime = root.path("params").path("currentTime").asLong();

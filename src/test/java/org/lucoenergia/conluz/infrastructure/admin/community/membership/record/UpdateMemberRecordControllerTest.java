@@ -1,7 +1,7 @@
 package org.lucoenergia.conluz.infrastructure.admin.community.membership.record;
 
 import org.lucoenergia.conluz.infrastructure.shared.web.error.FieldTooLongTestSupport;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

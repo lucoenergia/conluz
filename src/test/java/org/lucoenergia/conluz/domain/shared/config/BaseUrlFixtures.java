@@ -19,7 +19,9 @@ public final class BaseUrlFixtures {
                 "not-a-url",
                 "example.com/thirdData",
                 "htp://example.com",
-                "https//example.com"
+                "https//example.com",
+                // An empty authority: Hibernate Validator 9 refuses it, where 8 accepted it as java.net.URL does (#679)
+                "http://"
         );
     }
 
@@ -27,9 +29,7 @@ public final class BaseUrlFixtures {
         return Stream.of(
                 "https://datadis.es",
                 "http://localhost:8000/thirdData",
-                "ftp://example.com",
-                // java.net.URL accepts an empty authority, and so does @URL
-                "http://"
+                "ftp://example.com"
         );
     }
 }

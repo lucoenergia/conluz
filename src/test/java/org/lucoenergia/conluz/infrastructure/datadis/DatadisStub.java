@@ -1,7 +1,5 @@
 package org.lucoenergia.conluz.infrastructure.datadis;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Protocol;
@@ -11,6 +9,8 @@ import okhttp3.ResponseBody;
 import org.lucoenergia.conluz.domain.admin.supply.DatadisSupply;
 import org.springframework.http.HttpHeaders;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -180,7 +180,7 @@ public final class DatadisStub {
     private String json(List<DatadisSupply> entries) {
         try {
             return objectMapper.writeValueAsString(entries);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }

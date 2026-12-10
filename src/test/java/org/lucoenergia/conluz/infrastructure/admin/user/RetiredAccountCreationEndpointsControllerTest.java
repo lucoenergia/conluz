@@ -1,6 +1,5 @@
 package org.lucoenergia.conluz.infrastructure.admin.user;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,8 +19,9 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.mock.web.MockServletContext;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -138,7 +138,7 @@ class RetiredAccountCreationEndpointsControllerTest extends BaseControllerTest {
      * application answers an unsupported method with 400 and its own message rather than 405, as it does for every
      * endpoint; that message is what tells the two 400s apart.
      */
-    private void assertGone(MockHttpServletRequestBuilder request, String bearer) throws Exception {
+    private void assertGone(AbstractMockHttpServletRequestBuilder<?> request, String bearer) throws Exception {
         MockHttpServletResponse response = mockMvc.perform(request
                         .header(HttpHeaders.AUTHORIZATION, bearer)
                         .header(HttpHeaders.ACCEPT_LANGUAGE, "en"))

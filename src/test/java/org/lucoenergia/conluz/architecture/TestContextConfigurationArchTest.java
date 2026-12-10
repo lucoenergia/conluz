@@ -18,8 +18,8 @@ import org.lucoenergia.conluz.architecture.testcontext.fixture.DeclaresRandomPor
 import org.lucoenergia.conluz.architecture.testcontext.fixture.DeclaresTestPropertySource;
 import org.lucoenergia.conluz.architecture.testcontext.fixture.UsesTheSharedConfiguration;
 import org.lucoenergia.conluz.infrastructure.shared.BaseIntegrationTest;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;

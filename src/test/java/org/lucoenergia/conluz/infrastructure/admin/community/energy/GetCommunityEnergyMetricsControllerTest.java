@@ -1,6 +1,5 @@
 package org.lucoenergia.conluz.infrastructure.admin.community.energy;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -21,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -608,7 +608,7 @@ class GetCommunityEnergyMetricsControllerTest extends BaseControllerTest {
 
         JsonNode json = objectMapper.readTree(body);
         List<String> incomeKeys = new ArrayList<>();
-        json.path("surplusIncome").fieldNames().forEachRemaining(incomeKeys::add);
+        json.path("surplusIncome").propertyNames().forEach(incomeKeys::add);
         assertEquals(List.of("amountEur", "unpricedSurplusKWh"), incomeKeys.stream().sorted().toList());
         List<String> keys = new ArrayList<>();
         collectKeys(json, keys);
@@ -694,7 +694,7 @@ class GetCommunityEnergyMetricsControllerTest extends BaseControllerTest {
 
         JsonNode co2Avoided = objectMapper.readTree(body).path("co2Avoided");
         List<String> keys = new ArrayList<>();
-        co2Avoided.fieldNames().forEachRemaining(keys::add);
+        co2Avoided.propertyNames().forEach(keys::add);
         assertEquals(List.of("amountKg", "factorYears"), keys.stream().sorted().toList());
         // The values depend on the shipped factors, which only the configuration tests read.
         co2Avoided.path("factorYears").forEach(year -> assertTrue(year.isInt(), () -> "not a year: " + year));
@@ -757,7 +757,7 @@ class GetCommunityEnergyMetricsControllerTest extends BaseControllerTest {
     }
 
     private static void collectKeys(JsonNode node, List<String> keys) {
-        node.fieldNames().forEachRemaining(keys::add);
+        node.propertyNames().forEach(keys::add);
         node.forEach(child -> collectKeys(child, keys));
     }
 

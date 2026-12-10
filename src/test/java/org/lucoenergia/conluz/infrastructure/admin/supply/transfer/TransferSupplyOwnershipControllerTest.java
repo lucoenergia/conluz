@@ -1,8 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.admin.supply.transfer;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.EntityManager;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,6 +25,8 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.sql.Date;
 import java.sql.Timestamp;

@@ -1,10 +1,10 @@
 package org.lucoenergia.conluz.infrastructure.admin.community.admins;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import org.lucoenergia.conluz.domain.admin.community.Community;
 import org.lucoenergia.conluz.infrastructure.admin.community.membership.invitation.BaseInvitationTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.JsonNode;
 
 import java.util.Iterator;
 import java.util.Map;
@@ -92,7 +92,7 @@ abstract class BaseCommunityAdminTest extends BaseInvitationTest {
 
     protected static Set<String> fieldNames(JsonNode node) {
         Set<String> names = new TreeSet<>();
-        Iterator<String> iterator = node.fieldNames();
+        Iterator<String> iterator = node.propertyNames().iterator();
         iterator.forEachRemaining(names::add);
         return names;
     }

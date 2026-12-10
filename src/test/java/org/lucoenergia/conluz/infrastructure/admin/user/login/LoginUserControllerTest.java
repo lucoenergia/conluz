@@ -1,6 +1,5 @@
 package org.lucoenergia.conluz.infrastructure.admin.user.login;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -19,6 +18,7 @@ import org.lucoenergia.conluz.infrastructure.shared.security.auth.AuthParameter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -87,7 +87,7 @@ class LoginUserControllerTest extends BaseControllerTest {
 
         JsonNode payload = objectMapper.readTree(Base64.getUrlDecoder().decode(token.split("\\.")[1]));
         Set<String> claims = new HashSet<>();
-        payload.fieldNames().forEachRemaining(claims::add);
+        payload.propertyNames().forEach(claims::add);
         assertEquals(Set.of("sub", "jti", "iat", "exp"), claims, () -> "the token carries: " + payload);
     }
 

@@ -1,10 +1,10 @@
 package org.lucoenergia.conluz.infrastructure.admin.community.access.capability;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.supply.partitioncoefficient.SupplyPartitionCoefficientDetailMother;
 import org.lucoenergia.conluz.infrastructure.admin.supply.partitioncoefficient.PartitionCoefficientResponse;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -90,7 +90,7 @@ class CapabilitySerializationTest {
                 SupplyPartitionCoefficientDetailMother.random(BigDecimal.ONE, Instant.parse("2025-01-01T00:00:00Z"), null),
                 PartitionCoefficientCapabilitiesResponse.builder().withCanReadSharingAgreement(true).build());
 
-        JsonNode json = objectMapper.findAndRegisterModules().readTree(objectMapper.writeValueAsString(response));
+        JsonNode json = objectMapper.readTree(objectMapper.writeValueAsString(response));
 
         assertTrue(json.get("capabilities").get("canReadSharingAgreement").asBoolean());
         JsonNode unset = objectMapper.readTree(objectMapper.writeValueAsString(
@@ -101,7 +101,7 @@ class CapabilitySerializationTest {
     private void assertKeys(Object capabilities, Set<String> expected) throws Exception {
         JsonNode json = objectMapper.readTree(objectMapper.writeValueAsString(capabilities));
         Set<String> actual = new HashSet<>();
-        json.fieldNames().forEachRemaining(actual::add);
+        json.propertyNames().forEach(actual::add);
         assertEquals(expected, actual, capabilities.getClass().getSimpleName() + " -> " + json);
     }
 }

@@ -2,8 +2,8 @@ package org.lucoenergia.conluz.infrastructure.shared.security.auth;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -335,6 +335,7 @@ class JwtAuthRepositoryTest {
                 // jjwt throws the same exception for an unknown algorithm name as for a signature that does not match
                 Arguments.of("unknown alg", tokens.unknownAlgorithm(SUBJECT), TokenRejectionReason.INVALID_SIGNATURE),
                 Arguments.of("header not JSON", tokens.headerNotJson(SUBJECT), TokenRejectionReason.MALFORMED),
+                Arguments.of("claims not JSON", tokens.claimsNotJson(SUBJECT), TokenRejectionReason.MALFORMED),
                 Arguments.of("no dots", "not-a-jwt", TokenRejectionReason.MALFORMED),
                 Arguments.of("bad base64", "!!!.!!!.!!!", TokenRejectionReason.MALFORMED),
                 Arguments.of("empty", "", TokenRejectionReason.MALFORMED),

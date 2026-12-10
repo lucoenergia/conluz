@@ -2,7 +2,7 @@ package org.lucoenergia.conluz.infrastructure.shared.db.liquibase;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -47,7 +47,7 @@ class OneTimeTokenMembershipMigrationIntegrationTest {
     private static final String MEMBERSHIP_CREATED_AT_INDEX = "CREATE INDEX one_time_token_membership_created_at_idx "
             + "ON public.one_time_token USING btree (membership_id, created_at)";
 
-    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16")
             .withUsername("luz")
             .withPassword("blank");
 

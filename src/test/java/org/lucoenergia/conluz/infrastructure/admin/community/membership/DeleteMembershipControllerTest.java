@@ -3,7 +3,7 @@ package org.lucoenergia.conluz.infrastructure.admin.community.membership;
 import org.lucoenergia.conluz.domain.shared.SupplyId;
 import java.time.LocalDate;
 import org.lucoenergia.conluz.domain.admin.supply.transfer.TransferSupplyOwnershipService;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -309,7 +309,7 @@ class DeleteMembershipControllerTest extends BaseControllerTest {
 
     private static List<String> fieldNames(JsonNode node) {
         List<String> names = new ArrayList<>();
-        node.fieldNames().forEachRemaining(names::add);
+        node.propertyNames().forEach(names::add);
         return names;
     }
 

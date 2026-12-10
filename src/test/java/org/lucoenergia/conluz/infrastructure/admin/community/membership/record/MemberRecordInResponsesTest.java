@@ -1,6 +1,5 @@
 package org.lucoenergia.conluz.infrastructure.admin.community.membership.record;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -17,6 +16,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -393,7 +393,7 @@ class MemberRecordInResponsesTest extends BaseInvitationAcceptanceTest {
 
     private void assertIsReferenceToThePerson(JsonNode user) {
         List<String> fields = new ArrayList<>();
-        user.fieldNames().forEachRemaining(fields::add);
+        user.propertyNames().forEach(fields::add);
         assertThat(fields).containsExactly("id");
         assertThat(user.get("id").asText()).isEqualTo(person.getId().toString());
     }

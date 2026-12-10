@@ -1,13 +1,13 @@
 package org.lucoenergia.conluz.infrastructure.shared.web.apidocs;
 
-import com.fasterxml.jackson.databind.BeanDescription;
-import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
 import io.swagger.v3.oas.models.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 import org.springdoc.core.providers.ObjectMapperProvider;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.BeanDescription;
+import tools.jackson.databind.introspect.BeanPropertyDefinition;
 
 import java.lang.annotation.Annotation;
 import java.util.List;

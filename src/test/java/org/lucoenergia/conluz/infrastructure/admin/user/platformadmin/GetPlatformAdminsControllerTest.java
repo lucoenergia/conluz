@@ -1,6 +1,5 @@
 package org.lucoenergia.conluz.infrastructure.admin.user.platformadmin;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.community.CommunityRole;
@@ -16,6 +15,7 @@ import org.lucoenergia.conluz.infrastructure.shared.BaseControllerTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -271,7 +271,7 @@ class GetPlatformAdminsControllerTest extends BaseControllerTest {
 
     private Set<String> keys(JsonNode node) {
         Set<String> keys = new TreeSet<>();
-        node.fieldNames().forEachRemaining(keys::add);
+        node.propertyNames().forEach(keys::add);
         return keys;
     }
 }

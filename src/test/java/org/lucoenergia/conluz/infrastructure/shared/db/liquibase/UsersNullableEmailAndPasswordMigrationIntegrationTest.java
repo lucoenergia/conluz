@@ -2,7 +2,7 @@ package org.lucoenergia.conluz.infrastructure.shared.db.liquibase;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -34,7 +34,7 @@ class UsersNullableEmailAndPasswordMigrationIntegrationTest {
     private static final String NORMALIZE_CHANGESET_ID = "normalize_users_blank_email_to_null";
     private static final String PASSWORD_NULLABLE_CHANGESET_ID = "make_users_password_nullable";
 
-    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16")
             .withUsername("luz")
             .withPassword("blank");
 

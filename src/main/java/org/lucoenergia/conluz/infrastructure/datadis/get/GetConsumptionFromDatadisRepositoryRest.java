@@ -1,7 +1,8 @@
 package org.lucoenergia.conluz.infrastructure.datadis.get;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -117,7 +118,8 @@ public class GetConsumptionFromDatadisRepositoryRest implements GetConsumptionFr
                                 DatadisSupplyLog.withoutCode(supply, response.body() != null
                                         ? response.body().string() : response.message()));
             }
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
+            // A malformed answer: Jackson 3 throws an unchecked exception where Jackson 2 threw an IOException
             // The exception's message can carry the request's URL, and with it the CUPS: only its type is logged.
             LOGGER.atLevel(DatadisSupplyLog.level(supply, Level.ERROR))
                     .log("Unable to get consumptions from datadis for supply with ID {} for month {} and year {} in "

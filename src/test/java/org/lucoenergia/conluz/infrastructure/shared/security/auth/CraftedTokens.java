@@ -1,12 +1,12 @@
 package org.lucoenergia.conluz.infrastructure.shared.security.auth;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.nio.charset.StandardCharsets;
 import java.security.Key;
@@ -150,6 +150,11 @@ public class CraftedTokens {
     public String headerNotJson(UUID userId) {
         String[] segments = valid(userId).split("\\.");
         return encode("this is not json") + "." + segments[1] + "." + segments[2];
+    }
+
+    public String claimsNotJson(UUID userId) {
+        String[] segments = valid(userId).split("\\.");
+        return segments[0] + "." + encode("{\"sub\": }") + "." + segments[2];
     }
 
     private static void withClaims(JwtBuilder builder, UUID userId, Instant issuedAt, Instant expiration) {

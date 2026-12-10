@@ -35,8 +35,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.transaction.annotation.Transactional;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.List;
 import java.util.Locale;
@@ -508,7 +508,7 @@ class CreateSupplyControllerTest extends BaseControllerTest {
      * that was sent (it is quoted in the message and in each error entry) replaced by a placeholder.
      */
     private JsonNode withoutVaryingFields(ObjectNode response, String personalId) throws Exception {
-        ObjectNode copy = response.deepCopy();
+        ObjectNode copy = (ObjectNode) response.deepCopy();
         copy.remove("traceId");
         copy.remove("timestamp");
         return objectMapper.readTree(objectMapper.writeValueAsString(copy).replace(personalId, "{personalId}"));

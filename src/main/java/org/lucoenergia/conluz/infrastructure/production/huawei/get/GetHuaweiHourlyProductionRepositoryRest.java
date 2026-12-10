@@ -1,8 +1,5 @@
 package org.lucoenergia.conluz.infrastructure.production.huawei.get;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
@@ -20,6 +17,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Repository;
 import org.springframework.web.util.UriComponentsBuilder;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.time.OffsetDateTime;
@@ -112,7 +112,7 @@ public class GetHuaweiHourlyProductionRepositoryRest {
                     objectMapper.writeValueAsString(map),
                     okhttp3.MediaType.parse(String.join(";", List.of(MediaType.APPLICATION_JSON_VALUE, "charset=UTF-8")))
             );
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new HuaweiException("Error generating body to get hourly production", e);
         }
 
@@ -134,14 +134,15 @@ public class GetHuaweiHourlyProductionRepositoryRest {
                         stationCodes, response.code(),
                         response.body() != null ? response.body().string() : response.message());
             }
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
+            // A malformed answer: Jackson 3 throws an unchecked exception where Jackson 2 threw an IOException
             LOGGER.error("Unable to get hourly production from stations {}", stationCodes, e);
         }
 
         return result;
     }
 
-    private List<HourlyProduction> processBody(String body) throws JsonProcessingException {
+    private List<HourlyProduction> processBody(String body) throws JacksonException {
         JsonNode root = objectMapper.readTree(body);
         JsonNode dataNode = root.get("data");
 

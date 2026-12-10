@@ -1,7 +1,7 @@
 package org.lucoenergia.conluz.infrastructure.admin.community.membership.register;
 
 import org.lucoenergia.conluz.infrastructure.shared.web.error.FieldTooLongTestSupport;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.community.Community;
@@ -673,7 +673,7 @@ class RegisterMemberControllerTest extends BaseSendingMemberTest {
 
     private static Set<String> fieldNames(JsonNode node) {
         Set<String> names = new TreeSet<>();
-        Iterator<String> iterator = node.fieldNames();
+        Iterator<String> iterator = node.propertyNames().iterator();
         iterator.forEachRemaining(names::add);
         return names;
     }

@@ -1,8 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.admin.user.platformadmin.invitation;
 
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,6 +10,8 @@ import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.domain.admin.user.UserMother;
 import org.lucoenergia.conluz.domain.admin.user.platformadmin.invitation.ConfirmationCode;
 import org.lucoenergia.conluz.infrastructure.shared.email.ReceivedEmail;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.List;
 import java.util.Map;
@@ -139,7 +139,7 @@ class InvitePlatformAdminControllerTest extends BasePlatformAdminInvitationTest 
      * The response without what differs between any two invitations: the user id, the email typed and the code.
      */
     private JsonNode comparable(JsonNode response) {
-        ObjectNode copy = response.deepCopy();
+        ObjectNode copy = (ObjectNode) response.deepCopy();
         copy.remove("confirmationCode");
         ObjectNode row = (ObjectNode) copy.get("platformAdmin");
         row.remove("user");

@@ -4,7 +4,7 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.lucoenergia.conluz.domain.admin.community.get.GetCommunityRepository;
 import org.lucoenergia.conluz.infrastructure.shared.web.error.FieldTooLongTestSupport;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.community.CommunityMother;
 import org.lucoenergia.conluz.infrastructure.admin.community.CommunityEntity;
@@ -185,7 +185,7 @@ class CreateCommunityControllerTest extends BaseControllerTest {
 
     private static List<String> fieldNames(JsonNode node) {
         List<String> names = new ArrayList<>();
-        node.fieldNames().forEachRemaining(names::add);
+        node.propertyNames().forEach(names::add);
         return names;
     }
 

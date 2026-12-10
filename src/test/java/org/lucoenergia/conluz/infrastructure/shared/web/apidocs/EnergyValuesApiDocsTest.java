@@ -1,10 +1,10 @@
 package org.lucoenergia.conluz.infrastructure.shared.web.apidocs;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.infrastructure.shared.BaseControllerTest;
 import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -78,7 +78,7 @@ class EnergyValuesApiDocsTest extends BaseControllerTest {
         for (String schemaName : QUANTITIES.keySet()) {
             JsonNode properties = schemas.path(schemaName).path("properties");
             List<String> kWhFields = new ArrayList<>();
-            properties.fieldNames().forEachRemaining(field -> {
+            properties.propertyNames().forEach(field -> {
                 if (field.endsWith("KWh")) {
                     kWhFields.add(field);
                 }
@@ -210,7 +210,7 @@ class EnergyValuesApiDocsTest extends BaseControllerTest {
 
         PRODUCTION_AND_COVERAGE_WORDING.forEach((field, patterns) -> {
             List<String> reporting = new ArrayList<>();
-            schemas.fieldNames().forEachRemaining(schemaName -> {
+            schemas.propertyNames().forEach(schemaName -> {
                 if (!PASS_THROUGH_SCHEMAS.contains(schemaName)
                         && !schemas.path(schemaName).path("properties").path(field).isMissingNode()) {
                     reporting.add(schemaName);

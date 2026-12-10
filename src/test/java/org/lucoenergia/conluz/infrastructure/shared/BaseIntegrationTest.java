@@ -24,7 +24,7 @@ import org.lucoenergia.conluz.infrastructure.shared.time.MutableClock;
 import org.lucoenergia.conluz.infrastructure.shared.time.MutableClockConfiguration;
 import org.lucoenergia.conluz.infrastructure.shared.web.rest.ConluzRestClientBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -34,7 +34,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.containers.InfluxDBContainer;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
 
@@ -56,7 +56,7 @@ public abstract class BaseIntegrationTest {
      * {@code application-test.properties} for how its connection limit is sized. The command keeps the image's
      * default {@code fsync=off}, which setting a command would otherwise drop.
      */
-    static final PostgreSQLContainer<?> POSTGRES_CONTAINER = new PostgreSQLContainer<>("postgres:16")
+    static final PostgreSQLContainer POSTGRES_CONTAINER = new PostgreSQLContainer("postgres:16")
             .withDatabaseName("test_db")
             .withUsername("luz")
             .withPassword("blank")

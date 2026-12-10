@@ -3,7 +3,7 @@ package org.lucoenergia.conluz.infrastructure.shared.db.liquibase;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -55,7 +55,7 @@ class PlatformAdminInvitationMigrationIntegrationTest {
     private static final String PENDING_INDEX = "CREATE UNIQUE INDEX platform_admin_invitation_user_id_pending_uq "
             + "ON public.platform_admin_invitation USING btree (user_id) WHERE (accepted_at IS NULL)";
 
-    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16")
             .withUsername("luz")
             .withPassword("blank");
 

@@ -31,7 +31,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -347,9 +347,9 @@ class PlatformAdminRefusedEndpointsControllerTest extends BaseControllerTest {
             return param("startDate", START).param("endDate", END);
         }
 
-        MockHttpServletRequestBuilder build(PlatformAdminRefusedEndpointsControllerTest test) throws Exception {
+        AbstractMockHttpServletRequestBuilder<?> build(PlatformAdminRefusedEndpointsControllerTest test) throws Exception {
             String uri = test.expand(path);
-            MockHttpServletRequestBuilder request = file != null
+            AbstractMockHttpServletRequestBuilder<?> request = file != null
                     ? multipart(method, uri).file(file)
                     : request(method, uri);
             params.forEach((name, value) -> request.param(name, test.expand(value)));

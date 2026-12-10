@@ -1,16 +1,16 @@
 package org.lucoenergia.conluz.infrastructure.shared.web.apidocs;
 
-import com.fasterxml.jackson.databind.BeanDescription;
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.introspect.AnnotatedMember;
-import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
 import io.swagger.v3.core.converter.AnnotatedType;
 import io.swagger.v3.core.converter.ModelConverter;
 import io.swagger.v3.core.converter.ModelConverterContext;
 import io.swagger.v3.oas.models.media.Schema;
 import jakarta.validation.groups.Default;
 import org.springdoc.core.providers.ObjectMapperProvider;
+import tools.jackson.databind.BeanDescription;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.introspect.AnnotatedMember;
+import tools.jackson.databind.introspect.BeanPropertyDefinition;
 
 import java.lang.annotation.Annotation;
 import java.util.ArrayList;
@@ -47,7 +47,8 @@ abstract class BeanValidationModelConverter implements ModelConverter {
         if (resolved == null || type.getType() == null) {
             return resolved;
         }
-        // The mapper swagger-core's ModelResolver introspects with, so properties are named as in the schema.
+        // The mapper swagger-core's ModelResolver introspects with, introspected the same way, so properties are named
+        // as in the schema.
         ObjectMapper mapper = objectMapperProvider.jsonMapper();
         JavaType javaType = mapper.constructType(type.getType());
         if (javaType.isContainerType() || javaType.isPrimitive() || javaType.isEnumType()) {
@@ -57,7 +58,7 @@ abstract class BeanValidationModelConverter implements ModelConverter {
         if (model == null || model.getProperties() == null || model.getProperties().isEmpty()) {
             return resolved;
         }
-        correct(mapper.getSerializationConfig().introspect(javaType), model);
+        correct(mapper._serializationContext().introspectBeanDescription(javaType), model);
         return resolved;
     }
 
@@ -84,8 +85,8 @@ abstract class BeanValidationModelConverter implements ModelConverter {
         List<Annotation> annotations = new ArrayList<>();
         Stream.of(property.getField(), property.getGetter(), property.getSetter())
                 .filter(Objects::nonNull)
-                .map(AnnotatedMember::getAllAnnotations)
-                .forEach(map -> map.annotations().forEach(annotations::add));
+                .flatMap(AnnotatedMember::annotations)
+                .forEach(annotations::add);
         return annotations;
     }
 
