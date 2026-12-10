@@ -247,7 +247,7 @@ The client address is `HttpServletRequest#getRemoteAddr()` after Tomcat's `Remot
 `application.properties`:
 
 ```properties
-server.forward-headers-strategy=native
+server.request.header.forwarded.strategy=web-server
 server.tomcat.remoteip.internal-proxies=${CONLUZ_TRUSTED_PROXIES:}
 ```
 
