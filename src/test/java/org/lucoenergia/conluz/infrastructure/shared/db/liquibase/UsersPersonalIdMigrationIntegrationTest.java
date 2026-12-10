@@ -3,7 +3,7 @@ package org.lucoenergia.conluz.infrastructure.shared.db.liquibase;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.shared.UserPersonalId;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -34,7 +34,7 @@ class UsersPersonalIdMigrationIntegrationTest {
     private static final String UNIQUE_CHANGESET_ID = "add_unique_constraint_to_users_personal_id";
     private static final String CONSTRAINT_NAME = "users_personal_id_uq";
 
-    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16")
             .withUsername("luz")
             .withPassword("blank");
 

@@ -2,7 +2,7 @@ package org.lucoenergia.conluz.infrastructure.shared.db.liquibase;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -71,7 +71,7 @@ class LiquibaseUpgradePathIntegrationTest {
               ('00000000-0000-0000-0000-0000000000e1', 'legacy-huawei-user', 'legacy-huawei-secret');
             """;
 
-    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16")
             .withUsername("luz")
             .withPassword("blank");
 

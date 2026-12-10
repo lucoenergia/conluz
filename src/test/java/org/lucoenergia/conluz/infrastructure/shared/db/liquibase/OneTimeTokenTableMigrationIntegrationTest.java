@@ -2,7 +2,7 @@ package org.lucoenergia.conluz.infrastructure.shared.db.liquibase;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -33,7 +33,7 @@ class OneTimeTokenTableMigrationIntegrationTest {
     /** The changeset under test. */
     private static final String CHANGESET_ID = "create_one_time_token_table";
 
-    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16")
             .withUsername("luz")
             .withPassword("blank");
 

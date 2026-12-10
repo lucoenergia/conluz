@@ -9,10 +9,10 @@ import org.lucoenergia.conluz.domain.admin.operator.GetOperatorContactService;
 import org.lucoenergia.conluz.domain.admin.operator.OperatorContact;
 import org.lucoenergia.conluz.infrastructure.shared.contact.ContactEmailValidatorImpl;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.validation.ValidationAutoConfiguration;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 
 import java.util.stream.Stream;
 

@@ -21,7 +21,7 @@ public final class FileDownload {
 
     public static ResponseEntity<byte[]> attachment(HttpServletResponse response, String filename, MediaType mediaType,
                                                     byte[] content) {
-        response.setCharacterEncoding(null);
+        response.setCharacterEncoding((String) null);
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(mediaType);

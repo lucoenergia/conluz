@@ -2,7 +2,7 @@ package org.lucoenergia.conluz.infrastructure.shared.db.liquibase;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -31,7 +31,7 @@ class UsersPasswordColumnsMigrationIntegrationTest {
     /** The last of the two under test. Later changesets flag every existing user (#342). */
     private static final String LAST_CHANGESET_UNDER_TEST_ID = "add_password_changed_at_to_users";
 
-    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16")
             .withUsername("luz")
             .withPassword("blank");
 

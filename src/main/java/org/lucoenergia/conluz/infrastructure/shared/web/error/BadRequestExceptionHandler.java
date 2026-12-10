@@ -10,7 +10,7 @@ import jakarta.validation.metadata.ConstraintDescriptor;
 import org.lucoenergia.conluz.infrastructure.shared.error.ErrorBuilder;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
-import org.springframework.data.mapping.PropertyReferenceException;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;

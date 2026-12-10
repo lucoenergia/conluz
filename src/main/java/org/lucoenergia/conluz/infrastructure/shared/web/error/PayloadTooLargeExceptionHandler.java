@@ -1,7 +1,7 @@
 package org.lucoenergia.conluz.infrastructure.shared.web.error;
 
 import org.lucoenergia.conluz.infrastructure.shared.error.ErrorBuilder;
-import org.springframework.boot.autoconfigure.web.servlet.MultipartProperties;
+import org.springframework.boot.servlet.autoconfigure.MultipartProperties;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;

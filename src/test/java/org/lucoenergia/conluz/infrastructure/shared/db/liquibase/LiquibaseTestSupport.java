@@ -15,7 +15,7 @@ import liquibase.database.jvm.JdbcConnection;
 import liquibase.parser.ChangeLogParser;
 import liquibase.parser.ChangeLogParserFactory;
 import liquibase.resource.ClassLoaderResourceAccessor;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -152,7 +152,7 @@ final class LiquibaseTestSupport {
      * Creates a new, empty database on the given container and connects to it, so every scenario
      * starts from its own schema.
      */
-    static Connection freshDatabase(PostgreSQLContainer<?> postgres, String databaseName) throws SQLException {
+    static Connection freshDatabase(PostgreSQLContainer postgres, String databaseName) throws SQLException {
         try (Connection admin = DriverManager.getConnection(jdbcUrl(postgres, "postgres"), postgres.getUsername(), postgres.getPassword());
              Statement statement = admin.createStatement()) {
             statement.execute("CREATE DATABASE " + databaseName);
@@ -160,7 +160,7 @@ final class LiquibaseTestSupport {
         return DriverManager.getConnection(jdbcUrl(postgres, databaseName), postgres.getUsername(), postgres.getPassword());
     }
 
-    private static String jdbcUrl(PostgreSQLContainer<?> postgres, String databaseName) {
+    private static String jdbcUrl(PostgreSQLContainer postgres, String databaseName) {
         return "jdbc:postgresql://" + postgres.getHost() + ":" + postgres.getMappedPort(5432) + "/" + databaseName;
     }
 
