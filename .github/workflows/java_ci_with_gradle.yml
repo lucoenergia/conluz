@@ -30,16 +30,19 @@ jobs:
       with:
         java-version: '17'
         distribution: 'zulu'
-        cache: 'gradle'
+
+    # Caches the Gradle User Home in separate entries (dependencies, wrapper, transforms) and restores the closest
+    # previous cache, so a change to build.gradle downloads only what changed. setup-java's cache was keyed on the
+    # build files as a whole: every change to them downloaded everything again. Main writes the cache; pull requests
+    # only read it (the action's default).
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@v6
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
     - name: Build with Gradle
       run: ./gradlew clean build --info
-      # uses: gradle/gradle-build-action@bd5760595778326ba7f1441bcf7e88b49de61a25 # v2.6.0
-      # with:
-      #   arguments: build
 
     - name: Publish test report
       if: ${{ !cancelled() }}
