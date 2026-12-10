@@ -1,6 +1,5 @@
 package org.lucoenergia.conluz.infrastructure.admin.user.platformadmin.invitation;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.mail.internet.MimeMessage;
 import org.lucoenergia.conluz.domain.admin.user.UserMother;
 import org.lucoenergia.conluz.domain.admin.user.token.OneTimeTokenPurpose;
@@ -9,6 +8,7 @@ import org.lucoenergia.conluz.infrastructure.admin.community.membership.accept.B
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.JsonNode;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;

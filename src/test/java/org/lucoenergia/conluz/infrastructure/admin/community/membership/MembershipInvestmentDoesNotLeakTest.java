@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * A membership's investment is personal financial data. It is exposed by exactly one endpoint --
@@ -184,7 +184,7 @@ class MembershipInvestmentDoesNotLeakTest extends BaseControllerTest {
 
     private void assertNoInvestmentIn(JsonNode node, String payload) {
         if (node.isObject()) {
-            node.fields().forEachRemaining(field -> {
+            node.properties().forEach(field -> {
                 if (field.getKey().toLowerCase(Locale.ROOT).contains("investment")
                         && !field.getValue().isBoolean()) {
                     fail("the payload carries an investment field that is not a mere permission: "

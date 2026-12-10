@@ -1,12 +1,12 @@
 package org.lucoenergia.conluz.infrastructure.shared.web.apidocs;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.lucoenergia.conluz.infrastructure.shared.BaseControllerTest;
 import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +38,7 @@ class AddressMaxLengthApiDocsTest extends BaseControllerTest {
     @DisplayName("API-004 no request body publishes an address without a maxLength of 250")
     void noRequestBodyPublishesAnAddressWithoutTheMaximum() throws Exception {
         List<String> unbounded = new ArrayList<>();
-        document().path("components").path("schemas").fields().forEachRemaining(schema -> {
+        document().path("components").path("schemas").properties().forEach(schema -> {
             JsonNode address = schema.getValue().path("properties").path("address");
             if (schema.getKey().endsWith("Body") && !address.isMissingNode()
                     && address.path("maxLength").asInt() != 250) {

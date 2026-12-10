@@ -1,6 +1,5 @@
 package org.lucoenergia.conluz.infrastructure.admin.community.membership.invitation;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.DisplayName;
@@ -11,6 +10,7 @@ import org.lucoenergia.conluz.domain.admin.user.User;
 import org.lucoenergia.conluz.infrastructure.admin.community.MembershipStateTestSupport;
 import org.lucoenergia.conluz.infrastructure.admin.community.membership.register.BaseSendingMemberTest;
 import org.lucoenergia.conluz.infrastructure.shared.email.ReceivedEmail;
+import tools.jackson.databind.JsonNode;
 
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -345,7 +345,7 @@ class SendInvitationControllerTest extends BaseSendingMemberTest {
 
     private static Set<String> fieldNames(JsonNode node) {
         Set<String> names = new TreeSet<>();
-        Iterator<String> iterator = node.fieldNames();
+        Iterator<String> iterator = node.propertyNames().iterator();
         iterator.forEachRemaining(names::add);
         return names;
     }

@@ -21,8 +21,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.JsonNode;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -495,7 +495,7 @@ class GetAllUsersControllerTest extends BaseControllerTest {
 
     private Map<String, String> membershipsOf(User user, String authHeader) throws Exception {
         Map<String, String> memberships = new HashMap<>();
-        Iterator<Map.Entry<String, JsonNode>> fields = rowOf(user, authHeader).get("memberships").fields();
+        Iterator<Map.Entry<String, JsonNode>> fields = rowOf(user, authHeader).get("memberships").properties().iterator();
         while (fields.hasNext()) {
             Map.Entry<String, JsonNode> field = fields.next();
             memberships.put(field.getKey(), field.getValue().asText());

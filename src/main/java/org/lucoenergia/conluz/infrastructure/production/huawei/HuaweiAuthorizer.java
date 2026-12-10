@@ -1,7 +1,5 @@
 package org.lucoenergia.conluz.infrastructure.production.huawei;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.*;
 import org.lucoenergia.conluz.domain.production.huawei.HuaweiConfig;
 import org.lucoenergia.conluz.domain.production.huawei.get.GetHuaweiConfigRepository;
@@ -10,6 +8,8 @@ import org.lucoenergia.conluz.infrastructure.shared.web.rest.ConluzRestClientBui
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.util.HashMap;
@@ -56,7 +56,7 @@ public class HuaweiAuthorizer implements Authorizer {
                     objectMapper.writeValueAsString(map),
                     okhttp3.MediaType.parse(String.join(";", List.of(MediaType.APPLICATION_JSON_VALUE, "charset=UTF-8")))
             );
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new HuaweiException("Error generating body to get auth token", e);
         }
 

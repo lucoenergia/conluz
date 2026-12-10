@@ -1,8 +1,9 @@
 package org.lucoenergia.conluz.infrastructure.shared.web;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 
@@ -17,8 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public final class KWhJson {
 
-    private static final ObjectMapper DECIMAL_READER = new ObjectMapper()
-            .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+    private static final ObjectMapper DECIMAL_READER = JsonMapper.builder()
+            .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+            .build();
 
     private KWhJson() {
     }

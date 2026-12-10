@@ -1,13 +1,12 @@
 package org.lucoenergia.conluz.infrastructure.shared.error;
 
 import ch.qos.logback.classic.Level;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.infrastructure.admin.user.auth.throttle.LogCapture;
 import org.springframework.context.MessageSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -25,7 +24,7 @@ class GlobalExceptionFilterTest {
     void anUnexpectedFailure_isAnswered500_andLoggedOnceAtErrorWithItsStackTrace() throws Exception {
         MessageSource messageSource = mock(MessageSource.class);
         when(messageSource.getMessage(eq("error.unexpected"), any(), any())).thenReturn("Unexpected error");
-        GlobalExceptionFilter filter = new GlobalExceptionFilter(new ObjectMapper().registerModule(new JavaTimeModule()),
+        GlobalExceptionFilter filter = new GlobalExceptionFilter(new ObjectMapper(),
                 new ErrorBuilder(messageSource, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)));
         MockHttpServletResponse response = new MockHttpServletResponse();
 

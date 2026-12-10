@@ -1,6 +1,5 @@
 package org.lucoenergia.conluz.infrastructure.admin.community.membership.accept;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.DisplayName;
@@ -12,6 +11,7 @@ import org.lucoenergia.conluz.infrastructure.shared.email.ReceivedEmail;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.JsonNode;
 
 import java.sql.Timestamp;
 import java.time.Duration;

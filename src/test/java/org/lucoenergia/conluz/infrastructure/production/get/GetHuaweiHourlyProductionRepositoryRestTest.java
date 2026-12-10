@@ -1,6 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.production.get;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import okhttp3.Call;
 import okhttp3.OkHttpClient;
 import okhttp3.Response;

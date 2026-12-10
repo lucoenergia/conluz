@@ -1,5 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.admin.community.contact;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.lucoenergia.conluz.domain.admin.community.contact.ContactChannelDraft;
 import org.lucoenergia.conluz.domain.admin.community.contact.ContactChannelType;
@@ -36,6 +37,8 @@ public class ContactChannelBody {
             + "if it has none.", example = "Ask for the treasurer.", maxLength = 500, types = {"string", "null"})
     private String notes;
 
+    // Jackson binds through this constructor and the setters, never through the other one (#679)
+    @JsonCreator
     public ContactChannelBody() {
     }
 

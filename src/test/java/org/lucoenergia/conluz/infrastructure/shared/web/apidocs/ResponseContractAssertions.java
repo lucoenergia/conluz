@@ -1,8 +1,8 @@
 package org.lucoenergia.conluz.infrastructure.shared.web.apidocs;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -218,7 +218,7 @@ public final class ResponseContractAssertions {
 
     private static List<String> fieldNames(JsonNode node) {
         List<String> names = new ArrayList<>();
-        Iterator<String> iterator = node.fieldNames();
+        Iterator<String> iterator = node.propertyNames().iterator();
         iterator.forEachRemaining(names::add);
         return names;
     }

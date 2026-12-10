@@ -1,16 +1,16 @@
 package org.lucoenergia.conluz.domain.admin.supply;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 class DatadisSupplyTest {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Test
-    void testDeserializeWithAllKnownFields() throws JsonProcessingException {
+    void testDeserializeWithAllKnownFields() throws JacksonException {
         // Arrange
         String json = """
                 {
@@ -45,7 +45,7 @@ class DatadisSupplyTest {
     }
 
     @Test
-    void testDeserializeWithUnknownFields() throws JsonProcessingException {
+    void testDeserializeWithUnknownFields() throws JacksonException {
         // Arrange - JSON with extra unknown fields including provinceCode
         String json = """
                 {
@@ -83,7 +83,7 @@ class DatadisSupplyTest {
     }
 
     @Test
-    void testDeserializeWithPartialFields() throws JsonProcessingException {
+    void testDeserializeWithPartialFields() throws JacksonException {
         // Arrange - JSON with only essential fields
         String json = """
                 {
@@ -136,7 +136,7 @@ class DatadisSupplyTest {
     }
 
     @Test
-    void testDeserializeWithNullValues() throws JsonProcessingException {
+    void testDeserializeWithNullValues() throws JacksonException {
         // Arrange - JSON with explicit null values
         String json = """
                 {

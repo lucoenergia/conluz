@@ -1,6 +1,5 @@
 package org.lucoenergia.conluz.infrastructure.admin.community.access.platformadmin;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -175,7 +175,7 @@ class PlatformAdminPersonalDataSweepTest extends BaseRegisterMemberTest {
         JsonNode document = objectMapper.readTree(mockMvc.perform(get("/api-docs")).andReturn().getResponse()
                 .getContentAsString());
         List<Map.Entry<String, JsonNode>> reads = new ArrayList<>();
-        Iterator<Map.Entry<String, JsonNode>> paths = document.get("paths").fields();
+        Iterator<Map.Entry<String, JsonNode>> paths = document.get("paths").properties().iterator();
         while (paths.hasNext()) {
             Map.Entry<String, JsonNode> path = paths.next();
             if (path.getValue().has("get")) {

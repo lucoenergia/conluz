@@ -1,9 +1,9 @@
 package org.lucoenergia.conluz.domain.consumption.datadis;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 class DatadisConsumptionTest {
 
@@ -92,7 +92,7 @@ class DatadisConsumptionTest {
      * and unknown fields from Datadis API are silently ignored.
      */
     @Test
-    void testDeserializeWithUnknownFields() throws JsonProcessingException {
+    void testDeserializeWithUnknownFields() throws JacksonException {
         // Arrange - JSON with extra unknown fields
         String json = """
                 {

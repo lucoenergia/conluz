@@ -1,10 +1,10 @@
 package org.lucoenergia.conluz.infrastructure.admin.supply.consumption;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.infrastructure.shared.BaseControllerTest;
 import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -140,10 +140,10 @@ class GetSupplyConsumptionSeriesControllerApiDocsTest extends BaseControllerTest
         JsonNode content = document.path("paths")
                 .path(String.format(SERIES_PATH, granularity))
                 .path("get").path("responses").path("200").path("content");
-        assertTrue(content.fieldNames().hasNext(),
+        assertTrue(!content.propertyNames().isEmpty(),
                 () -> "No 200 content documented for the " + granularity + " series");
 
-        JsonNode schema = content.get(content.fieldNames().next()).path("schema");
+        JsonNode schema = content.get(content.propertyNames().iterator().next()).path("schema");
         return schema.path("items").path("$ref").asText();
     }
 

@@ -2,7 +2,7 @@ package org.lucoenergia.conluz.infrastructure.admin.supply.consumption;
 
 import org.lucoenergia.conluz.domain.shared.UserPersonalId;
 import org.lucoenergia.conluz.domain.admin.supply.transfer.TransferSupplyOwnershipService;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;

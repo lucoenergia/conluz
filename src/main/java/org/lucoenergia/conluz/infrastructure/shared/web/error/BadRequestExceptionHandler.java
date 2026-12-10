@@ -1,8 +1,5 @@
 package org.lucoenergia.conluz.infrastructure.shared.web.error;
 
-import com.fasterxml.jackson.databind.exc.InvalidFormatException;
-import com.fasterxml.jackson.databind.exc.InvalidNullException;
-import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.Size;
@@ -24,6 +21,9 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import tools.jackson.databind.exc.InvalidFormatException;
+import tools.jackson.databind.exc.InvalidNullException;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
 import java.time.OffsetDateTime;
 import java.util.*;
@@ -233,7 +233,7 @@ public class BadRequestExceptionHandler {
         } else if (e.getCause() instanceof InvalidFormatException invalidValueException) {
             Optional<String> fieldName = invalidValueException.getPath() != null &&
                     !invalidValueException.getPath().isEmpty() ?
-                    Optional.of(invalidValueException.getPath().get(0).getFieldName()) : Optional.empty();
+                    Optional.of(invalidValueException.getPath().get(0).getPropertyName()) : Optional.empty();
 
             if (fieldName.isPresent()) {
                 message = messageSource.getMessage(

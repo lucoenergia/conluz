@@ -1,6 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.datadis.get;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import okhttp3.*;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;

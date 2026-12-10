@@ -1,6 +1,5 @@
 package org.lucoenergia.conluz.infrastructure.admin.community.membership.register;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.lucoenergia.conluz.domain.admin.community.Community;
@@ -11,6 +10,7 @@ import org.lucoenergia.conluz.domain.shared.UserPersonalId;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.JsonNode;
 
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -142,8 +142,8 @@ class ImportMembersControllerTest extends BaseSendingMemberTest {
         JsonNode forExisting = response.get("rows").get(1);
         assertThat(forNew.get("line").asInt()).isEqualTo(2);
         assertThat(forExisting.get("line").asInt()).isEqualTo(3);
-        ((com.fasterxml.jackson.databind.node.ObjectNode) forNew).remove("line");
-        ((com.fasterxml.jackson.databind.node.ObjectNode) forExisting).remove("line");
+        ((tools.jackson.databind.node.ObjectNode) forNew).remove("line");
+        ((tools.jackson.databind.node.ObjectNode) forExisting).remove("line");
         assertThat(forExisting).isEqualTo(forNew);
         assertThat(forNew.get("outcome").asText()).isEqualTo("REGISTERED");
 
@@ -737,8 +737,8 @@ class ImportMembersControllerTest extends BaseSendingMemberTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString()).get("rows");
 
-        ((com.fasterxml.jackson.databind.node.ObjectNode) results.get(0)).remove("line");
-        ((com.fasterxml.jackson.databind.node.ObjectNode) results.get(1)).remove("line");
+        ((tools.jackson.databind.node.ObjectNode) results.get(0)).remove("line");
+        ((tools.jackson.databind.node.ObjectNode) results.get(1)).remove("line");
         assertThat(results.get(1)).isEqualTo(results.get(0));
         assertThat(results.get(1).get("code").asText()).isEqualTo("USER_PERSONAL_ID_INVALID");
         assertThat(accountRow(stored)).isEqualTo(accountBefore);
@@ -902,7 +902,7 @@ class ImportMembersControllerTest extends BaseSendingMemberTest {
 
     private static List<String> fieldNames(JsonNode node) {
         List<String> names = new ArrayList<>();
-        node.fieldNames().forEachRemaining(names::add);
+        node.propertyNames().forEach(names::add);
         return names;
     }
 }

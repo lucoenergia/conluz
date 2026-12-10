@@ -35,7 +35,6 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-liquibase'
-    implementation 'org.springframework.boot:spring-boot-jackson2'
     // Renders the emails (#672). Not the starter, nor Spring Boot's Thymeleaf module: emails are the only templates,
     // and without that module's auto-configuration no web view is ever resolved (see ConLuzApplication).
     implementation 'org.thymeleaf:thymeleaf-spring6'

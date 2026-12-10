@@ -1,7 +1,7 @@
 package org.lucoenergia.conluz.infrastructure.production.sharingagreement.observation;
 
 import org.lucoenergia.conluz.infrastructure.shared.CommunityTestDataCleanup;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

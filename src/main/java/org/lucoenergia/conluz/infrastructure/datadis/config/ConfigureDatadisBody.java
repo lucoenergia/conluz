@@ -1,5 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.datadis.config;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -32,6 +33,7 @@ public class ConfigureDatadisBody {
      * Jackson binds through this constructor and the setters, so an absent property is never set and keeps
      * its {@code null}, while an explicit {@code null} reaches {@link JsonSetter#nulls()}.
      */
+    @JsonCreator
     public ConfigureDatadisBody() {
     }
 

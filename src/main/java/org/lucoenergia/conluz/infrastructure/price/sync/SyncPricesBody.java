@@ -1,5 +1,6 @@
 package org.lucoenergia.conluz.infrastructure.price.sync;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 
@@ -18,6 +19,8 @@ public class SyncPricesBody {
     @NotNull
     private LocalDate endDate;
 
+    // Jackson binds through this constructor and the setters, never through the other one (#679)
+    @JsonCreator
     public SyncPricesBody() {
     }
 
