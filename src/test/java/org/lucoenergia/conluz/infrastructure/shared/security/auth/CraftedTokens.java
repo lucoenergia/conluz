@@ -152,6 +152,11 @@ public class CraftedTokens {
         return encode("this is not json") + "." + segments[1] + "." + segments[2];
     }
 
+    public String claimsNotJson(UUID userId) {
+        String[] segments = valid(userId).split("\\.");
+        return segments[0] + "." + encode("{\"sub\": }") + "." + segments[2];
+    }
+
     private static void withClaims(JwtBuilder builder, UUID userId, Instant issuedAt, Instant expiration) {
         builder.setSubject(userId.toString())
                 .setId(UUID.randomUUID().toString())

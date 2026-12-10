@@ -27,6 +27,7 @@ import java.util.function.Function;
 public class JwtAuthRepository implements AuthRepository {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(JwtAuthRepository.class);
+    private static final JwtJsonDeserializer JSON = new JwtJsonDeserializer();
 
     private final JwtConfiguration jwtConfiguration;
     private final Clock clock;
@@ -159,7 +160,8 @@ public class JwtAuthRepository implements AuthRepository {
         Key key = getKey();
         try {
             return Jwts
-                    .parserBuilder().setSigningKey(key).setClock(() -> Date.from(clock.instant())).build()
+                    .parserBuilder().deserializeJsonWith(JSON)
+                    .setSigningKey(key).setClock(() -> Date.from(clock.instant())).build()
                     .parseClaimsJws(token.getToken()).getBody();
         } catch (JwtException | IllegalArgumentException e) {
             throw new InvalidTokenException(reasonFor(e), verifiedSubjectOf(e));
