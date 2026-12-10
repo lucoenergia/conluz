@@ -69,6 +69,15 @@ dependencies {
     testImplementation('com.icegreen:greenmail:2.1.14') {
         exclude group: 'junit', module: 'junit'
     }
+
+    constraints {
+        implementation('org.msgpack:msgpack-core') {
+            version { require '0.9.12' }
+            because 'Dependabot alert 4 (GHSA-cw39-r4h6-8j3x, fixed in 0.9.11): influxdb-java 2.25 brings 0.9.8; ' +
+                    '0.9.12 is the latest of the same line (#684). Remove when influxdb-java brings a fixed ' +
+                    'msgpack-core, or when influxdb-java is replaced.'
+        }
+    }
 }
 
 // Tests that depend on today's date never run in the regular build, where a date must never break an unrelated
