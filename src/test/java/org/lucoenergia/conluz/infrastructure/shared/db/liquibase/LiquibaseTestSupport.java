@@ -23,6 +23,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Drives the real changelog through Liquibase's command API (not Spring Boot autoconfiguration), so a
@@ -37,10 +39,7 @@ final class LiquibaseTestSupport {
     }
 
     static int oneBasedCountUpTo(String changesetId) throws Exception {
-        ClassLoaderResourceAccessor resourceAccessor = new ClassLoaderResourceAccessor();
-        ChangeLogParser parser = ChangeLogParserFactory.getInstance().getParser(CHANGELOG_PATH, resourceAccessor);
-        DatabaseChangeLog changeLog = parser.parse(CHANGELOG_PATH, new ChangeLogParameters(), resourceAccessor);
-        List<ChangeSet> changeSets = changeLog.getChangeSets();
+        List<ChangeSet> changeSets = parseChangeLog().getChangeSets();
         for (int i = 0; i < changeSets.size(); i++) {
             if (changeSets.get(i).getId().equals(changesetId)) {
                 return i + 1;
@@ -48,6 +47,17 @@ final class LiquibaseTestSupport {
         }
         throw new IllegalStateException("Changeset id '" + changesetId + "' was not found in " + CHANGELOG_PATH
                 + " -- this test's boundary constant is stale and must be updated to match the changelog.");
+    }
+
+    /**
+     * Every changeset of the changelog, as {@code <id> by <author>}.
+     */
+    static Set<String> changeSetIdsAndAuthors() throws Exception {
+        Set<String> changeSets = new TreeSet<>();
+        for (ChangeSet changeSet : parseChangeLog().getChangeSets()) {
+            changeSets.add(changeSet.getId() + " by " + changeSet.getAuthor());
+        }
+        return changeSets;
     }
 
     static void applyUpToChangeSet(Connection connection, String changesetId) throws Exception {
@@ -122,6 +132,12 @@ final class LiquibaseTestSupport {
                     ? new String[]{"total_power", power}
                     : new String[]{"peak_power_kwp, nominal_power_kw", power + ", " + power};
         }
+    }
+
+    private static DatabaseChangeLog parseChangeLog() throws Exception {
+        ClassLoaderResourceAccessor resourceAccessor = new ClassLoaderResourceAccessor();
+        ChangeLogParser parser = ChangeLogParserFactory.getInstance().getParser(CHANGELOG_PATH, resourceAccessor);
+        return parser.parse(CHANGELOG_PATH, new ChangeLogParameters(), resourceAccessor);
     }
 
     private static int appliedChangeSetCount(Connection connection) throws SQLException {
