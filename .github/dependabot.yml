@@ -45,3 +45,7 @@ updates:
       docker-security:
         applies-to: security-updates
         patterns: ["*"]
+    ignore:
+      # A Java major upgrade changes the Gradle toolchain, CI and the image together: a planned change, not a weekly bump (#685)
+      - dependency-name: "eclipse-temurin"
+        update-types: ["version-update:semver-major"]
