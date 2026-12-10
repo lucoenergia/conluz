@@ -376,7 +376,7 @@ Please make sure to update tests as appropriate.
 
 ## License
 
-This project is licensed under the [Apache 2 License](https://www.apache.org/licenses/LICENSE-2.0).
+This project is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0).
 
 ## Contact
 
