@@ -12,3 +12,7 @@
 #   again, so an accepted finding is reviewed instead of being hidden forever.
 # - The reason is mandatory and says why the finding is accepted, with the issue that tracks it.
 # - Entries are decided by the maintainer. The workflows fail if an entry lacks exp: or a reason.
+
+CVE-2026-140044 exp:2027-01-07  # busybox, busybox-binsh, ssl_client: no fixed eclipse-temurin 17 JRE Alpine tag yet (#685)
+CVE-2026-107494 exp:2027-01-07  # libssl3, libcrypto3, openssl: no fixed eclipse-temurin 17 JRE Alpine tag yet (#685)
+CVE-2026-124709 exp:2027-01-07  # libssl3, libcrypto3, openssl: no fixed eclipse-temurin 17 JRE Alpine tag yet (#685)
