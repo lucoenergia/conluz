@@ -95,6 +95,15 @@ both versions and stays.
 - **A third-party answer is read with the application's mapper**, which refuses unknown properties: a model read from
   a provider carries `@JsonIgnoreProperties(ignoreUnknown = true)`, or the answer is read as a tree.
 
+## Dependency versions
+
+A transitive dependency whose version has a known vulnerability, and that Spring Boot does not manage, is raised with
+an entry in the `constraints` block of `build.gradle` (`version { require '…' }`). Its `because` names the Dependabot
+alert, the issue and the condition for removing the entry. Never use `resolutionStrategy.force`, an exclusion or a
+redeclared direct dependency instead. An alert on the Gradle build plugin classpath (`./gradlew buildEnvironment`)
+is not constrained, because nothing there is shipped. The maintainer dismisses it in Dependabot, with a reason. An
+agent never dismisses an alert.
+
 ## Configuration
 
 ### Required Environment Variables
