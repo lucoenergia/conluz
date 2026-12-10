@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.Set;
 import java.util.TreeSet;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
@@ -30,6 +31,13 @@ class LiquibaseStartupIntegrationTest extends BaseIntegrationTest {
     void liquibaseRunsWhenTheApplicationStarts() {
         assertFalse(context.getBeansOfType(SpringLiquibase.class).isEmpty(),
                 "The application context has no SpringLiquibase bean: Liquibase does not run on startup");
+    }
+
+    @Test
+    void liquibaseSendsNoUsageDataToLiquibase() {
+        assertThat(context.getBeansOfType(SpringLiquibase.class).values())
+                .isNotEmpty()
+                .allSatisfy(liquibase -> assertThat(liquibase.getAnalyticsEnabled()).isFalse());
     }
 
     @Test
