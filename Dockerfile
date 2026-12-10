@@ -11,11 +11,14 @@
 #   for Tomcat's base and multipart temp directories.
 # - TZ=UTC keeps the JVM default zone at UTC, as the previous base image's Etc/UTC did. @Scheduled
 #   crons declared without a zone depend on it; without TZ an Alpine image defaults to GMT.
-FROM eclipse-temurin:17.0.21_9-jre-alpine
+FROM eclipse-temurin:17.0.21.1_2-jre-alpine
 
 ENV TZ=UTC
 
-RUN addgroup -S -g 10001 conluz \
+# gnupg comes with the base image and nothing in the image uses it at runtime: the application runs no external
+# process and the ENTRYPOINT runs java directly. Removing it also removes sqlite-libs and its CVEs (#685).
+RUN apk del --no-cache gnupg \
+    && addgroup -S -g 10001 conluz \
     && adduser -S -D -H -u 10001 -G conluz conluz
 
 # Tries to find a .jar file from within the build/libs directory from the current path.
