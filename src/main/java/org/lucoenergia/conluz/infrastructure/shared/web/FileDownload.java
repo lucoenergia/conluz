@@ -9,7 +9,7 @@ import org.springframework.http.ResponseEntity;
 /**
  * A file answered as a download, with its own media type.
  *
- * <p>The application forces UTF-8 on every response ({@code server.servlet.encoding.force}), which would label a
+ * <p>The application forces UTF-8 on every response ({@code spring.servlet.encoding.force}), which would label a
  * binary file {@code application/zip;charset=UTF-8}. The forced encoding is cleared here, so a file carries a charset
  * only when its media type names one, as {@code text/csv;charset=UTF-8} does. It is cleared only once the file has
  * been produced, so an error answered instead still gets the forced UTF-8.
