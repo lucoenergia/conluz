@@ -2,6 +2,11 @@
 
 Read this before writing or changing any database migration. The changelogs live in `src/main/resources/db/liquibase/`.
 
+The migrations run on Liquibase 5, at the version Spring Boot manages, when the application starts. Liquibase 5 is
+licensed under FSL-1.1-ALv2 (ADR-0011). Liquibase does not promise that an older version reads what a newer one
+wrote: going back to a release on an older Liquibase is supported only by restoring a backup taken before the
+upgrade.
+
 ## Files and changesets
 
 - **One changeset per file**, under `changelogs/`. The changeset `id` equals the file name without extension, in `snake_case` describing the change (for example `add_disabled_at_to_users`).

@@ -47,7 +47,7 @@ Conluz uses a relational database mainly to store information about users and su
 
 So, to be able to use it, you need to have up and running a PostgreSQL database. 
 
-You don't need to do an extra effort of creating all the table manually, because Conluz will do that for you during its bootstrap. Every time the app starts, will apply all the necessary changes to the database transparently using [Liquibase](https://www.liquibase.org/) changesets.
+You don't need to do an extra effort of creating all the table manually, because Conluz will do that for you during its bootstrap. Every time the app starts, will apply all the necessary changes to the database transparently using [Liquibase](https://www.liquibase.org/) changesets. Liquibase 5 is licensed under the [Functional Source License (FSL-1.1-ALv2)](https://fsl.software/), not under an OSI-approved licence; see [ADR-0011](docs/architecture/adr/0011-use-liquibase-5-under-the-functional-source-license.md).
 
 > **Note:**
 >
