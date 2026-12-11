@@ -157,14 +157,21 @@ InfluxDB (port 8087) with anonymized data. Bring those up first (see conluz-infr
 setup), then from this repo run:
 
 ```bash
+make help   # list the available commands
 make run    # ./gradlew bootRun --args='--spring.profiles.active=local'
-make debug  # same, with the JVM debug port open for attaching a debugger
+make debug  # same, waiting for a debugger to attach on port 5005
 ```
 
 Both targets activate the `local` Spring profile (`src/main/resources/application-local.properties`),
 which points at those services using `luz`/`blank` on both — a fixed, non-secret local dev
 convention, not a credential to protect (see [Already existing InfluxDB
 installation](#already-existing-influxdb-installation) above for the same convention).
+
+To configure anything the profile leaves unset, such as email or the operator contact, pass an env
+file: `make run ENV_FILE=deploy/.env`. Every variable in it is exported, and overrides the profile
+wherever both set the same property — including `SPRING_DATASOURCE_URL`, `SPRING_INFLUXDB_*` and
+`CONLUZ_JWT_SECRET_KEY`, so they must point at your local services. Quote values that contain spaces.
+Without `ENV_FILE`, nothing is loaded.
 
 > **Note:**
 >
