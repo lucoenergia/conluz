@@ -1,0 +1,19 @@
+---
+kind: action
+phase: pre
+required: true
+title:
+issue: lucoenergia/conluz#1
+---
+
+## Why
+
+The backend refuses to start without it.
+
+## Steps
+
+1. Add `CONLUZ_EXAMPLE=<value>` to `<your env file>`.
+
+## How to check
+
+The backend starts.
