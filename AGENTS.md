@@ -309,18 +309,19 @@ Once every work finishes on a branch, generate a PR description in english and m
 
 ### Upgrade actions
 
-Every PR description has an `## Upgrade actions` section (see `.github/pull_request_template.md`). It
-says `None`, or describes each manual step an operator must take when upgrading to the release that
-contains the PR: what to do, whether before or after the new version starts, whether it is required,
-and how to check it was done. A new, renamed, removed or newly mandatory environment variable, a data
-step that Liquibase does not do, and a deployment-order constraint are all upgrade actions; a Liquibase
-migration that runs on startup is not. An action that is not `None` is registered in the private
-`lucoenergia/conluz-infra` repository under `docs/deployment/upgrade-actions/`, following
-[that directory's README](https://github.com/lucoenergia/conluz-infra/blob/main/docs/deployment/upgrade-actions/README.md),
-keyed by the first release that contains the change.
+Every PR description has an `## Upgrade actions` section (see `.github/pull_request_template.md`). It says
+`None`, optionally followed by a short reason on the same line, or names the file of every upgrade-action entry
+the PR adds under `docs/upgrade-actions/`, one per action. An upgrade action is a manual step an operator takes
+when upgrading: a new, renamed, removed or newly mandatory environment variable, a data step that Liquibase does
+not do, or a deployment-order constraint; a Liquibase migration that runs on startup is not one. The format of an
+entry, how its version is derived from Git, constraints with `conluz-web`, and the guard action required when a
+change breaks the current `conluz-web` releases are in [`docs/upgrade-actions/README.md`](docs/upgrade-actions/README.md).
+Entries are never removed or renamed, and never hold operator-specific content.
 
-The **Upgrade actions declared** check (`.github/workflows/pr-upgrade-actions.yml`) fails a PR whose
-description has no such section, or only whitespace and HTML comments in it; editing the description
-re-runs it. Dependabot PRs are exempt from the check, because their descriptions are generated. A
-dependency bump that does need an operator step must still declare it in its description, and review
-is what catches one that does not.
+The **Upgrade actions declared** check (`.github/workflows/pr-upgrade-actions.yml`) fails a PR whose section is
+missing or empty, is `None` while the PR adds an entry, is not `None` while it adds none, or does not name an
+entry it adds; it also fails a PR that removes or renames an entry, or adds or changes one that the validator
+(`.github/scripts/upgrade-actions/validate.sh`) refuses. Editing the description re-runs it. A PR that adds an
+entry gets the `breaking` label automatically (`pr-upgrade-actions-label.yml`). Dependabot PRs are exempt from
+the check, because their descriptions are generated. A dependency bump that does need an operator step must
+still declare it, and review is what catches one that does not.
