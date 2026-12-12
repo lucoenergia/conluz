@@ -11,7 +11,7 @@
 #   version already on the base branch.
 # - The pull request's file names are read through the API, written to a file and only ever compared as text.
 # - Event values reach the shell only through `env:`, never as `${{ }}` inside `run:`.
-# - The token can write to pull requests and nothing else.
+# - The token can write to pull requests and nothing else. It can also read contents, for the base checkout.
 #
 # The file list comes from the "list pull request files" API, which returns at most 3000 files.
 name: PR upgrade-actions label
@@ -21,6 +21,7 @@ on:
     types: [opened, edited, reopened, synchronize]
 
 permissions:
+  contents: read
   pull-requests: write
 
 concurrency:

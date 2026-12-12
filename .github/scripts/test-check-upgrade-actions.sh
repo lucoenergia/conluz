@@ -321,8 +321,8 @@ status=0
 output="$(bash "$ENTRIES" 2>&1)" || status=$?
 check_result fail "entries.sh needs its arguments" "$status" "$output" "usage: entries.sh added <file list>"
 
-# The labelling workflow: pull_request_target, a token that can only write to pull requests, never the pull
-# request's code, and labels only ever added.
+# The labelling workflow: pull_request_target, a token that can read contents and write only to pull requests,
+# never the pull request's code, and labels only ever added.
 readonly LABEL_WORKFLOW="$script_dir/../workflows/pr-upgrade-actions-label.yml"
 lacks() {
   ! grep -qiE "$1" "$2"
@@ -339,9 +339,9 @@ label_check() {
 label_check "runs on pull_request_target" grep -qxF '  pull_request_target:' "$LABEL_WORKFLOW"
 label_check "runs when a pull request is opened, edited, reopened or synchronized" \
   grep -qxF '    types: [opened, edited, reopened, synchronize]' "$LABEL_WORKFLOW"
-label_check "has pull-requests: write and no other permission" \
-  test "$(sed -n '/^permissions:/,/^[^[:space:]]/p' "$LABEL_WORKFLOW" | grep -E '^[[:space:]]+[a-z-]+:')" \
-  = '  pull-requests: write'
+label_check "has exactly contents: read and pull-requests: write" \
+  test "$(sed -n '/^permissions:/,/^[^[:space:]]/p' "$LABEL_WORKFLOW" | grep -E '^[[:space:]]+[a-z-]+:' | sort)" \
+  = $'  contents: read\n  pull-requests: write'
 # shellcheck disable=SC2016 # the workflow expression is matched as text
 label_check "checks out the base commit" \
   grep -qF 'ref: ${{ github.event.pull_request.base.sha }}' "$LABEL_WORKFLOW"
