@@ -1,5 +1,5 @@
-# Lints and tests the script behind the "Upgrade actions declared" check (#503), on pull requests that
-# change it or its workflows.
+# Lints and tests the scripts behind the "Upgrade actions declared" check and the upgrade-action registry
+# (#503, #689), on pull requests that change them, their workflows or the registry.
 #
 # This is a separate workflow because of its path filter: the check itself must run on every pull
 # request, or a required check would wait forever on the ones that do not touch these paths.
@@ -10,6 +10,8 @@ on:
     paths:
       - '.github/scripts/**'
       - '.github/workflows/pr-upgrade-actions*.yml'
+      - '.github/pull_request_template.md'
+      - 'docs/upgrade-actions/**'
 
 permissions:
   contents: read
@@ -26,7 +28,13 @@ jobs:
           persist-credentials: false
 
       - name: Lint the scripts
-        run: shellcheck .github/scripts/*.sh
+        run: shellcheck -x .github/scripts/*.sh .github/scripts/upgrade-actions/*.sh
 
-      - name: Run the tests
+      - name: Test the validator
+        run: bash .github/scripts/upgrade-actions/test-validate.sh
+
+      - name: Test the check
         run: bash .github/scripts/test-check-upgrade-actions.sh
+
+      - name: Validate the registry
+        run: bash .github/scripts/upgrade-actions/validate.sh --component conluz --all docs/upgrade-actions
