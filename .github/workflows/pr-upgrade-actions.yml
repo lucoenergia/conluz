@@ -1,15 +1,22 @@
-# Fails a pull request whose description does not declare its upgrade actions (#503): every PR has an
-# "## Upgrade actions" section saying "None", or the manual step an operator must take, which is then
-# registered in lucoenergia/conluz-infra. See the "PR description" section of AGENTS.md.
+# Fails a pull request whose description does not declare its upgrade actions, or whose declaration does not
+# agree with the registry entries it adds (#503, #689): every PR has an "## Upgrade actions" section saying
+# "None", or naming the entries it adds under docs/upgrade-actions/. The rules are in
+# docs/upgrade-actions/README.md; the "breaking" label is added by pr-upgrade-actions-label.yml.
 #
 # The job runs again when the description is edited, so fixing it needs no new commit.
+#
+# The file list comes from the "list pull request files" API, which returns at most 3000 files: a larger pull
+# request is checked against its first 3000.
 #
 # Security: the description is written by whoever opens the pull request.
 # - The trigger is `pull_request`, never `pull_request_target`: the job runs with a read-only token and
 #   no secrets, also for pull requests from forks.
 # - The description reaches the script only through the PR_BODY environment variable. Never use
 #   `${{ github.event.pull_request.body }}` inside a `run:` block: it would be pasted into the shell
-#   script before it runs, and a description containing `$(...)` would execute.
+#   script before it runs, and a description containing `$(...)` would execute. The same holds for every
+#   other event value, such as the PR number.
+# - The file names are written by the pull request too: the script reads them from a file and only ever
+#   compares them as text.
 # - The job runs the pull request's own copy of the script, so a pull request that changes it is
 #   checked by its changed version; reviewing changes to .github/ is what guards against that.
 #
@@ -27,6 +34,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: pr-upgrade-actions-${{ github.event.pull_request.number }}
@@ -44,7 +52,18 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: List the files the pull request changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --paginate \
+            --jq '.[] | [.status, .filename, (.previous_filename // "")] | @tsv' > "${RUNNER_TEMP}/pr-files.tsv"
+
       - name: Check the Upgrade actions section
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_FILES: ${{ runner.temp }}/pr-files.tsv
+          COMPONENT: conluz
         run: bash .github/scripts/check-upgrade-actions.sh

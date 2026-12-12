@@ -8,9 +8,15 @@ readonly CHECK="$script_dir/check-upgrade-actions.sh"
 readonly TEMPLATE="$script_dir/../pull_request_template.md"
 readonly NO_HEADING="has no '## Upgrade actions' section"
 readonly EMPTY="section of the pull request description is empty"
+readonly NO_ENTRY="is not None, but the pull request adds no entry under docs/upgrade-actions/"
 
 work_dir="$(mktemp -d)"
 trap 'rm -rf "$work_dir"' EXIT
+
+# The check reads the pull request's file list and its component from the environment. Unless a test says
+# otherwise, the pull request changes no file.
+: > "$work_dir/no-files.tsv"
+export PR_FILES="$work_dir/no-files.tsv" COMPONENT=conluz
 
 failures=0
 total=0
@@ -68,7 +74,8 @@ expect fail "several comments on one line" $'## Upgrade actions\n\n<!-- one --> 
 expect pass "text after a comment on the same line" $'## Upgrade actions\n\n<!-- instructions --> None'
 expect pass "a comment marker in inline code before the section is text (#511)" \
   $'## Decisions\n\nAn unclosed `<!--` drops everything after it.\n\n## Upgrade actions\n\nNone\n\n## How to verify\n'
-expect pass "a comment marker in the middle of a line inside the section is text" $'## Upgrade actions\n\nSee the `<!--` marker.'
+expect fail "a comment marker in the middle of a line inside the section is text" \
+  $'## Upgrade actions\n\nSee the `<!--` marker.' "$NO_ENTRY"
 expect fail "a heading inside a backtick fence does not count" \
   $'## Summary\n\n```markdown\n## Upgrade actions\nNone\n```\n' "$NO_HEADING"
 expect fail "a heading inside a tilde fence does not count" \
@@ -79,10 +86,12 @@ expect pass "None" $'## Upgrade actions\n\nNone'
 expect pass "none" $'## Upgrade actions\n\nnone'
 expect pass "None after the template comment" \
   $'## Upgrade actions\n\n'"$template_multiline_comment"$'\n\nNone\n\n## Frontend impact\n'
-expect pass "a real action description" \
-  $'## Upgrade actions\n\nBefore starting the new version, set the new mandatory variable CONLUZ_EXAMPLE. Required. Check that the backend starts.'
-expect pass "a ### subheading inside the section" $'## Upgrade actions\n\n### Before the upgrade\nSet CONLUZ_EXAMPLE.'
-expect pass "a ### subheading alone inside the section" $'## Upgrade actions\n### Before the upgrade\n'
+expect fail "a real action description" \
+  $'## Upgrade actions\n\nBefore starting the new version, set the new mandatory variable CONLUZ_EXAMPLE. Required. Check that the backend starts.' \
+  "$NO_ENTRY"
+expect fail "a ### subheading inside the section" $'## Upgrade actions\n\n### Before the upgrade\nSet CONLUZ_EXAMPLE.' \
+  "$NO_ENTRY"
+expect fail "a ### subheading alone inside the section" $'## Upgrade actions\n### Before the upgrade\n' "$NO_ENTRY"
 expect fail "content under the next ## heading does not count" \
   $'## Upgrade actions\n\n## Frontend impact\n\nRegenerate the client.' "$EMPTY"
 expect fail "content under the next # heading does not count" \
@@ -101,7 +110,7 @@ check_result fail "unset PR_BODY" "$status" "$output" "$NO_HEADING"
 marker="$work_dir/executed"
 # shellcheck disable=SC2016 # the expansions must reach the check unexpanded
 metacharacters='$(touch '"$marker"') `touch '"$marker"'` ; touch '"$marker"' && touch '"$marker"' | touch '"$marker"
-expect pass "shell metacharacters are text" $'## Upgrade actions\n\n'"$metacharacters"
+expect fail "shell metacharacters are text" $'## Upgrade actions\n\n'"$metacharacters" "$NO_ENTRY"
 expect fail "shell metacharacters outside the section are text" $'## Summary\n\n'"$metacharacters" "$NO_HEADING"
 total=$((total + 1))
 if [[ -e $marker ]]; then
