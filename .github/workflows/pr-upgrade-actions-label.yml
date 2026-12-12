@@ -1,0 +1,60 @@
+# Adds the "breaking" label to a pull request that adds an upgrade-action registry entry (#689), so it appears
+# under "Breaking / manual action on upgrade" in the release notes (.github/release.yml). What an entry is, is
+# decided by .github/scripts/upgrade-actions/entries.sh, the same script the "Upgrade actions declared" check
+# uses (pr-upgrade-actions.yml). The label is only ever added, never removed: removing it is a maintainer's call.
+#
+# Security: this workflow labels pull requests from forks too, which a `pull_request` token cannot do, so it runs
+# on `pull_request_target`, with a token that can write to pull requests. That trigger runs with the base branch's
+# workflow and token, so it must never run anything the pull request wrote:
+# - It checks out the base commit (`base.sha`), never the pull request's head or merge commit, and only
+#   .github/scripts, without persisting the token. A pull request that changes entries.sh is labelled by the
+#   version already on the base branch.
+# - The pull request's file names are read through the API, written to a file and only ever compared as text.
+# - Event values reach the shell only through `env:`, never as `${{ }}` inside `run:`.
+# - The token can write to pull requests and nothing else.
+#
+# The file list comes from the "list pull request files" API, which returns at most 3000 files.
+name: PR upgrade-actions label
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  pull-requests: write
+
+concurrency:
+  group: pr-upgrade-actions-label-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    name: Label upgrade actions
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Checkout the base commit's scripts
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Add the breaking label when the pull request adds an entry
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          files="${RUNNER_TEMP}/pr-files.tsv"
+          gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --paginate \
+            --jq '.[] | [.status, .filename, (.previous_filename // "")] | @tsv' > "$files"
+          entries="$(bash .github/scripts/upgrade-actions/entries.sh added "$files")"
+          if [[ -z $entries ]]; then
+            echo "The pull request adds no upgrade-action entry; its labels are left as they are."
+            exit 0
+          fi
+          echo "The pull request adds these upgrade-action entries:"
+          printf '%s\n' "$entries"
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels" -f 'labels[]=breaking' > /dev/null
+          echo "Added the breaking label."

@@ -294,6 +294,66 @@ else
   echo "ok:   AC9: no other repository is named in the message or the scripts"
 fi
 
+# entries.sh, run as the labelling workflow runs it, prints the entries a pull request adds.
+readonly ENTRIES="$script_dir/upgrade-actions/entries.sh"
+printf 'added\t%s\t\nmodified\t%s\t\nadded\tdocs/upgrade-actions/_template-x.md\t\nrenamed\t%s\tdocs/drafts/x.md\nremoved\t%s\t\nadded\tsrc/A.java\t\n' \
+  "$ENTRY" "$INVALID" "$CONSTRAINT" "$OLD" > "$work_dir/label.tsv"
+status=0
+output="$(bash "$ENTRIES" added "$work_dir/label.tsv" 2>&1)" || status=$?
+check_result pass "entries.sh lists the added entries" "$status" "$output" "$ENTRY"$'\n'"$CONSTRAINT"
+total=$((total + 1))
+if [[ $output == "$ENTRY"$'\n'"$CONSTRAINT" ]]; then
+  echo "ok:   entries.sh lists only the added entries"
+else
+  echo "FAIL: entries.sh lists only the added entries"
+  indent "$output"
+  failures=$((failures + 1))
+fi
+status=0
+output="$(bash "$ENTRIES" added "$work_dir/no-files.tsv" 2>&1)" || status=$?
+[[ -z $output ]] || status=1
+check_result pass "entries.sh lists nothing when no entry is added" "$status" "$output" ''
+printf 'moved\t%s\t\n' "$ENTRY" > "$work_dir/unknown.tsv"
+status=0
+output="$(bash "$ENTRIES" added "$work_dir/unknown.tsv" 2>&1)" || status=$?
+check_result fail "entries.sh fails on a status it does not know" "$status" "$output" "unknown file status: moved"
+status=0
+output="$(bash "$ENTRIES" 2>&1)" || status=$?
+check_result fail "entries.sh needs its arguments" "$status" "$output" "usage: entries.sh added <file list>"
+
+# The labelling workflow: pull_request_target, a token that can only write to pull requests, never the pull
+# request's code, and labels only ever added.
+readonly LABEL_WORKFLOW="$script_dir/../workflows/pr-upgrade-actions-label.yml"
+lacks() {
+  ! grep -qiE "$1" "$2"
+}
+label_check() {
+  total=$((total + 1))
+  if "${@:2}"; then
+    echo "ok:   label workflow: $1"
+  else
+    echo "FAIL: label workflow: $1"
+    failures=$((failures + 1))
+  fi
+}
+label_check "runs on pull_request_target" grep -qxF '  pull_request_target:' "$LABEL_WORKFLOW"
+label_check "runs when a pull request is opened, edited, reopened or synchronized" \
+  grep -qxF '    types: [opened, edited, reopened, synchronize]' "$LABEL_WORKFLOW"
+label_check "has pull-requests: write and no other permission" \
+  test "$(sed -n '/^permissions:/,/^[^[:space:]]/p' "$LABEL_WORKFLOW" | grep -E '^[[:space:]]+[a-z-]+:')" \
+  = '  pull-requests: write'
+# shellcheck disable=SC2016 # the workflow expression is matched as text
+label_check "checks out the base commit" \
+  grep -qF 'ref: ${{ github.event.pull_request.base.sha }}' "$LABEL_WORKFLOW"
+label_check "never refers to the pull request's head" \
+  lacks 'head\.(sha|ref)|head_ref|merge_commit_sha|refs/pull' "$LABEL_WORKFLOW"
+label_check "does not persist the token in the checkout" grep -qF 'persist-credentials: false' "$LABEL_WORKFLOW"
+label_check "fails on any error" grep -qF 'set -euo pipefail' "$LABEL_WORKFLOW"
+label_check "never swallows an error" lacks '\|\| *(true|:)|continue-on-error' "$LABEL_WORKFLOW"
+label_check "adds the breaking label" grep -qF "labels[]=breaking" "$LABEL_WORKFLOW"
+label_check "never removes a label" lacks 'DELETE|remove-label|--remove' "$LABEL_WORKFLOW"
+label_check "uses entries.sh to find the entries" grep -qF 'upgrade-actions/entries.sh added' "$LABEL_WORKFLOW"
+
 # conluz-web runs the three scripts at a pinned commit, from a directory outside this repository.
 readonly CONSUMER="$work_dir/consumer"
 mkdir -p "$CONSUMER/scripts/upgrade-actions" "$CONSUMER/web/docs/upgrade-actions"
