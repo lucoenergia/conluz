@@ -96,15 +96,15 @@ Closes #000
 
 ## Upgrade actions
 
-<!-- Upgrade actions: mandatory, checked by CI. Write "None", or describe each manual step an
-     operator must take when upgrading to the release that contains this PR: what to do, whether
-     before or after the new version starts, whether it is required, and how to check it was done.
-     Typical cases: a new, renamed, removed or newly mandatory environment variable; a data step
-     that Liquibase does not do; a deployment-order constraint. A Liquibase migration that runs on
-     startup needs none. When it is not "None", register it in `lucoenergia/conluz-infra` under
-     `docs/deployment/upgrade-actions/`, following that directory's README.md
-     (https://github.com/lucoenergia/conluz-infra/blob/main/docs/deployment/upgrade-actions/README.md),
-     keyed by the first release that contains the change. -->
+<!-- Upgrade actions: mandatory, checked by CI. Write "None" (optionally followed by a short reason on
+     the same line) when upgrading to the release that contains this PR needs no manual step.
+     Otherwise add one entry per action under `docs/upgrade-actions/` in this PR, following
+     `docs/upgrade-actions/README.md`, and name each entry's file name here. Typical cases: a new,
+     renamed, removed or newly mandatory environment variable; a data step that Liquibase does not
+     do; a deployment-order constraint. A Liquibase migration that runs on startup needs none. If
+     this PR breaks the current `conluz-web` releases (for example, a renamed or removed response
+     field), add the required `pre` guard action the README describes. Entries never hold
+     operator-specific content: use placeholders such as `<your env file>`. -->
 
 ## Frontend impact
 
