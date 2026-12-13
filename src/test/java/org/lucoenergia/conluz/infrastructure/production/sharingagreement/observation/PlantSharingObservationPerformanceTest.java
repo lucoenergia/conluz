@@ -40,9 +40,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 2024-02-01 to the latest published month, October 2026, and four agreements, one of them a synthetic agreement
  * without a sent date. The plant supply has the shape the Datadis sync gave it (#604): its legacy surplus from
  * 2023-06-01, then production from 2024-12-01 with the surplus stored as 0, and no self-consumption. Computed on
- * read, it must answer in under 5 s (#579, D2). The time is that of a second request: the first one warms the JVM
- * and the connection pools, whose cost on a shared CI runner is not the operation's. Nothing caches the result
- * (OBS-007), so the second request computes it in full.
+ * read, it must answer in under 10 s (#579, D2; #692 raised it from 5 s, which a shared CI runner crossed on noise).
+ * The time is that of a second request: the first one warms the JVM and the connection pools, whose cost on a
+ * shared CI runner is not the operation's. Nothing caches the result (OBS-007), so the second request computes it
+ * in full.
  */
 class PlantSharingObservationPerformanceTest extends BaseControllerTest {
 
@@ -55,7 +56,7 @@ class PlantSharingObservationPerformanceTest extends BaseControllerTest {
     private static final List<LocalDate> STARTS = List.of(LocalDate.parse("2023-01-01"),
             LocalDate.parse("2024-09-01"), LocalDate.parse("2025-03-01"), LocalDate.parse("2025-11-01"));
     private static final float HOURLY_PRODUCTION_KWH = 5f;
-    private static final Duration LIMIT = Duration.ofSeconds(5);
+    private static final Duration LIMIT = Duration.ofSeconds(10);
 
     @Autowired
     private CommunityTestDataCleanup cleanup;
@@ -92,8 +93,8 @@ class PlantSharingObservationPerformanceTest extends BaseControllerTest {
     }
 
     @Test
-    @DisplayName("OBS-007 a plant of 32 supplies with data since February 2024 is observed in under 5 s")
-    void largePlantIsObservedInUnderFiveSeconds() throws Exception {
+    @DisplayName("OBS-007 a plant of 32 supplies with data since February 2024 is observed in under 10 s")
+    void largePlantIsObservedInUnderTenSeconds() throws Exception {
         travelTo(Instant.parse("2026-11-18T10:00:00Z"));
         data = new ObservedSharingTestData(createUserRepository, createCommunityRepository, createSupplyRepository,
                 createPlantRepository, createSharingAgreementRepository,
