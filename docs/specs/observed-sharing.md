@@ -185,11 +185,13 @@ observes: it never writes, and never proposes a coefficient.
   readable only by community admins of the plant's community: a member gets 403, and a caller who cannot see the
   plant (an admin of another community, a platform admin who is not a member) gets 404. The result of
   `getSharingAgreementObservation` MUST be exactly the agreement's part of `getPlantSharingObservation`. For a plant
-  of 32 supplies with data since 2024-02, the plant operation MUST answer in under 5 s.
+  of 32 supplies with data since 2024-02, the plant operation MUST answer in under 10 s.
 - **Rationale:** The analysis exposes every supply's daily energy, which is admin-only data. One computation sliced
   per agreement keeps a single source of truth. Computing on read keeps it consistent with the latest Datadis data
-  and stored dates without a persistence layer.
-- **Source:** #579
+  and stored dates without a persistence layer. The limit guards against a regression of the computation, not the
+  speed of the machine: the operation takes about 2 s on a development machine and about 5 s on a shared CI runner,
+  where 5 s failed on noise, and 10 s still fails a change that doubles its cost.
+- **Source:** #579; #692 raised the limit from 5 s to 10 s
 
 ### OBS-008 — A supply absent from an agreement, after a non-zero value, is a leaving row
 
