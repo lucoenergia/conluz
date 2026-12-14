@@ -175,4 +175,4 @@ These are the facts someone needs when a member says "I did not get the email":
     - Changeset `create_one_time_token_table`.
     - `docs/security/authentication-throttling.md` (the password recovery section).
 - `lucoenergia/conluz-web`: the forgot-password and reset-password screens (`/forgot-password`, `/reset-password`).
-- `lucoenergia/conluz-infra`: `CONLUZ_MAIL_*` and `CONLUZ_PUBLIC_WEB_URL`.
+- The operator's deployment repository: `CONLUZ_MAIL_*` and `CONLUZ_PUBLIC_WEB_URL`.

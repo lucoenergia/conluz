@@ -243,10 +243,10 @@ audit trail of what was recorded, unless a separate log is kept.
   supply disabled today is therefore expected, and MUST be logged at DEBUG, not ERROR. Otherwise it would be nightly
   noise that hides real failures.
 
-- No automatic backfill. An upgrade action in `conluz-infra` lists each supply with an activated coefficient > 0 % in
-  the past and none in force today, with a suggested exit date: the `validTo` of its last coefficient > 0 %. The
-  maintainer confirms each one through the disable action. Until then, those members keep seeing the current
-  warning.
+- No automatic backfill. An [upgrade action](../../upgrade-actions/README.md) in the operator's deployment repository
+  lists each supply with an activated coefficient > 0 % in the past and none in force today, with a suggested exit date:
+  the `validTo` of its last coefficient > 0 %. The maintainer confirms each one through the disable action. Until then,
+  those members keep seeing the current warning.
 - The status-history table is append-only, except for the audited date correction of its last row per supply.
 
 ## Revisit if
