@@ -152,20 +152,56 @@ If you have your InfluxDB running with a different server, port, user credential
 
 ### Local development
 
-For day-to-day local development, conluz-infra provisions a local Postgres (port 5433) and
-InfluxDB (port 8087) with anonymized data. Bring those up first (see conluz-infra's local
-setup), then from this repo run:
+Day-to-day local development needs only this repository: the example compose in `deploy/` starts
+an empty PostgreSQL and InfluxDB, and the `local` Spring profile connects to them.
 
-```bash
-make help   # list the available commands
-make run    # ./gradlew bootRun --args='--spring.profiles.active=local'
-make debug  # same, waiting for a debugger to attach on port 5005
-```
+1. Create `deploy/.env` from the example, without overwriting one you already have:
 
-Both targets activate the `local` Spring profile (`src/main/resources/application-local.properties`),
-which points at those services using `luz`/`blank` on both — a fixed, non-secret local dev
-convention, not a credential to protect (see [Already existing InfluxDB
-installation](#already-existing-influxdb-installation) above for the same convention).
+   ```bash
+   cp -n deploy/.env.example deploy/.env
+   ```
+
+   If `deploy/.env` already exists, edit it instead and check the values below. Set the
+   credentials the `local` profile (`src/main/resources/application-local.properties`) expects:
+   `luzgres`/`blank` for PostgreSQL and `luz`/`blank` for InfluxDB, on the database `conluz_db`
+   that the init scripts create. This is a fixed, non-secret local dev convention, not a
+   credential to protect (see [Already existing InfluxDB
+   installation](#already-existing-influxdb-installation) above for the same convention).
+
+   ```bash
+   POSTGRES_USER=luzgres
+   POSTGRES_PASSWORD=blank
+   INFLUXDB_ADMIN_USER=admin
+   INFLUXDB_ADMIN_PASSWORD=blank
+   INFLUXDB_CONLUZ_USER=luz
+   INFLUXDB_CONLUZ_USER_PASSWORD=blank
+   ```
+
+2. Start only the two databases:
+
+   ```bash
+   docker compose -f deploy/docker-compose.example.yml up -d postgres influxdb
+   ```
+
+3. Point the profile at them:
+
+   ```bash
+   export SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/conluz_db
+   export SPRING_INFLUXDB_URL=http://localhost:8086
+   ```
+
+   Without these variables, the profile connects to `localhost:5433` (PostgreSQL) and
+   `localhost:8087` (InfluxDB).
+
+4. Run the application:
+
+   ```bash
+   make help   # list the available commands
+   make run    # ./gradlew bootRun --args='--spring.profiles.active=local'
+   make debug  # same, waiting for a debugger to attach on port 5005
+   ```
+
+   Both targets activate the `local` profile. The databases start empty.
 
 To configure anything the profile leaves unset, such as email or the operator contact, pass an env
 file: `make run ENV_FILE=deploy/.env`. Every variable in it is exported, and overrides the profile
