@@ -183,6 +183,6 @@ Before the deletion, `account` is 1 and `supplies` is 0. After the commit, every
   deletion reported as `PARTIAL` or `FAILED`, the series of supplies deleted before #656, and
   `shelly_mqtt_power_messages`, which is not keyed by supply.
 - **Backups.** Database and InfluxDB backups taken before the erasure still hold the account and its data until
-  they expire under the retention of `conluz-infra`. Record the date of the erasure, so that a restore from an older
-  backup is followed by repeating this procedure.
+  they expire under the backup retention policy of your deployment. Record the date of the erasure, so that a
+  restore from an older backup is followed by repeating this procedure.
 - **Emails already sent** to the person, and anything outside this system.

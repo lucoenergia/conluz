@@ -80,7 +80,12 @@ SELECT
 
 ## 3. Before writing
 
-- Take a database backup with the command `conluz-infra` documents.
+- Take a database backup with your deployment's backup tooling, and confirm it completed before continuing. For
+  example:
+
+  ```bash
+  pg_dump -h <db host> -U <superuser> -d <app database> -Fc -f <backup file>
+  ```
 - The procedure can run while the application is running. It locks the account row first, as every request that
   writes an attribution naming the person does (ACC-023), so no attribution is written with the old identity while
   the correction runs.

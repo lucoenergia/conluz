@@ -56,8 +56,8 @@ local time**; the two that touch these exact measurements are the tightest const
 
 The recomputation **overwrites** both measurements in place. There is no undo other than a restore.
 
-Use the backup tooling in the private `conluz-infra` repository, and confirm the backup completed
-before going on. The pre-aggregates live in the database's default retention policy (`forever`), so a
+Take a database backup with your deployment's backup tooling, and confirm it completed before
+continuing. The pre-aggregates live in the database's default retention policy (`forever`), so a
 whole-database backup covers them.
 
 ```bash

@@ -16,7 +16,7 @@ their memberships (ADR-0009 §2), so that every community sees, and can lift, th
   before that release is locked out of every community, and no community can see or lift the lock.
 - **When:** once, as a **pre**, **required** upgrade action of the first release containing #667: at that release's
   tag, after the previous version stops and before the new version starts. The upgrade action is registered in
-  `conluz-infra`, which links this document at the release tag.
+  the operator's upgrade tooling, which links this document at the release tag.
 - **What it does,** in one transaction, for every account with `enabled = false` that is **not** a platform admin:
   1. disables every one of its memberships, as `disableMembership` and `disableCommunityAdmin` do (MEM-023, MEM-027);
   2. revokes the active invitation token of each of those memberships that is pending, exactly as disabling through
@@ -74,7 +74,14 @@ If the second query returns no rows, there is nothing to convert: go to step 6.
 
 - The application is stopped, as the **pre** phase provides. The statements still take their locks in the
   application's order (ADR-0003 §11): the user rows, then the membership rows, then the token rows.
-- Take a database backup with the command `conluz-infra` documents, and keep the output of step 2.
+- Take a database backup with your deployment's backup tooling, and confirm it completed before continuing. For
+  example:
+
+  ```bash
+  pg_dump -h <db host> -U <superuser> -d <app database> -Fc -f <backup file>
+  ```
+
+  Keep the output of step 2.
 
 ---
 
