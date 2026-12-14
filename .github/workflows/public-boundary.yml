@@ -1,0 +1,31 @@
+# Fails when the tracked tree names the operator's private deployment repository, in a file's contents or path
+# (#690). The rule is the "Deployment & infrastructure boundary" section of AGENTS.md; the check is
+# .github/scripts/check-no-private-repo-references.sh, tested by public-boundary-tests.yml.
+#
+# It runs on every pull request, with no path filter, so that it can be marked as a required check: a required check
+# filtered by path would wait forever on the pull requests it skips.
+#
+# Do not rename the job: "No private repository references" is the name a maintainer marks as a required check.
+name: Public boundary
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  no-private-repo-references:
+    name: No private repository references
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check for references to the private deployment repository
+        run: bash .github/scripts/check-no-private-repo-references.sh
