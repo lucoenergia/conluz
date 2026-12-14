@@ -65,7 +65,7 @@ logs one warning at startup.
 
 ```bash
 cd deploy
-cp .env.example .env                                    # then edit .env with your own values
+cp -n .env.example .env                                 # never overwrites; then edit .env with your own values
 docker compose -f docker-compose.example.yml up -d      # start postgres + influxdb + conluz
 ```
 
