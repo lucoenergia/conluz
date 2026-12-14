@@ -4,9 +4,10 @@ The manual procedure an operator follows to handle a request to delete a person'
 application does not handle itself.
 
 > This document contains **no environment-specific values**. Hostnames, credentials, database names and backup
-> locations belong in the private `conluz-infra` repository and in gitignored `.env` files on the host. Every query
-> below takes the account's id as the placeholder `:user_id`, and a supply's or a plant's id as `:supply_id` and
-> `:plant_id`.
+> locations belong in the operator's private deployment configuration ([deployment
+> boundary](../../AGENTS.md#deployment--infrastructure-boundary)) and in gitignored `.env` files on the host.
+> Every query below takes the account's id as the placeholder `:user_id`, and a supply's or a plant's id as
+> `:supply_id` and `:plant_id`.
 
 ---
 
@@ -182,6 +183,6 @@ Before the deletion, `account` is 1 and `supplies` is 0. After the commit, every
   deletion reported as `PARTIAL` or `FAILED`, the series of supplies deleted before #656, and
   `shelly_mqtt_power_messages`, which is not keyed by supply.
 - **Backups.** Database and InfluxDB backups taken before the erasure still hold the account and its data until
-  they expire under the retention of `conluz-infra`. Record the date of the erasure, so that a restore from an older
-  backup is followed by repeating this procedure.
+  they expire under the backup retention policy of your deployment. Record the date of the erasure, so that a
+  restore from an older backup is followed by repeating this procedure.
 - **Emails already sent** to the person, and anything outside this system.

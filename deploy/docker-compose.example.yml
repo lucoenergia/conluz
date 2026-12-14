@@ -6,14 +6,20 @@
 #   docker compose -f docker-compose.example.yml up -d
 #
 # The real .env is gitignored and MUST NOT be committed. Production topology and operational
-# tooling (backups, restores, snapshots, monitoring, proxy, ...) live in the private
-# conluz-infra repository, not here.
+# tooling (backups, restores, snapshots, monitoring, proxy, ...) live in the operator's private
+# deployment configuration, not here (see "Deployment & infrastructure boundary" in AGENTS.md).
+#
+# The stack runs as its own Compose project, named below, and its containers take their names from it
+# (conluz-example-postgres-1, ...). Without a fixed name, Compose would name the project after this
+# directory, "deploy", and would recreate the containers of any other project of that name. Pass
+# `-p <name>` to run a second copy next to this one.
+
+name: conluz-example
 
 services:
 
   postgres:
     image: postgres:16
-    container_name: postgres
     ports:
       - "5432:5432"
     environment:
@@ -28,7 +34,6 @@ services:
 
   influxdb:
     image: influxdb:1.8
-    container_name: influxdb
     ports:
       - "8086:8086"
     environment:
@@ -45,7 +50,6 @@ services:
       - conluz_network
 
   conluz:
-    container_name: conluz
     # Override with your own image/tag via CONLUZ_IMAGE in .env, or build locally from the repo root.
     image: ${CONLUZ_IMAGE:-ghcr.io/lucoenergia/conluz:latest}
     ports:

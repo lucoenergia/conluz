@@ -152,20 +152,56 @@ If you have your InfluxDB running with a different server, port, user credential
 
 ### Local development
 
-For day-to-day local development, conluz-infra provisions a local Postgres (port 5433) and
-InfluxDB (port 8087) with anonymized data. Bring those up first (see conluz-infra's local
-setup), then from this repo run:
+Day-to-day local development needs only this repository: the example compose in `deploy/` starts
+an empty PostgreSQL and InfluxDB, and the `local` Spring profile connects to them.
 
-```bash
-make help   # list the available commands
-make run    # ./gradlew bootRun --args='--spring.profiles.active=local'
-make debug  # same, waiting for a debugger to attach on port 5005
-```
+1. Create `deploy/.env` from the example, without overwriting one you already have:
 
-Both targets activate the `local` Spring profile (`src/main/resources/application-local.properties`),
-which points at those services using `luz`/`blank` on both — a fixed, non-secret local dev
-convention, not a credential to protect (see [Already existing InfluxDB
-installation](#already-existing-influxdb-installation) above for the same convention).
+   ```bash
+   cp -n deploy/.env.example deploy/.env
+   ```
+
+   If `deploy/.env` already exists, edit it instead and check the values below. Set the
+   credentials the `local` profile (`src/main/resources/application-local.properties`) expects:
+   `luzgres`/`blank` for PostgreSQL and `luz`/`blank` for InfluxDB, on the database `conluz_db`
+   that the init scripts create. This is a fixed, non-secret local dev convention, not a
+   credential to protect (see [Already existing InfluxDB
+   installation](#already-existing-influxdb-installation) above for the same convention).
+
+   ```bash
+   POSTGRES_USER=luzgres
+   POSTGRES_PASSWORD=blank
+   INFLUXDB_ADMIN_USER=admin
+   INFLUXDB_ADMIN_PASSWORD=blank
+   INFLUXDB_CONLUZ_USER=luz
+   INFLUXDB_CONLUZ_USER_PASSWORD=blank
+   ```
+
+2. Start only the two databases:
+
+   ```bash
+   docker compose -f deploy/docker-compose.example.yml up -d postgres influxdb
+   ```
+
+3. Point the profile at them:
+
+   ```bash
+   export SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/conluz_db
+   export SPRING_INFLUXDB_URL=http://localhost:8086
+   ```
+
+   Without these variables, the profile connects to `localhost:5433` (PostgreSQL) and
+   `localhost:8087` (InfluxDB).
+
+4. Run the application:
+
+   ```bash
+   make help   # list the available commands
+   make run    # ./gradlew bootRun --args='--spring.profiles.active=local'
+   make debug  # same, waiting for a debugger to attach on port 5005
+   ```
+
+   Both targets activate the `local` profile. The databases start empty.
 
 To configure anything the profile leaves unset, such as email or the operator contact, pass an env
 file: `make run ENV_FILE=deploy/.env`. Every variable in it is exported, and overrides the profile
@@ -309,7 +345,8 @@ Alternatively, you can access the API documentation through the Swagger UI, a us
 
 ### Deploy the app from the scratch
 
-Here are the steps to deploy the app:
+Here are the steps to deploy the app with the reference example in `deploy/` (see
+[`deploy/README.md`](deploy/README.md) for every variable it reads):
 1. Clone the repository
 ```shell
    git clone git@github.com:lucoenergia/conluz.git
@@ -318,18 +355,23 @@ Here are the steps to deploy the app:
 ```shell
    cd conluz/deploy
    ```
-3. Place an `.env` file in the same directory as your `docker-compose.yml` with the following content:
+3. Create `deploy/.env` from the example, without overwriting one you already have, and fill in your own values
 ```shell
-CONLUZ_JWT_SECRET_KEY=your-secret-key
-```
-Replace your-secret-key with your actual secret key.
-4. Navigate back to the project root folder and build the Docker image
+   cp -n .env.example .env
+   ```
+If `.env` already exists, edit it instead and check the values against `.env.example`. At least set
+`CONLUZ_JWT_SECRET_KEY` and the PostgreSQL and InfluxDB credentials. `.env` is gitignored and must never be committed.
+4. Optionally, build your own image instead of using the published `ghcr.io/lucoenergia/conluz` one. From the project
+root, build the jar, then the image:
 ```shell
    cd ..
+   ./gradlew bootJar
    docker build -t conluz:1.0 -f Dockerfile .
+   cd deploy
    ```
-This command builds the Docker image from the Dockerfile and tags it with the name conluz:1.0. You have to replace the version number by the one you want to deploy.
-Here's what's happening in the command:
+This builds the Docker image from the Dockerfile, which copies the jar from `build/libs`, and tags it `conluz:1.0`.
+Replace the version number by the one you want to deploy, and set `CONLUZ_IMAGE=conluz:1.0` in `.env` so that the
+compose file uses it. Here's what's happening in the command:
 - `-t conluz:1.0` names (or "tags") the image.
 - `-f Dockerfile` tells Docker where to find your Dockerfile.
 - `.` tells Docker to use the current directory as the context for the build (i.e., sets the "build context").
@@ -340,39 +382,39 @@ docker images
 You should see the image (conluz:1.0) in the resulting list.
 5. Start the services with Docker Compose
 ```shell
-   docker compose up -d
+   docker compose -f docker-compose.example.yml up -d
    ```
-This command will start all your services in the background. Docker Compose will start all the services defined in the `docker-compose.yml` file, in the correct order.
+This command starts all the services defined in `docker-compose.example.yml` in the background, in the correct
+order. They run as the Compose project `conluz-example`.
 
 At this point, the application should be running at https://localhost:8443.
 
-To stop the application, you can `run docker stop conluz`.
+To stop the application, you can run `docker compose -f docker-compose.example.yml stop conluz`.
 
-To delete the application container, you can run `docker rm conluz`.
+To delete the application container, you can run `docker compose -f docker-compose.example.yml rm conluz`.
 
 ### Re-deploy a new version of the app
 
-1. Stop the currently running Docker container.
+Run these commands from the `deploy` folder.
 
-You can do this with the `docker stop <container_id> command`. <container_id> is the id of your currently running Docker container.
+1. Choose the image of the new version
 
-2. Remove the stopped Docker container 
-
-This isn't strictly necessary if you're using anonymous/non-persistent volumes, but it's a good practice nonetheless to clean up after yourself. You can use the `docker rm <container_id>` command to remove the stopped container.
-
-3. Build a new Docker image with the version of the app you want to deploy 
-
-This can be done using the `docker build` command. Make sure to tag your image with a new version tag, something like:
+Either set `CONLUZ_IMAGE` in `.env` to the published tag you want, or build a new image from the project root with a
+new version tag, something like:
  ```shell
+./gradlew bootJar
 docker build -t conluz:2.0 -f Dockerfile .
 ```
-4. Run a new Docker container with the new image
+and set `CONLUZ_IMAGE=conluz:2.0` in `.env`.
 
-This can be done running this command:
+2. Recreate the application container with the new image
 
 ```shell
-docker compose up conluz -d
+docker compose -f docker-compose.example.yml pull conluz   # only for a published image
+docker compose -f docker-compose.example.yml up -d conluz
 ```
+Compose stops and removes the container of the previous version and starts one from the new image. The databases
+keep running.
 
 ## Contributing
 

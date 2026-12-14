@@ -65,12 +65,15 @@ logs one warning at startup.
 
 ```bash
 cd deploy
-cp .env.example .env                                    # then edit .env with your own values
+cp -n .env.example .env                                 # never overwrites; then edit .env with your own values
 docker compose -f docker-compose.example.yml up -d      # start postgres + influxdb + conluz
 ```
 
 The app is then reachable at https://localhost:8443 (see the project `README.md` and `AGENTS.md`
 for build and usage details).
+
+The stack runs as the Compose project `conluz-example`, so it never touches the containers of another
+project. Pass `-p <name>` to run a second copy next to it.
 
 > Validate the compose file without starting anything with:
 > `docker compose -f docker-compose.example.yml config`.

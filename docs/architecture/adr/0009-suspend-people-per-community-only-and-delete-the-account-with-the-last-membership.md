@@ -4,8 +4,8 @@
 - **Date:** 2026-12-03
 - **Deciders:** Víctor Cañizares
 - **Applies to:** `conluz` — accounts (`users`), memberships (`community_memberships`), every audit attribution;
-  `conluz-web` — members, community admins, profile and "no community" pages; `conluz-infra` — the upgrade action and
-  the host command forms of the operator procedures
+  `conluz-web` — members, community admins, profile and "no community" pages; the operator's deployment repository —
+  the upgrade action and the host command forms of the operator procedures
 
 ## Context
 
@@ -89,7 +89,8 @@ account that is not a platform admin is suspended, and the account is enabled, s
 the suspension. Disabled platform-admin accounts are left as they are and listed in the action's output. The active
 invitation link of each pending membership it suspends is revoked, as suspending through the API does (§1), and the
 account's `disabled_at` is kept, so that the sessions issued before the lock stay refused. The procedure is
-`docs/ops/convert-disabled-accounts.md`, run once as a pre, required upgrade action registered in `conluz-infra`.
+`docs/ops/convert-disabled-accounts.md`, run once as a pre, required [upgrade action](../../upgrade-actions/README.md)
+registered in the operator's deployment repository.
 
 ### 3. A member who leaves the community is suspended, and their supplies leave or change holder
 
@@ -311,12 +312,13 @@ acceptance instant and drops a current member from member counts.
 
 **Operational**
 
-- The conversion of disabled accounts (§2) is a pre, required upgrade action registered in `conluz-infra`, run once
-  before the release that removes `disableUser` starts, with `docs/ops/convert-disabled-accounts.md` at that
-  release's tag. It lists the disabled platform-admin accounts it leaves untouched.
-- Procedures on the application's data live in `docs/ops/`, versioned with the schema they act on. `conluz-infra`
-  links them at the release tag and holds only the host command form (how to open a database session on the host),
-  never a copy of their statements.
+- The conversion of disabled accounts (§2) is a pre, required [upgrade action](../../upgrade-actions/README.md)
+  registered in the operator's deployment repository, run once before the release that removes `disableUser` starts,
+  with `docs/ops/convert-disabled-accounts.md` at that release's tag. It lists the disabled platform-admin accounts it
+  leaves untouched.
+- Procedures on the application's data live in `docs/ops/`, versioned with the schema they act on. The operator's
+  deployment repository links them at the release tag and holds only the host command form (how to open a database
+  session on the host), never a copy of their statements.
 - The operator lock (§2), `docs/ops/lock-account.md`, is the only supported way to change `users.enabled`; the
   identity correction (§8), `docs/ops/correct-account-identity.md`, is the only supported way to change an account's
   full name or personal ID.

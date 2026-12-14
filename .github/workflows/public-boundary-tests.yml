@@ -1,0 +1,34 @@
+# Lints and tests the script behind the "No private repository references" check (#690), on pull requests that
+# change it, its test or their workflows.
+#
+# This is a separate workflow because of its path filter: the check itself must run on every pull request, or a
+# required check would wait forever on the ones that do not touch these paths.
+name: Public boundary tests
+
+on:
+  pull_request:
+    paths:
+      - '.github/scripts/*no-private-repo-references*.sh'
+      - '.github/workflows/public-boundary*.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  public-boundary-tests:
+    name: Private repository references check tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Lint the scripts
+        run: >-
+          shellcheck -x .github/scripts/check-no-private-repo-references.sh
+          .github/scripts/test-check-no-private-repo-references.sh
+
+      - name: Test the check
+        run: bash .github/scripts/test-check-no-private-repo-references.sh
