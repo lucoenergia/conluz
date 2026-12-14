@@ -55,6 +55,7 @@ by itself undo the exposure).
 ## The public/private boundary
 
 Production topology and operational tooling — real hostnames, filesystem paths, community
-names, CUPS codes, backup schedules, credentials — live in the **private `conluz-infra`
-repository**, never here. `deploy/` in this repo is a **sanitized reference example** only.
+names, CUPS codes, backup schedules, credentials — live in the **operator's private deployment
+configuration** ([deployment boundary](../AGENTS.md#deployment--infrastructure-boundary)), never
+here. `deploy/` in this repo is a **sanitized reference example** only.
 See the "Deployment & infrastructure boundary" section in `AGENTS.md`.

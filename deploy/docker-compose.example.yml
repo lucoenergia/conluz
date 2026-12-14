@@ -6,8 +6,8 @@
 #   docker compose -f docker-compose.example.yml up -d
 #
 # The real .env is gitignored and MUST NOT be committed. Production topology and operational
-# tooling (backups, restores, snapshots, monitoring, proxy, ...) live in the private
-# conluz-infra repository, not here.
+# tooling (backups, restores, snapshots, monitoring, proxy, ...) live in the operator's private
+# deployment configuration, not here (see "Deployment & infrastructure boundary" in AGENTS.md).
 
 services:
 

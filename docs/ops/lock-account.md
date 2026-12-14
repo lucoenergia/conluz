@@ -5,8 +5,9 @@ to lift that lock (ACC-024, ADR-0009 §2). It is the **only supported way** to c
 does it.
 
 > This document contains **no environment-specific values**. Hostnames, credentials, database names and the command
-> that opens a database session on the host belong in the private `conluz-infra` repository and in gitignored `.env`
-> files on the host. Every query below takes the account's id as the placeholder `:user_id`.
+> that opens a database session on the host belong in the operator's private deployment configuration ([deployment
+> boundary](../../AGENTS.md#deployment--infrastructure-boundary)) and in gitignored `.env` files on the host. Every
+> query below takes the account's id as the placeholder `:user_id`.
 
 ---
 

@@ -3,9 +3,10 @@
 How an operator finds the time series in InfluxDB that no supply owns any more, and purges them.
 
 > This document contains **no environment-specific values**. Hostnames, credentials, database names and backup
-> locations belong in the private `conluz-infra` repository and in gitignored `.env` files on the host. Every query
-> below takes its values as placeholders in angle brackets: `<tag value>`, `<ROOT>`, `<PREFIX>`. `$INFLUX_DB` is the
-> InfluxDB database, as in `recompute-consumption-pre-aggregates.md`.
+> locations belong in the operator's private deployment configuration ([deployment
+> boundary](../../AGENTS.md#deployment--infrastructure-boundary)) and in gitignored `.env` files on the host. Every
+> query below takes its values as placeholders in angle brackets: `<tag value>`, `<ROOT>`, `<PREFIX>`. `$INFLUX_DB`
+> is the InfluxDB database, as in `recompute-consumption-pre-aggregates.md`.
 
 ---
 

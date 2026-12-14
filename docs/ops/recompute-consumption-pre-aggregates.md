@@ -4,9 +4,10 @@ Step-by-step procedure for rebuilding the stored monthly and yearly consumption 
 (`datadis_consumption_kwh_month` and `datadis_consumption_kwh_year`) after deploying the local
 calendar alignment fix.
 
-> This document contains **no environment-specific values**. Hostnames, credentials, community names
-> and CUPS codes belong in the private `conluz-infra` repository and in gitignored `.env` files on
-> the host. Every command below reads them from the environment.
+> This document contains **no environment-specific values**. Hostnames, credentials, community names and
+> CUPS codes belong in the operator's private deployment configuration ([deployment
+> boundary](../../AGENTS.md#deployment--infrastructure-boundary)) and in gitignored `.env` files on the
+> host. Every command below reads them from the environment.
 
 ---
 

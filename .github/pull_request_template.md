@@ -19,7 +19,8 @@ Closes #000
 
 <!-- This repository is public. Never write a real hostname, filesystem path, community name, CUPS
      code, NIF/personalId or any credential in this description — not even in a SQL query or a
-     curl sample. Those belong to `conluz-infra`. Use placeholders. -->
+     curl sample. Those belong outside this repository (see "Deployment & infrastructure
+     boundary" in `AGENTS.md`). Use placeholders. -->
 
 ## Summary
 

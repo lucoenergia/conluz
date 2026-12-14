@@ -5,10 +5,11 @@ the audit copies that must follow it (ACC-023, ADR-0009 §8). It is the **only s
 operation does it (ACC-008; `updateProfile` changes only the person's account email, address and phone number).
 
 > This document contains **no environment-specific values**. Hostnames, credentials, database names and the command
-> that opens a database session on the host belong in the private `conluz-infra` repository and in gitignored `.env`
-> files on the host. Every query below takes the account's id as the placeholder `:user_id`, the corrected full name
-> as `:new_full_name` and the corrected personal ID, as the person gives it, as `:new_personal_id`. Replace each
-> placeholder with a quoted SQL literal.
+> that opens a database session on the host belong in the operator's private deployment configuration ([deployment
+> boundary](../../AGENTS.md#deployment--infrastructure-boundary)) and in gitignored `.env` files on the host. Every
+> query below takes the account's id as the placeholder `:user_id`, the corrected full name as `:new_full_name` and
+> the corrected personal ID, as the person gives it, as `:new_personal_id`. Replace each placeholder with a quoted
+> SQL literal.
 
 ---
 

@@ -50,9 +50,10 @@ whatever the fork order. Do not weaken or bypass it; a class it fails is fixed, 
 This repository is **public and world-readable**. Environment-specific values — real
 hostnames, filesystem paths, real service/community names, CUPS codes, backup schedules, and
 any credential (JWT keys, DB/InfluxDB/MQTT passwords, `PGPASSWORD`, tokens) — **must never
-enter this repo**. They live in the **private `conluz-infra` repository**, which is the single
-source of truth for production topology and operational tooling (backups, restores, snapshots,
-monitoring, reverse proxy, host configuration).
+enter this repo**. Environment-specific values belong to the operator's private deployment
+configuration and to gitignored `.env` files on the host. That configuration, not this repository,
+is the single source of truth for production topology and operational tooling (backups, restores,
+snapshots, monitoring, reverse proxy, host configuration).
 
 - `deploy/` here is a **sanitized reference example, not a mirror of any production setup**:
   `docker-compose.example.yml` + `.env.example` use `${VAR}`/placeholder values only, plus the

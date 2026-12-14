@@ -4,9 +4,10 @@ The manual procedure an operator follows to handle a request to delete a person'
 application does not handle itself.
 
 > This document contains **no environment-specific values**. Hostnames, credentials, database names and backup
-> locations belong in the private `conluz-infra` repository and in gitignored `.env` files on the host. Every query
-> below takes the account's id as the placeholder `:user_id`, and a supply's or a plant's id as `:supply_id` and
-> `:plant_id`.
+> locations belong in the operator's private deployment configuration ([deployment
+> boundary](../../AGENTS.md#deployment--infrastructure-boundary)) and in gitignored `.env` files on the host.
+> Every query below takes the account's id as the placeholder `:user_id`, and a supply's or a plant's id as
+> `:supply_id` and `:plant_id`.
 
 ---
 
