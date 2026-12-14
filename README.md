@@ -382,9 +382,9 @@ This command will start all your services in the background. Docker Compose will
 
 At this point, the application should be running at https://localhost:8443.
 
-To stop the application, you can `run docker stop conluz`.
+To stop the application, you can run `docker compose stop conluz`.
 
-To delete the application container, you can run `docker rm conluz`.
+To delete the application container, you can run `docker compose rm conluz`.
 
 ### Re-deploy a new version of the app
 
