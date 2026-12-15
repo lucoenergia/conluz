@@ -31,7 +31,7 @@
 #                    findings".
 #   REPO             the repository, `<owner>/<name>`.
 #   RUN_URL          the URL of the workflow run, linked from every notification.
-#   NOTIFY_USER      the GitHub username to notify, from the repository variable IMAGE_SCAN_NOTIFY.
+#   NOTIFY_USER      the GitHub username to notify, from the repository variable IMAGE_SCAN_NOTIFY_USERNAME.
 #   RELEASE_VERSION  the blocked release's version, for release-blocked only.
 #   TITLE            the tracking issue's title.
 #   GH_TOKEN         a token with `issues: write`, for gh.
@@ -79,9 +79,9 @@ RELEASE_VERSION="${RELEASE_VERSION:-}"
 TITLE="${TITLE:-}"
 DRY_RUN="${DRY_RUN:-}"
 
-[ -n "$NOTIFY_USER" ] || fail 'IMAGE_SCAN_NOTIFY is not set; image-scan notifications cannot be delivered.'
+[ -n "$NOTIFY_USER" ] || fail 'IMAGE_SCAN_NOTIFY_USERNAME is not set; image-scan notifications cannot be delivered.'
 [[ "$NOTIFY_USER" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?$ ]] \
-  || fail 'IMAGE_SCAN_NOTIFY is not a valid GitHub username.'
+  || fail 'IMAGE_SCAN_NOTIFY_USERNAME is not a valid GitHub username.'
 case "$MODE" in
   scan) ;;
   release-blocked) [ -n "$RELEASE_VERSION" ] || fail 'RELEASE_VERSION is required in release-blocked mode.' ;;

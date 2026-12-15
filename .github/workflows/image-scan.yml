@@ -19,16 +19,16 @@
 #
 # What it does: uploads a SARIF report of fixable CRITICAL and HIGH findings to
 # code scanning (Security tab, category `container-image`), notifies the user in
-# the repository variable `IMAGE_SCAN_NOTIFY` through the tracking issue
-# `Container image vulnerabilities (conluz)` (#695), then fails if a fixable
-# CRITICAL finding is not accepted in `.trivyignore`.
+# the repository variable `IMAGE_SCAN_NOTIFY_USERNAME` through the tracking
+# issue `Container image vulnerabilities (conluz)` (#695), then fails if a
+# fixable CRITICAL finding is not accepted in `.trivyignore`.
 #
 # The tracking issue is the notification, kept by
 # `.github/scripts/image-scan-notify.sh`: findings open it, assigned to that
 # user; while it is open, a comment @mentions them only when the set of findings
 # changes since the last notification; a scan with no findings comments and
 # closes it. Code-scanning alerts send no email, and HIGH findings never fail a
-# run. An unset `IMAGE_SCAN_NOTIFY` fails the run.
+# run. An unset `IMAGE_SCAN_NOTIFY_USERNAME` fails the run.
 #
 # GitHub also emails the owner of the schedule (the last person to edit the
 # cron) about failed scheduled runs. A post-release run belongs to
@@ -142,7 +142,7 @@ jobs:
           FINDINGS_JSON: trivy-results.json
           REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          NOTIFY_USER: ${{ vars.IMAGE_SCAN_NOTIFY }}
+          NOTIFY_USER: ${{ vars.IMAGE_SCAN_NOTIFY_USERNAME }}
           TITLE: Container image vulnerabilities (conluz)
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/image-scan-notify.sh

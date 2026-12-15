@@ -230,7 +230,7 @@ jobs:
           RELEASE_VERSION: ${{ steps.meta.outputs.version }}
           REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          NOTIFY_USER: ${{ vars.IMAGE_SCAN_NOTIFY }}
+          NOTIFY_USER: ${{ vars.IMAGE_SCAN_NOTIFY_USERNAME }}
           TITLE: Container image vulnerabilities (conluz)
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/image-scan-notify.sh
