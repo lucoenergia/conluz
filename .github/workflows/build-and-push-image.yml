@@ -168,8 +168,11 @@ jobs:
           output: trivy-results.sarif
           exit-code: 0
 
-      # Uploads the report even when a later step fails, under one stable
-      # category so each run replaces the previous image results.
+      # Uploads the report even when a later step fails. The upload goes to
+      # this run's tag ref (`refs/tags/<version>`) under `container-image`, as
+      # the per-release record, so it does not change the results on `main`.
+      # Those are refreshed by image-scan.yml, which runs after every
+      # successful release.
       - name: Upload scan results to code scanning
         if: always() && hashFiles('trivy-results.sarif') != ''
         uses: github/codeql-action/upload-sarif@v4
