@@ -9,6 +9,10 @@
 #   2. That tag push triggers this workflow, which checks out the tagged
 #      commit, builds the JAR and the image, scans the image with Trivy, and
 #      publishes it to GHCR only if the scan gate passes (#476, policy in #474).
+#      A release the gate blocks is notified through the image-scan tracking
+#      issue (#695), because a run dispatched with GITHUB_TOKEN emails nobody.
+#   3. A successful run triggers `image-scan.yml`, which rescans `latest` and
+#      refreshes the results on `main`.
 #
 # Resulting tags published per release (for tag `1.0.76`):
 #   ghcr.io/lucoenergia/conluz:1.0.76
@@ -43,11 +47,13 @@ jobs:
     # Without it, the docker/login-action step would still succeed but the
     # final push would fail with `denied: installation not allowed to ...`.
     # `security-events: write` lets the job upload the scan results (SARIF) to
-    # code scanning.
+    # code scanning. `issues: write` lets it notify a release blocked by the
+    # gate on the tracking issue.
     permissions:
       contents: read
       packages: write
       security-events: write
+      issues: write
 
     steps:
       # Checks out the repo at the pushed tag's commit, so the JAR built below
@@ -180,10 +186,28 @@ jobs:
           sarif_file: trivy-results.sarif
           category: container-image
 
+      # Findings scan: the report's findings as Trivy JSON, which the
+      # notification below reads if the gate fails. Same flags as the report
+      # scan, from the cached database.
+      - name: Scan image (findings)
+        id: json-scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.76.0
+          image-ref: conluz-scan:${{ github.sha }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          format: json
+          output: trivy-results.json
+          exit-code: 0
+
       # Gate (policy in #474): fail on any CRITICAL vulnerability with a fix
       # available that `.trivyignore` does not accept. A failure here stops the
       # job before the push.
       - name: Scan image (gate)
+        id: gate
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: v0.76.0
@@ -194,6 +218,22 @@ jobs:
           trivyignores: .trivyignore
           format: table
           exit-code: 1
+
+      # When the gate blocks the release, comments on the tracking issue (or
+      # opens it) with the gate findings (#695), every time. The job still
+      # fails, and the push below does not run.
+      - name: Notify blocked release
+        if: failure() && steps.gate.outcome == 'failure'
+        env:
+          MODE: release-blocked
+          FINDINGS_JSON: trivy-results.json
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          NOTIFY_USER: ${{ vars.IMAGE_SCAN_NOTIFY }}
+          TITLE: Container image vulnerabilities (conluz)
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/image-scan-notify.sh
 
       # Pushes the scanned local image under every tag produced by the metadata
       # step (never the local-only scan tag), and shows that each pushed tag is
