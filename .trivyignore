@@ -1,7 +1,8 @@
 # Accepted findings for the container image scan (#476, policy in #474).
 #
-# Both image scans (build-and-push-image.yml before publishing, image-scan.yml weekly) read this
-# file. An entry hides a vulnerability from the SARIF report and from the gate that blocks a release.
+# Both image scans read this file: build-and-push-image.yml before publishing, and image-scan.yml
+# weekly, after every successful release and on demand. An entry hides a vulnerability from the SARIF
+# report, from the tracking-issue notifications (#695) and from the gate that blocks a release.
 #
 # Format, one entry per line:
 #
