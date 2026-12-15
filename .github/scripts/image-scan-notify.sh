@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Notifies the maintainer of vulnerabilities in the Conluz container image through one tracking issue (#695).
+# Notifies the maintainer of vulnerabilities in the container image through one tracking issue
+# (lucoenergia/conluz#695).
 #
 # Run failures are no notification: image-scan.yml runs after a release as github-actions[bot], releases are
 # dispatched with GITHUB_TOKEN, HIGH findings never fail a run and code-scanning alerts send no email. So the
@@ -198,8 +199,8 @@ text() {
   fi
   if [ "$action" = 'create' ]; then
     echo
-    echo 'This issue is kept by the image scans (#695). A scan comments when the set of findings changes and' \
-      'closes the issue when it finds none. A release blocked by the image gate always comments.'
+    echo 'This issue is kept by the image scans (lucoenergia/conluz#695). A scan comments when the set of findings' \
+      'changes and closes the issue when it finds none. A release blocked by the image gate always comments.'
   fi
 }
 
