@@ -321,8 +321,8 @@ status=0
 output="$(bash "$ENTRIES" 2>&1)" || status=$?
 check_result fail "entries.sh needs its arguments" "$status" "$output" "usage: entries.sh added <file list>"
 
-# The labelling workflow: pull_request_target, a token that can read contents and write only to pull requests,
-# never the pull request's code, and labels only ever added.
+# The labelling workflow: pull_request, fork pull requests skipped, a token that can read contents and write only
+# to pull requests, never the pull request's code, and labels only ever added.
 readonly LABEL_WORKFLOW="$script_dir/../workflows/pr-upgrade-actions-label.yml"
 lacks() {
   ! grep -qiE "$1" "$2"
@@ -336,7 +336,10 @@ label_check() {
     failures=$((failures + 1))
   fi
 }
-label_check "runs on pull_request_target" grep -qxF '  pull_request_target:' "$LABEL_WORKFLOW"
+label_check "runs on pull_request" grep -qxF '  pull_request:' "$LABEL_WORKFLOW"
+label_check "never runs on pull_request_target" lacks '^[[:space:]]+pull_request_target:' "$LABEL_WORKFLOW"
+label_check "skips fork pull requests" \
+  grep -qxF '    if: github.event.pull_request.head.repo.full_name == github.repository' "$LABEL_WORKFLOW"
 label_check "runs when a pull request is opened, edited, reopened or synchronized" \
   grep -qxF '    types: [opened, edited, reopened, synchronize]' "$LABEL_WORKFLOW"
 label_check "has exactly contents: read and pull-requests: write" \

@@ -3,12 +3,17 @@
 # decided by .github/scripts/upgrade-actions/entries.sh, the same script the "Upgrade actions declared" check
 # uses (pr-upgrade-actions.yml). The label is only ever added, never removed: removing it is a maintainer's call.
 #
-# Security: this workflow labels pull requests from forks too, which a `pull_request` token cannot do, so it runs
-# on `pull_request_target`, with a token that can write to pull requests. That trigger runs with the base branch's
-# workflow and token, so it must never run anything the pull request wrote:
-# - It checks out the base commit (`base.sha`), never the pull request's head or merge commit, and only
-#   .github/scripts, without persisting the token. A pull request that changes entries.sh is labelled by the
-#   version already on the base branch.
+# Security: this workflow runs on `pull_request`, not `pull_request_target` (#700). GitHub blocks
+# `pull_request_target` by default in public repositories, and allowing it again would keep a privileged trigger
+# only to add a label.
+# - Fork pull requests are skipped, not failed: their `pull_request` token is read-only, so it cannot add the label.
+#   The maintainer labels them by hand.
+# - The workflow definition comes from the pull request, which grants nothing its author lacks: a pull request from
+#   a branch of this repository is written by someone who can already write to it, and a fork's run gets a
+#   read-only token whatever the file declares.
+# - It still checks out the base commit (`base.sha`), never the pull request's code, and only .github/scripts,
+#   without persisting the token. A pull request that changes entries.sh is labelled by the version already on the
+#   base branch.
 # - The pull request's file names are read through the API, written to a file and only ever compared as text.
 # - Event values reach the shell only through `env:`, never as `${{ }}` inside `run:`.
 # - The token can write to pull requests and nothing else. It can also read contents, for the base checkout.
@@ -17,7 +22,7 @@
 name: PR upgrade-actions label
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize]
 
 permissions:
@@ -31,6 +36,7 @@ concurrency:
 jobs:
   label:
     name: Label upgrade actions
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
