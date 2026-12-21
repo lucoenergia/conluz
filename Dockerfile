@@ -26,6 +26,11 @@ ARG JAR_FILE=build/libs/conluz-*.jar
 # Copy the jar file to the container image, owned by root and world-readable.
 COPY --chmod=0444 ${JAR_FILE} /conluz.jar
 
+# Upgrades the base image's Alpine packages, so security fixes land without waiting for an upstream rebuild (#704).
+# CACHE_BUST changes on every CI run, so BuildKit rebuilds this layer instead of reusing a cached, outdated one.
+ARG CACHE_BUST
+RUN apk upgrade --no-cache
+
 USER 10001:10001
 
 # Run the application using the java -jar command.
