@@ -140,6 +140,10 @@ jobs:
             ${{ steps.meta.outputs.tags }}
             conluz-scan:${{ github.sha }}
           labels: ${{ steps.meta.outputs.labels }}
+          # Always pull the base image, so a cached copy never hides an upstream fix (#704).
+          pull: true
+          # A new value per run rebuilds the Dockerfile's apk upgrade layer (#704).
+          build-args: CACHE_BUST=${{ github.run_id }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
